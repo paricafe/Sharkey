@@ -655,8 +655,8 @@ clearCachedFilesOptions:
   keepFilesInUse: "Don't delete files used as avatars&c"
   keepFilesInUseDescription: "this option requires more complicated database queries, you may need to increase the value of db.extra.statement_timeout in the configuration file"
 
-permissionsDescription: "Apps using this token will only have access to the functions listed below."
-
+permissionsDescription: "Apps using this token will have no API access except for the functions listed below."
+adminPermissionsDescription: "Apps using this token will have no administrative access except for the functions enabled below."
 sharedAccount: "Shared account"
 sharedAccess: "Shared access"
 sharedAccessDescription: "Any accounts listed here will be granted access to the token and may use it to access this account."
