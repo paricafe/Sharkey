@@ -24980,11 +24980,13 @@ export type operations = {
       /** @description OK (with results) */
       200: {
         content: {
-          'application/json': {
+          'application/json': ({
               id: string;
               user: components['schemas']['UserLite'];
               permissions: string[];
-            }[];
+              /** @enum {string|null} */
+              rank: 'admin' | 'mod' | 'user';
+            })[];
         };
       };
       /** @description Client error */
