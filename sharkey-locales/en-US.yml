@@ -132,6 +132,9 @@ collapseRenotesDescription: "Collapse boosts that you have boosted or reacted to
 collapseNotesRepliedTo: "Collapse notes replied to"
 collapseFiles: "Collapse files"
 clone: "Clone"
+resetTwoFactor: "Reset 2FA"
+resetTwoFactorConfirm: "Are you sure you want to reset 2FA for this user?"
+resetTwoFactorSuccess: "2FA has been reset for this user."
 uncollapseCW: "Uncollapse CWs on notes"
 expandLongNote: "Always expand long notes"
 autoloadConversation: "Load conversation on replies"
@@ -363,6 +366,7 @@ _moderationLogTypes:
   createPromo: "Created a note promo"
   addRelay: "Added a relay"
   removeRelay: "Removed a relay"
+  resetTwoFactor: "Reset 2FA for user"
 
 _mfm:
   uncommonFeature: "This is not a widespread feature, it may not display properly on most other fedi software, including other Misskey forks"

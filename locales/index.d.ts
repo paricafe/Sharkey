@@ -11012,6 +11012,10 @@ export interface Locale extends ILocale {
          * Removed a relay
          */
         "removeRelay": string;
+        /**
+         * Reset 2FA for user
+         */
+        "resetTwoFactor": string;
     };
     "_fileViewer": {
         /**
@@ -12345,6 +12349,18 @@ export interface Locale extends ILocale {
      * Clone
      */
     "clone": string;
+    /**
+     * Reset 2FA
+     */
+    "resetTwoFactor": string;
+    /**
+     * Are you sure you want to reset 2FA for this user?
+     */
+    "resetTwoFactorConfirm": string;
+    /**
+     * 2FA has been reset for this user.
+     */
+    "resetTwoFactorSuccess": string;
     /**
      * Uncollapse CWs on notes
      */

@@ -430,6 +430,10 @@ export const packedMetaDetailedOnlySchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		rootUserId: {
+			type: 'string',
+			optional: false, nullable: true,
+		},
 		requireSetup: {
 			type: 'boolean',
 			optional: false, nullable: false,

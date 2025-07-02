@@ -143,6 +143,9 @@ export type ModerationLog = {
 	type: 'resetPassword';
 	info: ModerationLogPayloads['resetPassword'];
 } | {
+	type: 'resetTwoFactor';
+	info: ModerationLogPayloads['resetTwoFactor'];
+} | {
 	type: 'suspendRemoteInstance';
 	info: ModerationLogPayloads['suspendRemoteInstance'];
 } | {
