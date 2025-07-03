@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { UsersRepository, UserProfilesRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, MiMeta, UserSecurityKeysRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { isSystemAccount } from '@/misc/is-system-account.js';
@@ -40,6 +40,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 
+		@Inject(DI.userSecurityKeysRepository)
+		private userSecurityKeysRepository: UserSecurityKeysRepository,
+
 		private moderationLogService: ModerationLogService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
@@ -64,6 +67,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				twoFactorSecret: null,
 				twoFactorTempSecret: null,
 				twoFactorBackupSecret: null,
+				usePasswordLessLogin: false,
+			});
+
+			await this.userSecurityKeysRepository.delete({
+				userId: me.id,
 			});
 
 			await this.moderationLogService.log(me, 'resetTwoFactor', {
