@@ -71,7 +71,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			});
 
 			await this.userSecurityKeysRepository.delete({
-				userId: me.id,
+				userId: user.id,
 			});
 
 			await this.moderationLogService.log(me, 'resetTwoFactor', {
