@@ -157,6 +157,8 @@ type Source = {
 	customHtml?: {
 		head?: string;
 	}
+
+	emailHtmlTemplate?: string;
 };
 
 const configLogger = new Logger('config');
@@ -347,6 +349,8 @@ export type Config = {
 	customHtml: {
 		head: string;
 	}
+
+	emailHtmlTemplate?: string;
 };
 
 export type FulltextSearchProvider = 'sqlLike' | 'sqlPgroonga' | 'meilisearch' | 'sqlTsvector';
@@ -510,6 +514,7 @@ export function loadConfig(): Config {
 		customHtml: {
 			head: config.customHtml?.head ?? '',
 		},
+		emailHtmlTemplate: config.emailHtmlTemplate,
 	};
 }
 
@@ -648,7 +653,7 @@ function applyEnvOverrides(config: Source) {
 
 	// these are all the settings that can be overridden
 
-	_apply_top([['url', 'port', 'address', 'socket', 'chmodSocket', 'disableHsts', 'id', 'dbReplications', 'websocketCompression']]);
+	_apply_top([['url', 'port', 'address', 'socket', 'chmodSocket', 'disableHsts', 'id', 'dbReplications', 'websocketCompression', 'emailHtmlTemplate']]);
 	_apply_top(['db', ['host', 'port', 'db', 'user', 'pass', 'slowQueryThreshold', 'disableCache']]);
 	_apply_top(['dbSlaves', Array.from((config.dbSlaves ?? []).keys()), ['host', 'port', 'db', 'user', 'pass']]);
 	_apply_top([

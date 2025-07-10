@@ -341,3 +341,11 @@ allowedPrivateNetworks:
   # How long to save each log entry before deleting it.
   # Default: 2592000000 (1 week)
   #maxAge: 2592000000
+
+# Template for e-mail notifications; supports the following {name}-style templates
+#emailHtmlTemplate: |
+#  <img src="{iconUrl}">
+#  <h1>{subject}</h1>
+#  {html}
+#  <a href="{emailSettingsUrl}">Email settings</a>
+#  <a href="{sharkeyUrl}">{sharkeyHost}</a>

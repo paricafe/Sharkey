@@ -16,54 +16,13 @@ import type { MiMeta, UserProfilesRepository } from '@/models/_.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { bindThis } from '@/decorators.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
+import compile from 'string-template/compile.js';
 
-@Injectable()
-export class EmailService {
-	private logger: Logger;
-
-	constructor(
-		@Inject(DI.config)
-		private config: Config,
-
-		@Inject(DI.meta)
-		private meta: MiMeta,
-
-		@Inject(DI.userProfilesRepository)
-		private userProfilesRepository: UserProfilesRepository,
-
-		private loggerService: LoggerService,
-		private utilityService: UtilityService,
-		private httpRequestService: HttpRequestService,
-	) {
-		this.logger = this.loggerService.getLogger('email');
-	}
-
-	@bindThis
-	public async sendEmail(to: string, subject: string, html: string, text: string) {
-		if (!this.meta.enableEmail) return;
-
-		const iconUrl = `${this.config.url}/static-assets/mi-white.png`;
-		const emailSettingsUrl = `${this.config.url}/settings/email`;
-
-		const enableAuth = this.meta.smtpUser != null && this.meta.smtpUser !== '';
-
-		const transporter = nodemailer.createTransport({
-			host: this.meta.smtpHost,
-			port: this.meta.smtpPort,
-			secure: this.meta.smtpSecure,
-			ignoreTLS: !enableAuth,
-			proxy: this.config.proxySmtp,
-			auth: enableAuth ? {
-				user: this.meta.smtpUser,
-				pass: this.meta.smtpPass,
-			} : undefined,
-		} as any);
-
-		const htmlContent = `<!doctype html>
+const DEFAULT_TEMPLATE = `<!doctype html>
 <html>
 	<head>
 		<meta charset="utf-8">
-		<title>${ subject }</title>
+		<title>{subject}</title>
 		<style>
 			html {
 				background: #eee;
@@ -124,21 +83,74 @@ export class EmailService {
 	<body>
 		<main>
 			<header>
-				<img src="${ this.meta.logoImageUrl ?? this.meta.iconUrl ?? iconUrl }"/>
+				<img src="{iconUrl}"/>
 			</header>
 			<article>
-				<h1>${ subject }</h1>
-				<div>${ html }</div>
+				<h1>{subject}</h1>
+				<div>{html}</div>
 			</article>
 			<footer>
-				<a href="${ emailSettingsUrl }">${ 'Email settings' }</a>
+				<a href="{emailSettingsUrl}">Email settings</a>
 			</footer>
 		</main>
 		<nav>
-			<a href="${ this.config.url }">${ this.config.host }</a>
+			<a href="{sharkeyUrl}">{sharkeyHost}</a>
 		</nav>
 	</body>
 </html>`;
+
+@Injectable()
+export class EmailService {
+	private logger: Logger;
+	private template: (data: any) => string;
+
+	constructor(
+		@Inject(DI.config)
+		private config: Config,
+
+		@Inject(DI.meta)
+		private meta: MiMeta,
+
+		@Inject(DI.userProfilesRepository)
+		private userProfilesRepository: UserProfilesRepository,
+
+		private loggerService: LoggerService,
+		private utilityService: UtilityService,
+		private httpRequestService: HttpRequestService,
+	) {
+		this.logger = this.loggerService.getLogger('email');
+		this.template = compile(this.config.emailHtmlTemplate ?? DEFAULT_TEMPLATE);
+	}
+
+	@bindThis
+	public async sendEmail(to: string, subject: string, html: string, text: string) {
+		if (!this.meta.enableEmail) return;
+
+		const iconUrl = `${this.config.url}/static-assets/mi-white.png`;
+		const emailSettingsUrl = `${this.config.url}/settings/email`;
+
+		const enableAuth = this.meta.smtpUser != null && this.meta.smtpUser !== '';
+
+		const transporter = nodemailer.createTransport({
+			host: this.meta.smtpHost,
+			port: this.meta.smtpPort,
+			secure: this.meta.smtpSecure,
+			ignoreTLS: !enableAuth,
+			proxy: this.config.proxySmtp,
+			auth: enableAuth ? {
+				user: this.meta.smtpUser,
+				pass: this.meta.smtpPass,
+			} : undefined,
+		} as any);
+
+		const htmlContent = this.template({
+			iconUrl: this.meta.logoImageUrl ?? this.meta.iconUrl ?? iconUrl,
+			subject,
+			html,
+			emailSettingsUrl,
+			sharkeyUrl: this.config.url,
+			sharkeyHost: this.config.host,
+		});
 
 		const inlinedHtml = juice(htmlContent);
 
