@@ -131,7 +131,7 @@ export class EmailService {
 				<div>${ html }</div>
 			</article>
 			<footer>
-				<a href="${ emailSettingUrl }">${ 'Email setting' }</a>
+				<a href="${ emailSettingUrl }">${ 'Email settings' }</a>
 			</footer>
 		</main>
 		<nav>
