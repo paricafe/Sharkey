@@ -177,6 +177,14 @@ flash: "Flash"
 filesRemoved: "Files removed"
 fileImported: "File imported"
 cannotLoadNote: "Failed to load note"
+sendEmail: "Send e-mail"
+sendEmailSubject: "Subject"
+sendEmailBody: "Body"
+sendEmailHtmlBody: "Body (HTML)"
+sendEmailHtmlBodyCaption: "If empty, the plain-text body will be used verbatim"
+sendEmailSend: "Send"
+sendEmailToEveryone: "Send e-mail to everyone"
+sendEmailToEveryoneConfirm: "You are about to send an e-mail to every user. Proceed?"
 _flash:
   contentHidden: "Flash Content Hidden"
   poweredByRuffle: "Powered by Ruffle."
@@ -363,6 +371,7 @@ _moderationLogTypes:
   createPromo: "Created a note promo"
   addRelay: "Added a relay"
   removeRelay: "Removed a relay"
+  sendEmail: "Sent an e-mail"
 
 _mfm:
   uncommonFeature: "This is not a widespread feature, it may not display properly on most other fedi software, including other Misskey forks"

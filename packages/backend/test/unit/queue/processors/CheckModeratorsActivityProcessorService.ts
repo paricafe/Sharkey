@@ -103,7 +103,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 						provide: AnnouncementService, useFactory: () => ({ create: jest.fn() }),
 					},
 					{
-						provide: EmailService, useFactory: () => ({ sendEmail: jest.fn() }),
+						provide: EmailService, useFactory: () => ({ visibleTo: jest.fn(), sendEmail: jest.fn() }),
 					},
 					{
 						provide: SystemWebhookService, useFactory: () => ({
@@ -149,6 +149,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 		systemWebhook2 = crateSystemWebhook({ on: ['inactiveModeratorsWarning', 'inactiveModeratorsInvitationOnlyChanged'] });
 		systemWebhook3 = crateSystemWebhook({ on: ['abuseReport'] });
 
+		emailService.visibleTo.mockReturnValue('');
 		emailService.sendEmail.mockReturnValue(Promise.resolve());
 		announcementService.create.mockReturnValue(Promise.resolve({} as never));
 		systemWebhookService.fetchActiveSystemWebhooks.mockResolvedValue([systemWebhook1, systemWebhook2, systemWebhook3]);
@@ -161,6 +162,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 		await userProfilesRepository.delete({});
 		roleService.getModerators.mockReset();
 		announcementService.create.mockReset();
+		emailService.visibleTo.mockReset();
 		emailService.sendEmail.mockReset();
 		systemWebhookService.enqueueSystemWebhook.mockReset();
 	});

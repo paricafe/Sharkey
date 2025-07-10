@@ -158,6 +158,7 @@ export const moderationLogTypes = [
 	'addRelay',
 	'removeRelay',
 	'updateProxyAccountDescription',
+	'sendEmail',
 ] as const;
 
 export type ModerationLogPayloads = {
@@ -528,6 +529,9 @@ export type ModerationLogPayloads = {
 	},
 	removeRelay: {
 		inbox: string;
+	},
+	sendEmail: {
+		to: string;
 	},
 };
 

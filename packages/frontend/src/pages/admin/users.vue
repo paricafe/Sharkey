@@ -126,6 +126,24 @@ async function addUser() {
 	});
 }
 
+async function sendEmailToEveryone() {
+	const confirm = await os.confirm({
+		type: 'warning',
+		text: i18n.ts.sendEmailToEveryoneConfirm,
+	});
+	if (confirm.canceled) return;
+
+	const typed = await os.inputEmail();
+	if (typed.canceled) return;
+
+	await os.apiWithDialog('admin/send-email', {
+		toEveryone: true,
+		subject: typed.result.subject,
+		text: typed.result.body,
+		textHtml: typed.result.bodyHtml,
+	});
+}
+
 function show(user) {
 	os.pageWindow(`/admin/user/${user.id}`);
 }
@@ -139,6 +157,10 @@ function resetQuery() {
 }
 
 const headerActions = computed(() => [{
+	icon: 'ti ti-mail',
+	text: i18n.ts.sendEmailToEveryone,
+	handler: sendEmailToEveryone,
+}, {
 	icon: 'ti ti-search',
 	text: i18n.ts.search,
 	handler: searchUser,

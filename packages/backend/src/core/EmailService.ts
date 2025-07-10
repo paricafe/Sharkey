@@ -39,7 +39,12 @@ export class EmailService {
 	}
 
 	@bindThis
-	public async sendEmail(to: string, subject: string, html: string, text: string) {
+	public visibleTo(group: string): string {
+		return `"${this.config.host} ${group}" <${this.meta.email}>`;
+	}
+
+	@bindThis
+	public async sendEmail(to: string | undefined, subject: string, html: string, text: string, custom?: { visibleTo: string | null, bcc: Iterable<string> } | undefined) {
 		if (!this.meta.enableEmail) return;
 
 		const iconUrl = `${this.config.url}/static-assets/mi-white.png`;
@@ -143,14 +148,22 @@ export class EmailService {
 
 		const inlinedHtml = juice(htmlContent);
 
+		const visibleTo = custom?.visibleTo ?? to;
+		const bcc = custom?.bcc;
+
 		try {
 			// TODO: htmlサニタイズ
 			const info = await transporter.sendMail({
 				from: this.meta.email!,
-				to: to,
+				to: visibleTo,
 				subject: subject,
 				text: text,
 				html: inlinedHtml,
+				envelope: {
+					from: this.meta.email!,
+					to: to,
+					bcc: bcc && Array.from(new Set(bcc)).map(a => `<${a}>`).join(', '),
+				},
 			});
 
 			this.logger.info(`Message sent: ${info.messageId}`);
