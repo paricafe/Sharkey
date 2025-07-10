@@ -59,11 +59,12 @@ export class EmailService {
 			} : undefined,
 		} as any);
 
+		const htmlSubject = subject.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 		const htmlContent = `<!doctype html>
 <html>
 	<head>
 		<meta charset="utf-8">
-		<title>${ subject }</title>
+		<title>${ htmlSubject }</title>
 		<style>
 			html {
 				background: #eee;
@@ -127,7 +128,7 @@ export class EmailService {
 				<img src="${ this.meta.logoImageUrl ?? this.meta.iconUrl ?? iconUrl }"/>
 			</header>
 			<article>
-				<h1>${ subject }</h1>
+				<h1>${ htmlSubject }</h1>
 				<div>${ html }</div>
 			</article>
 			<footer>
