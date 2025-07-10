@@ -145,7 +145,7 @@ export class EmailService {
 
 		const htmlContent = this.template({
 			iconUrl: this.meta.logoImageUrl ?? this.meta.iconUrl ?? iconUrl,
-			subject,
+			subject: subject.replace(/&/g, '&amp;').replace(/</g, '&lt;'),
 			html,
 			emailSettingsUrl,
 			sharkeyUrl: this.config.url,
