@@ -206,11 +206,18 @@ export class CheckModeratorsActivityProcessorService {
 			.then(it => new Map(it.map(it => [it.userId, it])));
 
 		const mail = generateModeratorInactivityMail(remainingTime);
+		const moderatorMails = [];
 		for (const moderator of moderators) {
 			const profile = moderatorProfiles.get(moderator.id);
 			if (profile && profile.email && profile.emailVerified) {
-				this.emailService.sendEmail(profile.email, mail.subject, mail.html, mail.text);
+				moderatorMails.push(profile.email);
 			}
+		}
+		if (moderatorMails.length > 0) {
+			this.emailService.sendEmail(undefined, mail.subject, mail.html, mail.text, {
+				visibleTo: this.emailService.visibleTo("Moderators"),
+				bcc: moderatorMails,
+			});
 		}
 
 		// -- SystemWebhook
@@ -231,6 +238,7 @@ export class CheckModeratorsActivityProcessorService {
 			.then(it => new Map(it.map(it => [it.userId, it])));
 
 		const mail = generateInvitationOnlyChangedMail();
+		const moderatorMails = [];
 		for (const moderator of moderators) {
 			this.announcementService.create({
 				title: mail.subject,
@@ -242,8 +250,14 @@ export class CheckModeratorsActivityProcessorService {
 
 			const profile = moderatorProfiles.get(moderator.id);
 			if (profile && profile.email && profile.emailVerified) {
-				this.emailService.sendEmail(profile.email, mail.subject, mail.html, mail.text);
+				moderatorMails.push(profile.email);
 			}
+		}
+		if (moderatorMails.length > 0) {
+			this.emailService.sendEmail(undefined, mail.subject, mail.html, mail.text, {
+				visibleTo: this.emailService.visibleTo("Moderators"),
+				bcc: moderatorMails,
+			});
 		}
 
 		// -- SystemWebhook
