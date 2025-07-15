@@ -234,6 +234,7 @@ _timelines:
   bubble: "Bubble"
 _notification:
   youRenoted: "Boost deiner Notiz von {name}"
+  renotedBySomeUsers: "Geboostet von {n} Benutzern"
   scheduledNoteFailed: "Veröffentlichen der geplanten Notiz fehlgeschlagen"
   scheduledNotePosted: "Geplante Notiz wurde veröffentlicht"
   _types:
