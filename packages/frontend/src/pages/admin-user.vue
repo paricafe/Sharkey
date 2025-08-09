@@ -520,12 +520,16 @@ async function resetPassword() {
 	if (confirm.canceled) {
 		return;
 	} else {
-		const { password } = await misskeyApi('admin/reset-password', {
-			userId: props.userId,
+		const newPassword = await os.promiseDialog(async () => {
+			const { password } = await misskeyApi('admin/reset-password', {
+				userId: props.userId,
+			});
+
+			return password;
 		});
 		await os.alert({
 			type: 'success',
-			text: i18n.tsx.newPasswordIs({ password }),
+			text: i18n.tsx.newPasswordIs({ password: newPassword }),
 		});
 	}
 }
@@ -538,8 +542,10 @@ async function resetTwoFactor() {
 	if (confirm.canceled) {
 		return;
 	} else {
-		await misskeyApi('admin/reset-twofactor', {
-			userId: props.userId,
+		await os.promiseDialog(async () => {
+			await misskeyApi('admin/reset-twofactor', {
+				userId: props.userId,
+			});
 		});
 		await os.alert({
 			type: 'success',
