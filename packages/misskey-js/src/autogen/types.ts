@@ -4307,7 +4307,7 @@ export type components = {
       isCat?: boolean;
       speakAsCat?: boolean;
       isSilenced: boolean;
-      isSilencedForMe: boolean;
+      bypassSilence: boolean;
       requireSigninToViewContents?: boolean;
       makeNotesFollowersOnlyBefore?: number | null;
       makeNotesHiddenBefore?: number | null;
@@ -4319,7 +4319,6 @@ export type components = {
         faviconUrl: string | null;
         themeColor: string | null;
         isSilenced: boolean;
-        isSilencedForMe: boolean;
         mandatoryCW: string | null;
       };
       followersCount: number;
@@ -5664,6 +5663,7 @@ export type components = {
        */
       uri: string;
       description: string | null;
+      about: string | null;
       langs: string[];
       tosUrl: string | null;
       /** @default https://github.com/misskey-dev/misskey */
@@ -12377,6 +12377,7 @@ export type operations = {
           name?: string | null;
           shortName?: string | null;
           description?: string | null;
+          about?: string | null;
           defaultLightTheme?: string | null;
           defaultDarkTheme?: string | null;
           defaultLike?: string;
