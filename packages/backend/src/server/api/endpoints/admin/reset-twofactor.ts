@@ -16,8 +16,6 @@ export const meta = {
 	requireCredential: true,
 	requireModerator: true,
 	kind: 'write:admin:reset-twofactor',
-
-	secure: true,
 } as const;
 
 export const paramDef = {
