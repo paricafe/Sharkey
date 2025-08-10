@@ -149,7 +149,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 						<div :class="$style.buttonStrip">
 							<MkButton v-if="user.host != null" inline @click="updateRemoteUser"><i class="ph-cloud-arrow-down ph-bold ph-lg"></i> {{ i18n.ts.updateRemoteUser }}</MkButton>
-							<MkButton v-if="user.host == null" inline accent @click="resetPassword"><i class="ph-password ph-bold ph-lg"></i> {{ i18n.ts.resetPassword }}</MkButton>
+							<MkButton v-if="user.host === null && instance.rootUserId !== user.id" inline accent @click="resetPassword"><i class="ph-password ph-bold ph-lg"></i> {{ i18n.ts.resetPassword }}</MkButton>
+							<MkButton v-if="user.host === null && instance.rootUserId !== user.id" inline accent @click="resetTwoFactor"><i class="ph-lock ph-bold ph-lg"></i> {{ i18n.ts.resetTwoFactor }}</MkButton>
 							<MkButton inline accent @click="unsetUserAvatar"><i class="ph-camera-slash ph-bold ph-lg"></i> {{ i18n.ts.unsetUserAvatar }}</MkButton>
 							<MkButton inline accent @click="unsetUserBanner"><i class="ph-image-broken ph-bold ph-lg"></i> {{ i18n.ts.unsetUserBanner }}</MkButton>
 							<MkButton inline danger @click="deleteAllFiles"><i class="ph-trash ph-bold ph-lg"></i> {{ i18n.ts.deleteAllFiles }}</MkButton>
@@ -307,6 +308,7 @@ import MkInput from '@/components/MkInput.vue';
 import MkNumber from '@/components/MkNumber.vue';
 import { copyToClipboard } from '@/utility/copy-to-clipboard';
 import SkBadgeStrip from '@/components/SkBadgeStrip.vue';
+import { instance } from '@/instance.js';
 
 const props = withDefaults(defineProps<{
 	userId: string;
@@ -518,12 +520,36 @@ async function resetPassword() {
 	if (confirm.canceled) {
 		return;
 	} else {
-		const { password } = await misskeyApi('admin/reset-password', {
-			userId: props.userId,
+		const newPassword = await os.promiseDialog(async () => {
+			const { password } = await misskeyApi('admin/reset-password', {
+				userId: props.userId,
+			});
+
+			return password;
 		});
 		await os.alert({
 			type: 'success',
-			text: i18n.tsx.newPasswordIs({ password }),
+			text: i18n.tsx.newPasswordIs({ password: newPassword }),
+		});
+	}
+}
+
+async function resetTwoFactor() {
+	const confirm = await os.confirm({
+		type: 'warning',
+		text: i18n.ts.resetTwoFactorConfirm,
+	});
+	if (confirm.canceled) {
+		return;
+	} else {
+		await os.promiseDialog(async () => {
+			await misskeyApi('admin/reset-twofactor', {
+				userId: props.userId,
+			});
+		});
+		await os.alert({
+			type: 'success',
+			text: i18n.ts.resetTwoFactorSuccess,
 		});
 	}
 }

@@ -70,6 +70,7 @@ export const permissions = [
 	'read:admin:user-ips',
 	'read:admin:meta',
 	'write:admin:reset-password',
+	'write:admin:reset-twofactor',
 	'write:admin:resolve-abuse-user-report',
 	'write:admin:send-email',
 	'read:admin:server-info',
@@ -147,6 +148,7 @@ export const moderationLogTypes = [
 	'deleteGlobalAnnouncement',
 	'deleteUserAnnouncement',
 	'resetPassword',
+	'resetTwoFactor',
 	'setMandatoryCW',
 	'setRemoteInstanceNSFW',
 	'unsetRemoteInstanceNSFW',
@@ -332,6 +334,11 @@ export type ModerationLogPayloads = {
 		userHost: string | null;
 	};
 	resetPassword: {
+		userId: string;
+		userUsername: string;
+		userHost: string | null;
+	};
+	resetTwoFactor: {
 		userId: string;
 		userUsername: string;
 		userHost: string | null;
