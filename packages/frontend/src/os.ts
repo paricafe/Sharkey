@@ -392,6 +392,42 @@ export function inputText(props: {
 	});
 }
 
+export function inputEmail(): Promise<{
+	canceled: true; result: undefined;
+} | {
+	canceled: false; result: {
+		subject: string,
+		body: string,
+		bodyHtml?: string,
+	};
+}> {
+	return form(i18n.ts.sendEmail, {
+		subject: {
+			type: 'string',
+			required: true,
+			label: i18n.ts.sendEmailSubject,
+		},
+		body: {
+			type: 'string',
+			required: true,
+			multiline: true,
+			label: i18n.ts.sendEmailBody,
+		},
+		bodyHtml: {
+			type: 'string',
+			required: false,
+			multiline: true,
+			label: i18n.ts.sendEmailBody,
+			description: i18n.ts.sendEmailHtmlBodyCaption,
+		},
+	}).then(obj => {
+		if (obj.result && !obj.result.bodyHtml) {
+			delete obj.result.bodyHtml;
+		}
+		return obj;
+	});
+}
+
 // default が指定されていたら result は null になり得ないことを保証する overload function
 export function inputNumber(props: {
 	title?: string;

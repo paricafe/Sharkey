@@ -277,6 +277,9 @@ export type ModerationLog = {
 } | {
 	type: 'removeRelay';
 	info: ModerationLogPayloads['removeRelay'];
+} | {
+	type: 'sendEmail';
+	info: ModerationLogPayloads['sendEmail'];
 });
 
 export type ServerStats = {

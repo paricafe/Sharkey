@@ -103,7 +103,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 						provide: AnnouncementService, useFactory: () => ({ create: jest.fn() }),
 					},
 					{
-						provide: EmailService, useFactory: () => ({ sendEmail: jest.fn() }),
+						provide: EmailService, useFactory: () => ({ visibleTo: jest.fn(), sendEmail: jest.fn() }),
 					},
 					{
 						provide: SystemWebhookService, useFactory: () => ({
@@ -149,6 +149,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 		systemWebhook2 = crateSystemWebhook({ on: ['inactiveModeratorsWarning', 'inactiveModeratorsInvitationOnlyChanged'] });
 		systemWebhook3 = crateSystemWebhook({ on: ['abuseReport'] });
 
+		emailService.visibleTo.mockReturnValue('');
 		emailService.sendEmail.mockReturnValue(Promise.resolve());
 		announcementService.create.mockReturnValue(Promise.resolve({} as never));
 		systemWebhookService.fetchActiveSystemWebhooks.mockResolvedValue([systemWebhook1, systemWebhook2, systemWebhook3]);
@@ -161,6 +162,7 @@ describe('CheckModeratorsActivityProcessorService', () => {
 		await userProfilesRepository.delete({});
 		roleService.getModerators.mockReset();
 		announcementService.create.mockReset();
+		emailService.visibleTo.mockReset();
 		emailService.sendEmail.mockReset();
 		systemWebhookService.enqueueSystemWebhook.mockReset();
 	});
@@ -322,9 +324,9 @@ describe('CheckModeratorsActivityProcessorService', () => {
 			mockModeratorRole([user1, user2, user3, root]);
 			await service.notifyInactiveModeratorsWarning({ time: 1, asDays: 0, asHours: 0 });
 
-			expect(emailService.sendEmail).toHaveBeenCalledTimes(2);
-			expect(emailService.sendEmail.mock.calls[0][0]).toBe('user1@example.com');
-			expect(emailService.sendEmail.mock.calls[1][0]).toBe('root@example.com');
+			expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+			expect(emailService.sendEmail.mock.calls[0][0]).toBe(undefined);
+			expect(emailService.sendEmail.mock.calls[0][4]).toHaveProperty('bcc', ['user1@example.com', 'root@example.com']);
 		});
 
 		test('[systemWebhook] "inactiveModeratorsWarning"が有効なSystemWebhookに対して送信される', async () => {
@@ -361,9 +363,9 @@ describe('CheckModeratorsActivityProcessorService', () => {
 			expect(announcementService.create.mock.calls[2][0].userId).toBe(user3.id);
 			expect(announcementService.create.mock.calls[3][0].userId).toBe(root.id);
 
-			expect(emailService.sendEmail).toHaveBeenCalledTimes(2);
-			expect(emailService.sendEmail.mock.calls[0][0]).toBe('user1@example.com');
-			expect(emailService.sendEmail.mock.calls[1][0]).toBe('root@example.com');
+			expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+			expect(emailService.sendEmail.mock.calls[0][0]).toBe(undefined);
+			expect(emailService.sendEmail.mock.calls[0][4]).toHaveProperty('bcc', ['user1@example.com', 'root@example.com']);
 		});
 
 		test('[systemWebhook] "inactiveModeratorsInvitationOnlyChanged"が有効なSystemWebhookに対して送信される', async () => {
