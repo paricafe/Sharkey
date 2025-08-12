@@ -152,6 +152,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<MkButton v-if="user.host == null" inline accent @click="resetPassword"><i class="ph-password ph-bold ph-lg"></i> {{ i18n.ts.resetPassword }}</MkButton>
 							<MkButton inline accent @click="unsetUserAvatar"><i class="ph-camera-slash ph-bold ph-lg"></i> {{ i18n.ts.unsetUserAvatar }}</MkButton>
 							<MkButton inline accent @click="unsetUserBanner"><i class="ph-image-broken ph-bold ph-lg"></i> {{ i18n.ts.unsetUserBanner }}</MkButton>
+							<MkButton v-if="info.email != null && info.emailVerified" inline accent @click="sendEmail"><i class="ph-envelope ph-bold ph-lg"></i> {{ i18n.ts.sendEmail }}</MkButton>
 							<MkButton inline danger @click="deleteAllFiles"><i class="ph-trash ph-bold ph-lg"></i> {{ i18n.ts.deleteAllFiles }}</MkButton>
 							<MkButton v-if="iAmAdmin" inline danger @click="deleteAccount"><i class="ph-skull ph-bold ph-lg"></i> {{ i18n.ts.deleteAccount }}</MkButton>
 						</div>
@@ -648,6 +649,21 @@ async function deleteAccount() {
 			text: 'input not match',
 		});
 	}
+}
+
+async function sendEmail() {
+	if (!user.value) return;
+	if (!info.value || !info.value.email) return;
+
+	const typed = await os.inputEmail();
+	if (typed.canceled) return;
+
+	await os.apiWithDialog('admin/send-email', {
+		toUserId: props.userId,
+		subject: typed.result.subject,
+		text: typed.result.body,
+		textHtml: typed.result.bodyHtml,
+	});
 }
 
 async function assignRole() {

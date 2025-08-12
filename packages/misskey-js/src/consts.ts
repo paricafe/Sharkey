@@ -575,4 +575,7 @@ export type ModerationLogPayloads = {
 		roomId: string;
 		room: ChatRoom;
 	};
+	sendEmail: {
+		to: string;
+	};
 };

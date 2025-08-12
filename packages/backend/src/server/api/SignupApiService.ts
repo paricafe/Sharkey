@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { IsNull } from 'typeorm';
+import { IsNull, Not, In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { RegistrationTicketsRepository, UsedUsernamesRepository, UserPendingsRepository, UserProfilesRepository, UsersRepository, MiRegistrationTicket, MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
@@ -249,16 +249,20 @@ export class SignupApiService {
 				});
 			}
 
-			const moderators = await this.roleService.getModerators();
-
-			for (const moderator of moderators) {
-				const profile = await this.userProfilesRepository.findOneBy({ userId: moderator.id });
-
-				if (profile?.email) {
-					this.emailService.sendEmail(profile.email, 'New user awaiting approval',
-						`A new user called ${account.username} is awaiting approval with the following reason: "${reason}"`,
-						`A new user called ${account.username} is awaiting approval with the following reason: "${reason}"`);
-				}
+			const moderatorIds = await this.roleService.getModeratorIds();
+			const moderatorProfiles = await this.userProfilesRepository.findBy({
+				userId: In(moderatorIds),
+				email: Not(IsNull()),
+				emailVerified: true,
+			});
+			if (moderatorProfiles.length > 0) {
+				this.emailService.sendEmail(undefined, 'New user awaiting approval',
+					`A new user called ${account.username} is awaiting approval with the following reason: "${reason}"`,
+					`A new user called ${account.username} is awaiting approval with the following reason: "${reason}"`,
+					{
+						visibleTo: this.emailService.visibleTo("Moderators"),
+						bcc: moderatorProfiles.map(profile => profile.email!),
+					});
 			}
 
 			reply.code(204);
@@ -339,16 +343,20 @@ export class SignupApiService {
 						'Congratulations! Your account is now pending approval. You will get notified when you have been accepted.');
 				}
 
-				const moderators = await this.roleService.getModerators();
-
-				for (const moderator of moderators) {
-					const profile = await this.userProfilesRepository.findOneBy({ userId: moderator.id });
-
-					if (profile?.email) {
-						this.emailService.sendEmail(profile.email, 'New user awaiting approval',
-							`A new user called ${pendingUser.username} is awaiting approval with the following reason: "${pendingUser.reason}"`,
-							`A new user called ${pendingUser.username} is awaiting approval with the following reason: "${pendingUser.reason}"`);
-					}
+				const moderatorIds = await this.roleService.getModeratorIds();
+				const moderatorProfiles = await this.userProfilesRepository.findBy({
+					userId: In(moderatorIds),
+					email: Not(IsNull()),
+					emailVerified: true,
+				});
+				if (moderatorProfiles.length > 0) {
+					this.emailService.sendEmail(undefined, 'New user awaiting approval',
+						`A new user called ${pendingUser.username} is awaiting approval with the following reason: "${pendingUser.reason}"`,
+						`A new user called ${pendingUser.username} is awaiting approval with the following reason: "${pendingUser.reason}"`,
+						{
+							visibleTo: this.emailService.visibleTo("Moderators"),
+							bcc: moderatorProfiles.map(profile => profile.email!),
+						});
 				}
 
 				return { pendingApproval: true };

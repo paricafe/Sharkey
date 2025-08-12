@@ -39,6 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					'silenceUser',
 					'unSilenceUser',
 					'updateCustomEmojis',
+					'sendEmail',
 				].includes(log.type),
 				[$style.logRed]: [
 					'suspend',
@@ -130,6 +131,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-else-if="log.type === 'createPromo'">: @{{ log.info.noteUserUsername }}{{ log.info.noteUserHost ? '@' + log.info.noteUserHost : '' }}</span>
 		<span v-else-if="log.type === 'addRelay'">: {{ log.info.inbox }}</span>
 		<span v-else-if="log.type === 'removeRelay'">: {{ log.info.inbox }}</span>
+		<span v-else-if="log.type === 'sendEmail'">: to {{ log.info.to }}</span>
 	</template>
 	<template #icon>
 		<i v-if="log.type === 'updateServerSettings'" class="ti ti-settings"></i>
@@ -174,6 +176,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-else-if="log.type === 'deleteFlash'" class="ti ti-trash"></i>
 		<i v-else-if="log.type === 'deleteGalleryPost'" class="ti ti-trash"></i>
 		<i v-else-if="log.type === 'deleteChatRoom'" class="ti ti-trash"></i>
+		<i v-else-if="log.type === 'sendEmail'" class="ti ti-mail"></i>
 	</template>
 	<template #suffix>
 		<MkTime :time="log.createdAt"/>

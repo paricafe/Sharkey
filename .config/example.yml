@@ -478,3 +478,11 @@ websocketCompression: false
 #    <script>console.log("Hello, world!")</script>
 #    <style>.whatever { color: red; }</style>
 #    <link rel="stylesheet" href="https://example.com/styles.css">
+
+# Template for e-mail notifications; supports the following {name}-style templates
+#emailHtmlTemplate: |
+#  <img src="{iconUrl}">
+#  <h1>{subject}</h1>
+#  {html}
+#  <a href="{emailSettingsUrl}">Email settings</a>
+#  <a href="{sharkeyUrl}">{sharkeyHost}</a>
