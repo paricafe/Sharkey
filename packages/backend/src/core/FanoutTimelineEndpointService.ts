@@ -19,6 +19,7 @@ import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { CacheService } from '@/core/CacheService.js';
 import { isReply } from '@/misc/is-reply.js';
 import { isInstanceMuted } from '@/misc/is-instance-muted.js';
+import { NoteVisibilityService, PopulatedNote } from '@/core/NoteVisibilityService.js';
 
 type TimelineOptions = {
 	untilId: string | null,
@@ -37,7 +38,9 @@ type TimelineOptions = {
 	excludeReplies?: boolean;
 	excludeBots?: boolean;
 	excludePureRenotes: boolean;
+	includeMutedNotes?: boolean;
 	ignoreAuthorFromUserSuspension?: boolean;
+	ignoreAuthorFromUserSilence?: boolean;
 	dbFallback: (untilId: string | null, sinceId: string | null, limit: number) => Promise<MiNote[]>,
 };
 
@@ -54,6 +57,7 @@ export class FanoutTimelineEndpointService {
 		private cacheService: CacheService,
 		private fanoutTimelineService: FanoutTimelineService,
 		private utilityService: UtilityService,
+		private readonly noteVisibilityService: NoteVisibilityService,
 	) {
 	}
 
@@ -108,26 +112,14 @@ export class FanoutTimelineEndpointService {
 				filter = (note) => (!isRenote(note) || isQuote(note)) && parentFilter(note);
 			}
 
-			if (ps.me) {
-				const me = ps.me;
-				const [
-					userIdsWhoMeMuting,
-					userIdsWhoMeMutingRenotes,
-					userIdsWhoBlockingMe,
-					userMutedInstances,
-				] = await Promise.all([
-					this.cacheService.userMutingsCache.fetch(ps.me.id),
-					this.cacheService.renoteMutingsCache.fetch(ps.me.id),
-					this.cacheService.userBlockedCache.fetch(ps.me.id),
-					this.cacheService.userProfileCache.fetch(me.id).then(p => new Set(p.mutedInstances)),
-				]);
+			{
+				const me = ps.me ? await this.cacheService.findUserById(ps.me.id) : null;
+				const data = await this.noteVisibilityService.populateData(me);
 
 				const parentFilter = filter;
 				filter = (note) => {
-					if (isUserRelated(note, userIdsWhoBlockingMe, ps.ignoreAuthorFromBlock)) return false;
-					if (isUserRelated(note, userIdsWhoMeMuting, ps.ignoreAuthorFromMute)) return false;
-					if (!ps.ignoreAuthorFromMute && isRenote(note) && !isQuote(note) && userIdsWhoMeMutingRenotes.has(note.userId)) return false;
-					if (isInstanceMuted(note, userMutedInstances)) return false;
+					const { accessible, silence } = this.noteVisibilityService.checkNoteVisibility(note as PopulatedNote, me, { data, filters: { includeSilencedAuthor: ps.ignoreAuthorFromUserSilence } });
+					if (!accessible || silence) return false;
 
 					return parentFilter(note);
 				};
@@ -154,7 +146,7 @@ export class FanoutTimelineEndpointService {
 						replyUser: MiUser | null;
 					};
 					if (!ps.ignoreAuthorFromUserSuspension) {
-						if (note.user!.isSuspended) return false;
+						if (note.user?.isSuspended) return false;
 					}
 					if (note.userId !== note.renoteUserId && noteJoined.renoteUser?.isSuspended) return false;
 					if (note.userId !== note.replyUserId && noteJoined.replyUser?.isSuspended) return false;
@@ -215,7 +207,13 @@ export class FanoutTimelineEndpointService {
 			.leftJoinAndSelect('note.channel', 'channel')
 			.leftJoinAndSelect('note.userInstance', 'userInstance')
 			.leftJoinAndSelect('note.replyUserInstance', 'replyUserInstance')
-			.leftJoinAndSelect('note.renoteUserInstance', 'renoteUserInstance');
+			.leftJoinAndSelect('note.renoteUserInstance', 'renoteUserInstance')
+
+			// These are used to ensure full data for boosted replies.
+			// Without loading these relations, certain filters may fail open.
+			.leftJoinAndSelect('renote.reply', 'renoteReply')
+			.leftJoinAndSelect('renote.reply.user', 'renoteReplyUser')
+			.leftJoinAndSelect('renote.replyUserInstance', 'renoteReplyUserInstance');
 
 		const notes = (await query.getMany()).filter(noteFilter);
 

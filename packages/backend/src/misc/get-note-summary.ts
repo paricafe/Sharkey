@@ -23,8 +23,14 @@ export const getNoteSummary = (note: Packed<'Note'>): string => {
 
 	// Append mandatory CW, if applicable
 	let cw = note.cw;
+	if (note.mandatoryCW) {
+		cw = appendContentWarning(cw, note.mandatoryCW);
+	}
 	if (note.user.mandatoryCW) {
 		cw = appendContentWarning(cw, note.user.mandatoryCW);
+	}
+	if (note.user.instance?.mandatoryCW) {
+		cw = appendContentWarning(cw, note.user.instance.mandatoryCW);
 	}
 
 	// 本文
