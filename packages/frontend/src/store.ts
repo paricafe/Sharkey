@@ -272,11 +272,11 @@ export const store = markRaw(new Pizzax('base', {
 	},
 	useBlurEffectForModal: {
 		where: 'device',
-		default: DEFAULT_DEVICE_KIND === 'desktop',
+		default: true,
 	},
 	useBlurEffect: {
 		where: 'device',
-		default: DEFAULT_DEVICE_KIND === 'desktop',
+		default: false,
 	},
 	showFixedPostForm: {
 		where: 'device',
@@ -429,7 +429,7 @@ export const store = markRaw(new Pizzax('base', {
 	},
 	skipNoteRender: {
 		where: 'device',
-		default: true,
+		default: false,
 	},
 	showSoftWordMutedWord: {
 		where: 'device',
