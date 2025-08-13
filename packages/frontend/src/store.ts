@@ -304,15 +304,15 @@ export const store = markRaw(new Pizzax('base', {
 	},
 	emojiPickerScale: {
 		where: 'device',
-		default: 1,
+		default: 2,
 	},
 	emojiPickerWidth: {
 		where: 'device',
-		default: 1,
+		default: 2,
 	},
 	emojiPickerHeight: {
 		where: 'device',
-		default: 2,
+		default: 4,
 	},
 	emojiPickerStyle: {
 		where: 'device',

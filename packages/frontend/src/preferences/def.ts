@@ -229,7 +229,7 @@ export const PREF_DEF = {
 		default: 2,
 	},
 	emojiPickerHeight: {
-		default: 3,
+		default: 4,
 	},
 	emojiPickerStyle: {
 		default: 'auto' as 'auto' | 'popup' | 'drawer',
