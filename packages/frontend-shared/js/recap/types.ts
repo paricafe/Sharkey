@@ -11,8 +11,12 @@ export const RECAP_FOUR_POINT_STAR_PATH =
 export const RECAP_FOUR_POINT_STAR_SVG =
 	`<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${RECAP_FOUR_POINT_STAR_PATH}"/></svg>`;
 
+export function formatRecapHashtags(year: number): string {
+	return `#Shweet #${year}Recap #PariEvent`;
+}
+
 export function formatRecapShareText(year: number): string {
-	return `我的 shweet.icu ${year} 年度回顾 🍬✨\n#Shweet #${year}Recap #ShweetEvent`;
+	return `我的 shweet.icu ${year} 年度回顾 🍬✨\n${formatRecapHashtags(year)}`;
 }
 
 export type RecapRatio = 'portrait' | 'square';

@@ -4,6 +4,7 @@
  */
 
 import {
+	formatRecapHashtags,
 	RECAP_MINI_RADAR_CORE_RATIO,
 	RECAP_MINI_RADAR_RING_AVATAR_RATIOS,
 	RECAP_ORBIT_RING_RADII,
@@ -799,7 +800,7 @@ export function renderRecapPosterCanvas(data: RecapData, opts: RenderPosterOptio
 	ctx.fillStyle = t.accent;
 	ctx.font = '700 25px Lexend, system-ui, sans-serif';
 	ctx.textAlign = 'right';
-	ctx.fillText(`#Shweet #${data.year}Recap #ShweetEvent`, W - pad, fy - 14, W - pad * 2 - 200);
+	ctx.fillText(formatRecapHashtags(data.year), W - pad, fy - 14, W - pad * 2 - 200);
 	ctx.textAlign = 'left';
 
 	return canvas;

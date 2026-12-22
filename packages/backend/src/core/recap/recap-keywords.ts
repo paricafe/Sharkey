@@ -121,7 +121,7 @@ const JA_KANA_STOP = new Set([
 	'まで', 'だけ', 'ほど', 'など', 'なんか', 'やっぱり', 'やはり', 'ほんと', 'まじ', 'おはよう', 'おやすみ', 'ありがとう',
 ]);
 const RECAP_META_TAGS = new Set([
-	'2026recap', '2025recap', 'recap2026', 'recap2025', 'shweet', 'shweet.icu', 'shweetevent', '年度总结', '年终总结',
+	'2026recap', '2025recap', 'recap2026', 'recap2025', 'shweet', 'shweet.icu', 'parievent', 'shweetevent', '年度总结', '年终总结',
 ]);
 
 const URL_RE = /https?:\/\/[\x21-\x7e]+/gi;

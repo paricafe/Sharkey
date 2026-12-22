@@ -32,6 +32,15 @@ function makeNote(overrides: Partial<RecapNoteRow> & { id: string; createdAt: Da
 }
 
 describe('extractRecapKeywords', () => {
+	test('excludes current and previous recap hashtags from both text and structured tags', () => {
+		const notes = Array.from({ length: 4 }, () => ({
+			text: '#Shweet #2026Recap #PariEvent #ShweetEvent',
+			tags: ['shweet', '2026recap', 'parievent', 'shweetevent', '胶片摄影'],
+		}));
+
+		expect(extractRecapKeywords(notes).map(k => k.word)).toEqual(['胶片摄影']);
+	});
+
 	test('extracts mixed collocation phrases and concise words while filtering stopwords', () => {
 		const notes = [
 			{ text: '今天继续 wish coding，感觉 google ai 和 codex 都很顺手' },

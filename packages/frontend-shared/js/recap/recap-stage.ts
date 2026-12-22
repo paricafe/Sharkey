@@ -13,6 +13,7 @@ import {
 } from './recap-poster-canvas.js';
 import {
 	formatAchievementLabel,
+	formatRecapHashtags,
 	formatRecapShareText,
 	RECAP_CHRONOTYPE_HEADING,
 	RECAP_MINI_RADAR_CORE_RATIO,
@@ -1047,7 +1048,7 @@ function mountRecapStageIntoOverlay(
 				${bodyHtml}
 				<div class="rc-poster-foot">
 					<span>${escapeHtml(data.instance.host)}</span>
-					<span>#Shweet #${year}Recap #ShweetEvent</span>
+					<span>${formatRecapHashtags(year)}</span>
 				</div>
 			</div>
 		`;
@@ -1248,7 +1249,6 @@ function mountRecapStageIntoOverlay(
 		overlay.style.setProperty('--rc-hairline', col.light > 0.5 ? `rgba(${fr}, ${fg}, ${fb}, 0.14)` : 'rgba(220, 229, 255, 0.18)');
 		overlay.style.setProperty('--rc-accent', `rgb(${ar}, ${ag}, ${ab})`);
 		overlay.style.setProperty('--rc-accent-fg', `rgb(${afr}, ${afg}, ${afb})`);
-
 
 		railFill.style.transform = `scaleY(${clamp01(p).toFixed(4)})`;
 		readoutLabel.textContent = p < 0.08 ? `shweet.icu ${year}` : col.label;
@@ -1580,7 +1580,7 @@ function mountRecapStageIntoOverlay(
 			const blob = await canvasToPngBlob(canvas);
 			const url = URL.createObjectURL(blob);
 			const a = window.document.createElement('a');
-			a.download = `pari-cafe-${year}-${state.ratio}-${state.skin}.png`;
+			a.download = `shweet-icu-${year}-${state.ratio}-${state.skin}.png`;
 			a.href = url;
 			a.click();
 			window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -1626,7 +1626,7 @@ function mountRecapStageIntoOverlay(
 			const { blob, ext } = await canvasToShareBlob(canvas);
 			await options.onShare({
 				blob,
-				filename: `pari-cafe-${year}-${state.ratio}.${ext}`,
+				filename: `shweet-icu-${year}-${state.ratio}.${ext}`,
 				altText: buildPosterAltText(data),
 				text: formatRecapShareText(year),
 				cacheKey,
