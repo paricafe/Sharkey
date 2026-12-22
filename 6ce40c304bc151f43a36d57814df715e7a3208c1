@@ -1,0 +1,119 @@
+packages/backend/migration/1797300000000-ExpandClientTelemetryClientColumn.js
+  581e1653980a5fb0 1-100
+packages/backend/src/postgres.ts
+  581e1653980a5fb0 87-89,303-305
+packages/backend/src/server/api/endpoints/admin/update-meta.ts
+  581e1653980a5fb0 6,171-184,710-712
+packages/backend/src/models/json-schema/meta.ts
+  581e1653980a5fb0 6,89-101
+packages/backend/src/core/entities/MetaEntityService.ts
+  581e1653980a5fb0 90-91
+packages/backend/src/models/PariGameRecord.ts
+  581e1653980a5fb0 1-27
+packages/backend/src/models/Meta.ts
+  581e1653980a5fb0 11-18,21-24
+packages/backend/src/models/ClientTelemetry.ts
+  581e1653980a5fb0 1-35
+packages/backend/src/misc/schema-dsl.ts
+  581e1653980a5fb0 1-185
+packages/backend/migration/1796600000000-PariGameRecord.js
+  581e1653980a5fb0 1-26
+packages/backend/src/models/RepositoryModule.ts
+  581e1653980a5fb0 20-22,559-576,674-676
+packages/backend/src/models/_.ts
+  581e1653980a5fb0 17-19,230-232,318-320
+packages/backend/src/server/api/endpoints/admin/meta.ts
+  581e1653980a5fb0 6,397-411,564,807-809
+packages/backend/src/di-symbols.ts
+  581e1653980a5fb0 104-106
+packages/backend/migration/1797200000000-ClientExperienceTelemetry.js
+  581e1653980a5fb0 1-28
+packages/backend/migration/1796500000000-AddActiveEventTabToMeta.js
+  581e1653980a5fb0 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "6ce40c304bc151f43a36d57814df715e7a3208c1",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 526,
+      "total_deletions": 0,
+      "accepted_lines": 526,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/server/api/endpoints/admin/update-meta.ts": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "packages/backend/src/core/entities/MetaEntityService.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/backend/src/models/ClientTelemetry.ts": {
+          "additions": 35,
+          "accepted_lines": 35
+        },
+        "packages/backend/migration/1796600000000-PariGameRecord.js": {
+          "additions": 26,
+          "accepted_lines": 26
+        },
+        "packages/backend/src/models/Meta.ts": {
+          "additions": 12,
+          "accepted_lines": 12
+        },
+        "packages/backend/src/models/PariGameRecord.ts": {
+          "additions": 27,
+          "accepted_lines": 27
+        },
+        "packages/backend/src/models/json-schema/meta.ts": {
+          "additions": 15,
+          "accepted_lines": 15
+        },
+        "packages/backend/src/models/_.ts": {
+          "additions": 9,
+          "accepted_lines": 9
+        },
+        "packages/backend/src/postgres.ts": {
+          "additions": 6,
+          "accepted_lines": 6
+        },
+        "packages/backend/src/di-symbols.ts": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "packages/backend/migration/1797200000000-ClientExperienceTelemetry.js": {
+          "additions": 28,
+          "accepted_lines": 28
+        },
+        "packages/backend/src/misc/schema-dsl.ts": {
+          "additions": 185,
+          "accepted_lines": 185
+        },
+        "packages/backend/migration/1797300000000-ExpandClientTelemetryClientColumn.js": {
+          "additions": 100,
+          "accepted_lines": 100
+        },
+        "packages/backend/src/server/api/endpoints/admin/meta.ts": {
+          "additions": 20,
+          "accepted_lines": 20
+        },
+        "packages/backend/migration/1796500000000-AddActiveEventTabToMeta.js": {
+          "additions": 16,
+          "accepted_lines": 16
+        },
+        "packages/backend/src/models/RepositoryModule.ts": {
+          "additions": 24,
+          "accepted_lines": 24
+        }
+      }
+    }
+  }
+}
