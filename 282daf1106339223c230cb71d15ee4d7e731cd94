@@ -1,0 +1,89 @@
+packages/backend/src/core/GlobalEventService.ts
+  581e1653980a5fb0 175-207,272,298,325,423-425
+packages/backend/src/server/api/endpoints/pari-games/submit.ts
+  581e1653980a5fb0 1-60
+packages/backend/src/server/api/stream/ChannelsService.ts
+  581e1653980a5fb0 25,50,76
+packages/backend/src/server/api/endpoints/pari-games/start.ts
+  581e1653980a5fb0 1-36
+packages/backend/test/unit/PariGamesService.ts
+  581e1653980a5fb0 1-125
+packages/backend/src/core/CoreModule.ts
+  581e1653980a5fb0 90,404,721
+packages/backend/src/server/api/endpoints/pari-games/ranking.ts
+  581e1653980a5fb0 1-58
+packages/backend/src/server/api/endpoint-list.ts
+  581e1653980a5fb0 463-465
+packages/backend/src/core/PariGamesService.ts
+  581e1653980a5fb0 1-400
+packages/backend/src/server/api/stream/channels/pari-dash.ts
+  581e1653980a5fb0 1-183
+packages/backend/src/server/ServerModule.ts
+  581e1653980a5fb0 65,113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "282daf1106339223c230cb71d15ee4d7e731cd94",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 914,
+      "total_deletions": 0,
+      "accepted_lines": 914,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/test/unit/PariGamesService.ts": {
+          "additions": 125,
+          "accepted_lines": 125
+        },
+        "packages/backend/src/server/ServerModule.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/endpoint-list.ts": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "packages/backend/src/core/GlobalEventService.ts": {
+          "additions": 41,
+          "accepted_lines": 41
+        },
+        "packages/backend/src/server/api/stream/ChannelsService.ts": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "packages/backend/src/server/api/stream/channels/pari-dash.ts": {
+          "additions": 183,
+          "accepted_lines": 183
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/start.ts": {
+          "additions": 36,
+          "accepted_lines": 36
+        },
+        "packages/backend/src/core/PariGamesService.ts": {
+          "additions": 400,
+          "accepted_lines": 400
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/ranking.ts": {
+          "additions": 58,
+          "accepted_lines": 58
+        },
+        "packages/backend/src/core/CoreModule.ts": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/submit.ts": {
+          "additions": 60,
+          "accepted_lines": 60
+        }
+      }
+    }
+  }
+}
