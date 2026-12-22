@@ -1,0 +1,1317 @@
+packages/backend/src/server/WellKnownServerService.ts
+  581e1653980a5fb0 119-122
+packages/backend/src/models/UserNotePining.ts
+  581e1653980a5fb0 27
+packages/backend/migration/1780059833698-NoteIdIndexForPinAndFavorite.js
+  581e1653980a5fb0 1-25
+packages/backend/src/models/NoteFavorite.ts
+  581e1653980a5fb0 27
+packages/backend/src/core/entities/NotificationEntityService.ts
+  581e1653980a5fb0 222-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "f1388d0fe5cb49d99de541571e9fd116f53e7182",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 36580,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/ui/_common_/statusbar-rss.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/drive-cleaner.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkCwButton.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/ui/deck.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkChatHistories.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/note-reactions.ts": {
+          "accepted_lines": 76
+        },
+        "packages/frontend/src/styles-font/lxgw-marker-gothic.scss": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/widgets/WidgetClock.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/tsconfig.json": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/models/RepositoryModule.ts": {
+          "accepted_lines": 24
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/breakdown.ts": {
+          "accepted_lines": 55
+        },
+        "packages/frontend/src/ui/_common_/widgets.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkMediaList.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend-shared/js/games/pari-dash/types.ts": {
+          "accepted_lines": 149
+        },
+        "packages/backend/src/server/api/endpoints/channels/update.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/global/MkA.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/accounts.ts": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/components/SkNoteSub.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/test/autocomplete.test.ts": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/utility/chiptune2.ts": {
+          "accepted_lines": 13
+        },
+        "packages/frontend/src/pages/about.overview.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/raw.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/models/Meta.ts": {
+          "accepted_lines": 12
+        },
+        "packages/frontend/src/pages/reversi/game.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/chat/room.form.vue": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/components/MkSignupDialog.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkSignupDialog.form.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkReactionIcon.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/reversi/game.setting.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkPageWindow.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/overview.users.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/misskey-api.ts": {
+          "accepted_lines": 206
+        },
+        "packages/frontend/src/components/MkNoteSimple.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/SkInstanceTicker.vue": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/pages/settings/apps.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.section.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/MkAntennaEditor.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/index.vue": {
+          "accepted_lines": 8
+        },
+        "packages/frontend-shared/js/games/pari-dash/scene-3d.ts": {
+          "accepted_lines": 1322
+        },
+        "packages/frontend/src/components/MkAccountMoved.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/core/recap/recap-aggregator.ts": {
+          "accepted_lines": 571
+        },
+        "packages/frontend/src/pages/settings/statusbar.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/migration/1797200000000-ClientExperienceTelemetry.js": {
+          "accepted_lines": 28
+        },
+        "packages/frontend/test/virtual-list-component.test.ts": {
+          "accepted_lines": 664
+        },
+        "packages/frontend/src/ui/_common_/navbar-for-mobile.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/about.emojis.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin/roles.editor.vue": {
+          "accepted_lines": 43
+        },
+        "packages/shared/tsconfig.web.jsonc": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/global/MkMfm.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/job-queue.chart.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkInput.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/global/MkTime.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/test/tsconfig.json": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/server/api/endpoints/admin/client-usage-stats.ts": {
+          "accepted_lines": 66
+        },
+        "packages/frontend/src/components/MkTabs.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/activity.pv.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend-shared/js/telemetry/index.ts": {
+          "accepted_lines": 510
+        },
+        "packages/frontend/src/components/MkRange.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/.storybook/mocks.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/router.ts": {
+          "accepted_lines": 6
+        },
+        "packages/frontend-shared/js/telemetry/buffer.ts": {
+          "accepted_lines": 213
+        },
+        "packages/frontend/src/styles-font/yishanbeizhuan.scss": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/components/global/MkA.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/misskey-js/src/entities.ts": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/global/RouterView.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/utility/form.ts": {
+          "accepted_lines": 3
+        },
+        "packages/backend/src/models/ClientTelemetry.ts": {
+          "accepted_lines": 35
+        },
+        "packages/backend/test/unit/PariFrontendErrorTelemetryService.ts": {
+          "accepted_lines": 499
+        },
+        "packages/frontend/src/pages/channel.vue": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/achievements.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin/overview.federation.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/global/StackingRouterView.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkLink.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/core/telemetry/ClientTelemetryService.ts": {
+          "accepted_lines": 942
+        },
+        "packages/backend/src/server/api/admin-telemetry-schemas.ts": {
+          "accepted_lines": 89
+        },
+        "packages/backend/src/server/api/endpoints/chat/read-all.ts": {
+          "accepted_lines": 36
+        },
+        "packages/frontend-shared/js/events/event-tab.ts": {
+          "accepted_lines": 66
+        },
+        "locales/ja-JP.yml": {
+          "accepted_lines": 134
+        },
+        "packages/frontend/src/components/global/MkError.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/ui/_common_/navbar.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/endpoint-list.ts": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/pages/about-sharkey.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkCropperDialog.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkTutorialDialog.Note.vue": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/pages/welcome.setup.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkAntennaEditorDialog.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/theme.manage.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/share.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkInstanceStats.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/core/GlobalEventService.ts": {
+          "accepted_lines": 42
+        },
+        "packages/frontend/src/components/MkNoteHeader.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/utility/popout.ts": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/clear-frontend-errors.ts": {
+          "accepted_lines": 34
+        },
+        "packages/frontend/src/pages/settings/avatar-decoration.vue": {
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/components/MkRoleSelectDialog.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/load-font.ts": {
+          "accepted_lines": 22
+        },
+        "packages/frontend/src/utility/favicon-dot.ts": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/utility/mfm-function-picker.ts": {
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/pages/page-editor/common.ts": {
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/components/MkFollowButton.vue": {
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/pages/install-extensions.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkDrive.folder.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "locales/index.d.ts": {
+          "accepted_lines": 524
+        },
+        "packages/frontend/src/styles-font/chillroundgothic.scss": {
+          "accepted_lines": 56
+        },
+        "packages/backend/src/server/WellKnownServerService.ts": {
+          "accepted_lines": 4
+        },
+        "packages/misskey-js/src/autogen/apiClientJSDoc.ts": {
+          "accepted_lines": 154
+        },
+        "packages/frontend/test/client-telemetry.test.ts": {
+          "accepted_lines": 152
+        },
+        "packages/backend/src/server/api/endpoints/admin/drive/show-file.ts": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/widgets/WidgetMemo.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/games.vue": {
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/components/SkOldNoteWindow.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkAbuseReportWindow.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/stream.ts": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/pages/my-lists/list.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkSignin.password.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/lookup.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/test/virtual-list.test.ts": {
+          "accepted_lines": 93
+        },
+        "packages/frontend/src/components/MkFlashPreview.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/core/telemetry/client-telemetry-aggregator.ts": {
+          "accepted_lines": 926
+        },
+        "packages/frontend/src/components/SkNoteHeader.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkDrive.file.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkDateSeparatedList.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend-shared/js/recap/recap-cover.css": {
+          "accepted_lines": 190
+        },
+        "packages/backend/src/server/api/stream/ChannelsService.ts": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin/approvals.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkCodeEditor.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/roles.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/plugin.install.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/webhook.new.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkRolePreview.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/flash/flash-edit.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/widgets/WidgetBirthdayFollowings.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/MkNote.vue": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/ui/_common_/announcements.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/upload.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkPushNotificationAllowButton.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkNoteDetailed.vue": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/pages/pages.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/index.vue": {
+          "accepted_lines": 8
+        },
+        "packages/frontend-shared/js/telemetry/collectors.ts": {
+          "accepted_lines": 579
+        },
+        "packages/backend/src/server/api/endpoints/admin/announcements/list.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/global/MkAvatar.vue": {
+          "accepted_lines": 1
+        },
+        "locales/en-US.yml": {
+          "accepted_lines": 134
+        },
+        "packages/frontend-shared/js/telemetry/export-format.ts": {
+          "accepted_lines": 237
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/summary.ts": {
+          "accepted_lines": 43
+        },
+        "packages/frontend/src/pages/admin/overview.active-users.vue": {
+          "accepted_lines": 5
+        },
+        "packages/backend/migration/1797300000000-ExpandClientTelemetryClientColumn.js": {
+          "accepted_lines": 100
+        },
+        "packages/frontend/src/pages/settings/preferences.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/ads.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/theme.ts": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin/users.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/widgets/WidgetActivity.calendar.vue": {
+          "accepted_lines": 21
+        },
+        "packages/frontend/src/pages/admin/invites.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/custom-emojis.ts": {
+          "accepted_lines": 314
+        },
+        "packages/frontend/src/pages/scratchpad.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/components/MkPollEditor.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/branding.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/test/custom-emojis.test.ts": {
+          "accepted_lines": 201
+        },
+        "packages/frontend-shared/js/games/pari-dash/world-gen.ts": {
+          "accepted_lines": 184
+        },
+        "packages/frontend/src/pages/drive.file.info.vue": {
+          "accepted_lines": 10
+        },
+        "packages/backend/src/server/web/boot.js": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/boot/main-boot.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend-shared/js/games/pari-dash/pari-dash.css": {
+          "accepted_lines": 790
+        },
+        "packages/frontend-shared/js/games/pari-dash/audio.ts": {
+          "accepted_lines": 187
+        },
+        "packages/frontend/src/widgets/WidgetAiscriptApp.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/styles-font/fusion-pixel.scss": {
+          "accepted_lines": 18
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/overview.ts": {
+          "accepted_lines": 68
+        },
+        "packages/frontend/src/components/MkChannelFollowButton.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/note-reaction-outbox.ts": {
+          "accepted_lines": 395
+        },
+        "packages/frontend/src/utility/popup-position.ts": {
+          "accepted_lines": 10
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/clear-server-errors.ts": {
+          "accepted_lines": 34
+        },
+        "packages/frontend/src/plugin.ts": {
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/components/MkVisitorDashboard.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/test/pari-network.test.ts": {
+          "accepted_lines": 329
+        },
+        "packages/frontend/src/components/global/PageWithHeader.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/tag.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkTl.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/recap/MkRecapCover.vue": {
+          "accepted_lines": 271
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/compare-versions.ts": {
+          "accepted_lines": 55
+        },
+        "packages/backend/src/server/api/endpoints/i/recap/show.ts": {
+          "accepted_lines": 49
+        },
+        "packages/frontend-embed/package.json": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/focus.ts": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/pages/channel-editor.vue": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/components/global/MkPageHeader.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/event.vue": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/components/MkSignupDialog.rules.stories.impl.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkEmojiPicker.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/sounds.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.note.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/server/api/endpoints/i/recap/available.ts": {
+          "accepted_lines": 32
+        },
+        "packages/frontend/src/widgets/WidgetNotifications.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/sticky-sidebar.ts": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/ServerModule.ts": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/timeline.vue": {
+          "accepted_lines": 9
+        },
+        "packages/backend/src/core/telemetry/ServerErrorTelemetryService.ts": {
+          "accepted_lines": 576
+        },
+        "packages/frontend/src/pages/admin/federation-job-queue.chart.chart.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/clip.vue": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/styles-font/clearsans.scss": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/test/persistent-intent-outbox.test.ts": {
+          "accepted_lines": 694
+        },
+        "packages/frontend/src/utility/get-note-menu.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/.storybook/fakes.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkChart.vue": {
+          "accepted_lines": 33
+        },
+        "packages/frontend/src/components/page/page.note.vue": {
+          "accepted_lines": 5
+        },
+        "packages/backend/src/core/telemetry/FrontendErrorTelemetryService.ts": {
+          "accepted_lines": 450
+        },
+        "packages/backend/src/models/PariGameRecord.ts": {
+          "accepted_lines": 27
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/submit.ts": {
+          "accepted_lines": 60
+        },
+        "packages/frontend/src/pages/page.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/notifications.vue": {
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/pages/page-editor/page-editor.vue": {
+          "accepted_lines": 8
+        },
+        "packages/backend/src/server/web/views/base-embed.pug": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkNoteSub.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/styles-font/jinghualaosong.scss": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/pages/admin/overview.stats.vue": {
+          "accepted_lines": 35
+        },
+        "packages/frontend/src/pages/admin/modlog.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/gallery/edit.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/MkDialog.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/postgres.ts": {
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/pages/settings/accounts.vue": {
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/components/MkContextMenu.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin-user.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend-shared/js/recap/recap-stage.ts": {
+          "accepted_lines": 1798
+        },
+        "packages/frontend/src/utility/cache.ts": {
+          "accepted_lines": 13
+        },
+        "packages/frontend/src/components/SkFollowingRecentNotes.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/ApiServerService.ts": {
+          "accepted_lines": 25
+        },
+        "packages/frontend/src/components/MkChartTooltip.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/vite.config.ts": {
+          "accepted_lines": 16
+        },
+        "packages/frontend/src/widgets/WidgetInstanceInfo.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/signout.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkPullToRefresh.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkFoldableSection.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/grid/MkDataCell.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/gallery/index.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/server/api/endpoints/admin/telemetry/export.ts": {
+          "accepted_lines": 54
+        },
+        "packages/frontend/src/pages/settings/other.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/widgets/widget.ts": {
+          "accepted_lines": 3
+        },
+        "packages/backend/src/server/api/endpoints/admin/meta.ts": {
+          "accepted_lines": 20
+        },
+        "packages/frontend/src/components/MkPostFormEmojiEditor.vue": {
+          "accepted_lines": 630
+        },
+        "packages/frontend/src/pages/admin/overview.ap-requests.vue": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/utility/autocomplete.ts": {
+          "accepted_lines": 143
+        },
+        "packages/frontend/src/boot/common.ts": {
+          "accepted_lines": 30
+        },
+        "packages/frontend/src/widgets/WidgetTimeline.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/ui/_common_/titlebar.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/styles-font/chongxiseal.scss": {
+          "accepted_lines": 23
+        },
+        "locales/zh-TW.yml": {
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/components/MkChannelList.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/core/entities/MetaEntityService.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkHeatmap.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/server/api/ApiIdempotencyService.ts": {
+          "accepted_lines": 287
+        },
+        "packages/frontend-embed/tsconfig.json": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/ads.vue": {
+          "accepted_lines": 8
+        },
+        "packages/backend/test/unit/PariRecapAggregator.ts": {
+          "accepted_lines": 543
+        },
+        "packages/backend/migration/1796500000000-AddActiveEventTabToMeta.js": {
+          "accepted_lines": 16
+        },
+        "packages/frontend/src/components/MkAchievements.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/api-console.vue": {
+          "accepted_lines": 1
+        },
+        "packages/misskey-js/src/autogen/types.ts": {
+          "accepted_lines": 3028
+        },
+        "packages/frontend-embed/src/components/EmNoteDetailed.vue": {
+          "accepted_lines": 1
+        },
+        "packages/misskey-js/src/autogen/entities.ts": {
+          "accepted_lines": 22
+        },
+        "packages/frontend/src/components/MkImgPreviewDialog.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/reactions.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkVirtualList.vue": {
+          "accepted_lines": 635
+        },
+        "packages/frontend/src/style.scss": {
+          "accepted_lines": 16
+        },
+        "packages/frontend/src/components/MkClickerGame.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/navbar.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/events/MkTimelineEventPane.vue": {
+          "accepted_lines": 27
+        },
+        "packages/frontend/src/components/MkDonation.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/virtual-list.ts": {
+          "accepted_lines": 131
+        },
+        "packages/frontend/src/components/MkExtensionInstaller.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/migration/1780059833698-NoteIdIndexForPinAndFavorite.js": {
+          "accepted_lines": 25
+        },
+        "packages/frontend/src/pages/settings/statusbar.statusbar.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/MkTutorialDialog.PostNote.vue": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/components/MkAnnouncementDialog.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/core/ChatService.ts": {
+          "accepted_lines": 30
+        },
+        "packages/backend/src/server/api/stream/channels/pari-dash.ts": {
+          "accepted_lines": 183
+        },
+        "packages/misskey-js/src/autogen/endpoint.ts": {
+          "accepted_lines": 36
+        },
+        "packages/frontend/src/pages/admin/roles.role.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/network.ts": {
+          "accepted_lines": 846
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/start.ts": {
+          "accepted_lines": 36
+        },
+        "packages/backend/src/core/recap/recap-keywords.ts": {
+          "accepted_lines": 647
+        },
+        "packages/frontend/test/experience-telemetry.test.ts": {
+          "accepted_lines": 416
+        },
+        "packages/frontend/src/widgets/WidgetSlideshow.vue": {
+          "accepted_lines": 6
+        },
+        "packages/backend/src/server/api/ApiCallService.ts": {
+          "accepted_lines": 41
+        },
+        "packages/frontend/src/pages/antenna-timeline.vue": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/registry.value.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/settings.vue": {
+          "accepted_lines": 62
+        },
+        "packages/frontend/src/components/MkDrive.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/activity.following.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/user/follow-list.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/notifications.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/mute-block.instance-mute.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/chart-legend.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend-shared/js/recap/recap-poster-canvas.ts": {
+          "accepted_lines": 836
+        },
+        "packages/backend/src/models/json-schema/note-reaction.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/user/home.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/theme.install.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/pari.vue": {
+          "accepted_lines": 125
+        },
+        "packages/frontend/src/pages/instance-info.vue": {
+          "accepted_lines": 16
+        },
+        "packages/backend/src/server/api/endpoints/admin/update-meta.ts": {
+          "accepted_lines": 18
+        },
+        "packages/frontend/src/ui/_common_/statusbar-federation.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkAuthConfirm.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/emoji-name.ts": {
+          "accepted_lines": 42
+        },
+        "packages/frontend/src/preferences/def.ts": {
+          "accepted_lines": 33
+        },
+        "packages/backend/src/core/PariGamesService.ts": {
+          "accepted_lines": 400
+        },
+        "packages/backend/src/server/api/endpoints/pari-games/ranking.ts": {
+          "accepted_lines": 58
+        },
+        "packages/misskey-js/etc/misskey-js.api.md": {
+          "accepted_lines": 191
+        },
+        "packages/frontend/src/pages/registry.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend-shared/js/recap/recap-stage.css": {
+          "accepted_lines": 1420
+        },
+        "packages/frontend/src/router.definition.ts": {
+          "accepted_lines": 19
+        },
+        "packages/frontend/src/pages/settings/privacy.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/font-settings.ts": {
+          "accepted_lines": 123
+        },
+        "packages/misskey-js/src/consts.ts": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.text.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/2fa.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/styles-font/maokentangyuan.scss": {
+          "accepted_lines": 27
+        },
+        "packages/frontend/src/lib/nirax.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/styles-font/genwanmin2.scss": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/components/MkNotifications.vue": {
+          "accepted_lines": 12
+        },
+        "packages/frontend/src/pages/user/index.activity.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/widgets/WidgetAiscript.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/package.json": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/models/NoteFavorite.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/activity.notes.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkGalleryPostPreview.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/core/RecapService.ts": {
+          "accepted_lines": 695
+        },
+        "packages/frontend-shared/js/games/pari-dash/pari-dash-stage.ts": {
+          "accepted_lines": 1421
+        },
+        "packages/backend/src/server/api/i-recap-schemas.ts": {
+          "accepted_lines": 150
+        },
+        "packages/backend/src/logger.ts": {
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/components/SkOneko.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/ui/_common_/upload.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin-file.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/utility/admin-lookup.ts": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkTagItem.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkButton.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/di-symbols.ts": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin/moderation.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/styles-font/lxgw-wenkai.scss": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/pages/admin/email-settings.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/reversi/game.board.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/global/MkPageHeader.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkPostForm.vue": {
+          "accepted_lines": 159
+        },
+        "packages/frontend/src/components/MkCropperDialog.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/test/unit/PariServerErrorTelemetryService.ts": {
+          "accepted_lines": 116
+        },
+        "packages/backend/src/core/telemetry/client-telemetry-schema.ts": {
+          "accepted_lines": 625
+        },
+        "packages/backend/src/core/entities/NotificationEntityService.ts": {
+          "accepted_lines": 3
+        },
+        "packages/backend/src/boot/common.ts": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/SkNote.vue": {
+          "accepted_lines": 14
+        },
+        "packages/backend/migration/1796600000000-PariGameRecord.js": {
+          "accepted_lines": 26
+        },
+        "packages/frontend-shared/js/telemetry/protocol.ts": {
+          "accepted_lines": 458
+        },
+        "packages/frontend/src/pages/admin/overview.queue.chart.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/utility/chart-vline.ts": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/page/page.section.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/store.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkSignin.vue": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/components/MkTutorialDialog.Sensitive.vue": {
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/components/MkAsUi.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/package.json": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/persistent-intent-outbox.ts": {
+          "accepted_lines": 905
+        },
+        "packages/frontend/src/pages/settings/mute-block.vue": {
+          "accepted_lines": 3
+        },
+        "locales/zh-CN.yml": {
+          "accepted_lines": 134
+        },
+        "packages/backend/src/server/web/views/base.pug": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/types/post-form.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/overview.pie.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/widgets/WidgetProfile.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/local-storage.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/deck.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/SkNoteDetailed.vue": {
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/grid/MkGrid.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/SkApprovalUser.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/client-telemetry.ts": {
+          "accepted_lines": 101
+        },
+        "packages/frontend/src/components/MkFormDialog.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/global/MkUserName.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/models/json-schema/meta.ts": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/components/MkSelect.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/page/page.text.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/misc/schema-dsl.ts": {
+          "accepted_lines": 185
+        },
+        "packages/frontend/src/pages/theme-editor.vue": {
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/pages/follow-requests.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/ui/_common_/navbar-h.vue": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/announcements.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/util/vite.replaceIcons.ts": {
+          "accepted_lines": 9
+        },
+        "packages/frontend-shared/js/recap/types.ts": {
+          "accepted_lines": 361
+        },
+        "packages/frontend/src/widgets/WidgetButton.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/ui/deck/widgets-column.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/event-tab.ts": {
+          "accepted_lines": 18
+        },
+        "packages/frontend/src/components/MkReactionsViewer.reaction.vue": {
+          "accepted_lines": 4
+        },
+        "packages/backend/src/core/ClientUsageStatsService.ts": {
+          "accepted_lines": 481
+        },
+        "packages/frontend/src/pages/custom-emojis-manager.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/gallery/post.vue": {
+          "accepted_lines": 25
+        },
+        "packages/frontend/src/components/MkTimeline.vue": {
+          "accepted_lines": 34
+        },
+        "packages/frontend/src/components/global/MkUrl.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/models/UserNotePining.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkDrive.vue": {
+          "accepted_lines": 2
+        },
+        "packages/backend/src/models/_.ts": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/admin/files.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/ui/_common_/statusbar-user-list.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-embed/vite.config.ts": {
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/components/global/MkAd.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkRetentionHeatmap.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/MkAutocomplete.vue": {
+          "accepted_lines": 1
+        },
+        "packages/backend/test/unit/PariClientTelemetryService.ts": {
+          "accepted_lines": 524
+        },
+        "packages/backend/src/core/CoreModule.ts": {
+          "accepted_lines": 18
+        },
+        "packages/frontend/src/pages/admin/job-queue.job.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkAutocomplete.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "package.json": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkEmojiPickerDialog.vue": {
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkInstanceTicker.vue": {
+          "accepted_lines": 9
+        },
+        "packages/misskey-js/src/streaming.types.ts": {
+          "accepted_lines": 79
+        },
+        "packages/frontend/src/use/use-note-capture.ts": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/utility/clicker-game.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/list.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/flash/flash.vue": {
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/components/MkEmbedCodeGenDialog.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkColorInput.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/overview.ap-requests.stories.impl.ts": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/emoji-edit-dialog.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/email.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend-embed/src/components/EmNote.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/utility/post-form-emoji-editor.ts": {
+          "accepted_lines": 546
+        },
+        "packages/frontend/src/pages/admin/overview.heatmap.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkPagination.vue": {
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/styles-font/genryomin2.scss": {
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/components/MkDonation.stories.impl.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/pari-dash.vue": {
+          "accepted_lines": 111
+        },
+        "packages/frontend/src/pages/settings/webhook.edit.vue": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/components/page/page.image.vue": {
+          "accepted_lines": 1
+        },
+        "packages/frontend/lib/vite-plugin-create-search-index.ts": {
+          "accepted_lines": 1
+        },
+        "packages/backend/src/server/web/ClientServerService.ts": {
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/telemetry.vue": {
+          "accepted_lines": 1117
+        },
+        "packages/backend/test/unit/PariGamesService.ts": {
+          "accepted_lines": 125
+        }
+      }
+    }
+  }
+}
