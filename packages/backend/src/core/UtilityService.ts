@@ -5,10 +5,10 @@
 
 import { domainToASCII } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
-import RE2 from 're2';
 import psl from 'psl';
 import semver from 'semver';
 import * as Acct from '@/misc/acct.js';
+import { testRe2 } from '@/misc/re2-cache.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { bindThis } from '@/decorators.js';
@@ -153,8 +153,7 @@ export class UtilityService {
 				return words.every(keyword => text.includes(keyword));
 			}
 			try {
-				// TODO: RE2インスタンスをキャッシュ
-				return new RE2(regexp[1], regexp[2]).test(text);
+				return testRe2(regexp[1], regexp[2], text);
 			} catch (err) {
 				// This should never happen due to input sanitisation.
 				return false;
@@ -313,7 +312,7 @@ export class UtilityService {
 			if (!regexpStrPair) return false; // not a regexp, can't match
 
 			try {
-				return new RE2(regexpStrPair[1], regexpStrPair[2]).test(target);
+				return testRe2(regexpStrPair[1], regexpStrPair[2], target);
 			} catch (err) {
 				return false; // not a well-formed regexp, can't match
 			}

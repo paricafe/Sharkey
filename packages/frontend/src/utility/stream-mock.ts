@@ -15,6 +15,7 @@ type OmitFirst<T extends any[]> = T extends [any, ...infer R] ? R : never;
  */
 export class StreamMock extends EventEmitter<StreamEvents> implements IStream {
 	public readonly state = 'initializing';
+	public readonly lastActivityAt = 0;
 
 	constructor(...args: ConstructorParameters<typeof Misskey.Stream>) {
 		super();
@@ -53,6 +54,10 @@ export class StreamMock extends EventEmitter<StreamEvents> implements IStream {
 	}
 
 	public heartbeat(): void {
+		// do nothing
+	}
+
+	public reconnect(): void {
 		// do nothing
 	}
 

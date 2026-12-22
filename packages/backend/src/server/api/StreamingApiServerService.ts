@@ -39,6 +39,8 @@ import {
 	type WebSocketClosure,
 } from './stream/Connection.js';
 import { ChannelsService } from './stream/ChannelsService.js';
+import { StreamingChannelFanout } from './stream/StreamingChannelFanout.js';
+import type { GlobalEvent, GlobalEventNames } from '@/core/GlobalEventService.js';
 import type * as http from 'node:http';
 import type * as http2 from 'node:http2';
 import type stream from 'node:stream';
@@ -65,6 +67,7 @@ export class StreamingApiServerService implements BeforeApplicationShutdown {
 	 * Value: ClientState w/ connection set and shared WebSocketUser.
 	 */
 	private readonly clients = new Map<string, ClientState>();
+	private readonly fanout = new StreamingChannelFanout();
 	private readonly logger: Logger;
 	private readonly wss: WebSocket.WebSocketServer;
 
@@ -123,6 +126,7 @@ export class StreamingApiServerService implements BeforeApplicationShutdown {
 		// Step 1: HTTPS server forwards "upgrade" messages here so we can handle them.
 		// This callback is responsible for authenticating the client, but responses must be deferred until the connection is established.
 		server.on('upgrade', this.onServerUpgrade);
+		this.redisForSub.on('message', this.onRedisMessage);
 
 		// Start a timer to monitor connection activity.
 		// Since larger instances may have tens of thousands of connections, per-connection timers would bring unacceptable performance impact.
@@ -273,6 +277,7 @@ export class StreamingApiServerService implements BeforeApplicationShutdown {
 
 			// Client info
 			wsClient, ws,
+			this.fanout.attach.bind(this.fanout),
 		);
 
 		// Track connection to avoid memory leaks.
@@ -346,6 +351,7 @@ export class StreamingApiServerService implements BeforeApplicationShutdown {
 		// Stop cleanup timer
 		this.timeService.stopTimer(this.cleanConnectionsTimer);
 		this.cleanConnectionsTimer = null;
+		this.redisForSub.off('message', this.onRedisMessage);
 
 		// Close all connections.
 		// Ignore errors since we're shutting down anyway.
@@ -369,6 +375,12 @@ export class StreamingApiServerService implements BeforeApplicationShutdown {
 
 		// Don't disconnect this until server is fully closed.
 		this.wss.off('error', this.onWsError);
+	}
+
+	@bindThis
+	private onRedisMessage(_: string, data: string): void {
+		const { channel, message } = JSON.parse(data) as GlobalEvent<GlobalEventNames>;
+		this.fanout.dispatch(channel, message);
 	}
 
 	@bindThis

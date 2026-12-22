@@ -260,6 +260,7 @@ export interface MemoryCacheServices {
 
 export interface MemoryCacheOpts {
 	lifetime: number;
+	maxEntries?: number;
 }
 
 // TODO: メモリ節約のためあまり参照されないキーを定期的に削除できるようにする？
@@ -268,6 +269,7 @@ export class MemoryKVCache<T> {
 	private readonly cache = new Map<string, { date: number; value: T; }>();
 	private readonly timeService: TimeService;
 	private readonly lifetime: number;
+	private readonly maxEntries?: number;
 
 	constructor(
 		public readonly name: string,
@@ -276,6 +278,7 @@ export class MemoryKVCache<T> {
 	) {
 		this.timeService = services.timeService;
 		this.lifetime = opts.lifetime;
+		this.maxEntries = opts.maxEntries;
 	}
 
 	@bindThis
@@ -284,6 +287,12 @@ export class MemoryKVCache<T> {
 	 * @deprecated これを直接呼び出すべきではない。InternalEventなどで変更を全てのプロセス/マシンに通知するべき
 	 */
 	public set(key: string, value: T): void {
+		if (this.cache.has(key)) {
+			this.cache.delete(key);
+		} else if (this.maxEntries != null && this.cache.size >= this.maxEntries) {
+			const oldest = this.cache.keys().next();
+			if (!oldest.done) this.cache.delete(oldest.value);
+		}
 		this.cache.set(key, {
 			date: this.timeService.now,
 			value,

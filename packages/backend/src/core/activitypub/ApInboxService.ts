@@ -35,6 +35,7 @@ import { IdentifiableError, errorCodes } from '@/misc/identifiable-error.js';
 import { renderInlineError } from '@/misc/render-inline-error.js';
 import { CacheService } from '@/core/CacheService.js';
 import { NoteVisibilityService } from '@/core/NoteVisibilityService.js';
+import { TimeService } from '@/global/TimeService.js';
 import { getApHrefNullable, getApId, getApIds, getApType, getNullableApId, isAccept, isActor, isAdd, isAnnounce, isApObject, isBlock, isCollectionOrOrderedCollection, isCreate, isDelete, isFlag, isFollow, isLike, isDislike, isMove, isPost, isReject, isRemove, isTombstone, isUndo, isUpdate, validActor, validPost, isActivity, IObjectWithId } from './type.js';
 import { ApNoteService } from './models/ApNoteService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -49,6 +50,7 @@ import type { IAccept, IAdd, IAnnounce, IBlock, ICreate, IDelete, IFlag, IFollow
 @Injectable()
 export class ApInboxService {
 	private logger: Logger;
+	private readonly staleActorRefreshes = new Set<string>();
 
 	constructor(
 		@Inject(DI.config)
@@ -94,6 +96,7 @@ export class ApInboxService {
 		private readonly cacheService: CacheService,
 		private readonly noteVisibilityService: NoteVisibilityService,
 		private readonly deleteAccountService: DeleteAccountService,
+		private readonly timeService: TimeService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}
@@ -141,12 +144,17 @@ export class ApInboxService {
 		}
 
 		// ついでにリモートユーザーの情報が古かったら更新しておく
-		{
-			{
-				{
-					// 同一ユーザーの情報を再度処理するので、使用済みのresolverを再利用してはいけない
-					await this.apPersonService.updatePersonLazy(actor);
-				}
+		const actorUri = actor.uri;
+		if (
+			actorUri
+			&& !this.staleActorRefreshes.has(actorUri)
+			&& (actor.lastFetchedAt == null || this.timeService.now - actor.lastFetchedAt.getTime() > 1000 * 60 * 60 * 24)
+		) {
+			this.staleActorRefreshes.add(actorUri);
+			try {
+				await this.apPersonService.updatePersonLazy(actor);
+			} finally {
+				this.staleActorRefreshes.delete(actorUri);
 			}
 		}
 		return result;

@@ -29,6 +29,7 @@ export type StreamEvents = {
 
 export interface IStream extends EventEmitter<StreamEvents> {
 	state: 'initializing' | 'reconnecting' | 'connected';
+	readonly lastActivityAt: number;
 
 	useChannel<C extends keyof Channels>(channel: C, params?: Channels[C]['params'], name?: string): IChannelConnection<Channels[C]>;
 	removeSharedConnection(connection: SharedConnection): void;
@@ -41,6 +42,7 @@ export interface IStream extends EventEmitter<StreamEvents> {
 	ping(): void;
 	heartbeat(): void;
 	pong(): void;
+	reconnect(): void;
 	close(): void;
 }
 
@@ -51,14 +53,21 @@ export interface IStream extends EventEmitter<StreamEvents> {
 export default class Stream extends EventEmitter<StreamEvents> implements IStream {
 	private stream: ReconnectingWebSocket.default;
 	public state: 'initializing' | 'reconnecting' | 'connected' = 'initializing';
+	public lastActivityAt = 0;
 	private sharedConnectionPools: Pool[] = [];
 	private sharedConnections: SharedConnection[] = [];
 	private nonSharedConnections: NonSharedConnection[] = [];
 	private idCounter = 0;
+	private readonly createSocket: () => ReconnectingWebSocket.default;
+	private closedByUser = false;
+	private needsResubscribeOnOpen = false;
 
 	constructor(origin: string, user: { token: string; } | null, options?: {
 		WebSocket?: Options['WebSocket'];
 		binaryType?: 'arraybuffer' | 'blob';
+		minReconnectionDelay?: number;
+		maxReconnectionDelay?: number;
+		connectionTimeout?: number;
 	}) {
 		super();
 
@@ -73,30 +82,46 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 		this.onClose = this.onClose.bind(this);
 		this.onMessage = this.onMessage.bind(this);
 		this.send = this.send.bind(this);
+		this.ping = this.ping.bind(this);
+		this.heartbeat = this.heartbeat.bind(this);
+		this.pong = this.pong.bind(this);
+		this.reconnect = this.reconnect.bind(this);
 		this.close = this.close.bind(this);
 
 		// eslint-disable-next-line no-param-reassign
 		options = options ?? { };
 
-		const query = urlQuery({
-			i: user?.token,
-
-			// To prevent cache of an HTML such as error screen
-			_t: Date.now(),
-		});
-
 		const wsOrigin = origin.replace('http://', 'ws://').replace('https://', 'wss://');
+		const minReconnectionDelay = options.minReconnectionDelay ?? (600 + Math.floor(Math.random() * 600));
+		const maxReconnectionDelay = options.maxReconnectionDelay ?? 15_000;
+		const connectionTimeout = options.connectionTimeout ?? 6_000;
 
-		this.stream = new ReconnectingWebSocketConstructor(`${wsOrigin}/streaming?${query}`, '', {
-			minReconnectionDelay: 1, // https://github.com/pladaria/reconnecting-websocket/issues/91
-			WebSocket: options.WebSocket,
-		});
-		if (options.binaryType) {
-			this.stream.binaryType = options.binaryType;
-		}
-		this.stream.addEventListener('open', this.onOpen);
-		this.stream.addEventListener('close', this.onClose);
-		this.stream.addEventListener('message', this.onMessage);
+		const buildUrl = () => {
+			const query = urlQuery({
+				i: user?.token,
+				_t: Date.now(),
+			});
+			return `${wsOrigin}/streaming?${query}`;
+		};
+
+		this.createSocket = () => {
+			const socket = new ReconnectingWebSocketConstructor(buildUrl, '', {
+				minReconnectionDelay,
+				maxReconnectionDelay,
+				reconnectionDelayGrowFactor: 1.5,
+				minUptime: 5_000,
+				connectionTimeout,
+				maxEnqueuedMessages: 100,
+				WebSocket: options.WebSocket,
+			});
+			if (options.binaryType) {
+				socket.binaryType = options.binaryType;
+			}
+			return socket;
+		};
+
+		this.stream = this.createSocket();
+		this.attachSocketListeners(this.stream);
 	}
 
 	private genId(): string {
@@ -142,17 +167,31 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 		this.nonSharedConnections = this.nonSharedConnections.filter(c => c !== connection);
 	}
 
+	private attachSocketListeners(socket: ReconnectingWebSocket.default): void {
+		socket.addEventListener('open', this.onOpen);
+		socket.addEventListener('close', this.onClose);
+		socket.addEventListener('message', this.onMessage);
+	}
+
+	private detachSocketListeners(socket: ReconnectingWebSocket.default): void {
+		socket.removeEventListener('open', this.onOpen);
+		socket.removeEventListener('close', this.onClose);
+		socket.removeEventListener('message', this.onMessage);
+	}
+
 	/**
 	 * Callback of when open connection
 	 */
 	private onOpen(): void {
-		const isReconnect = this.state === 'reconnecting';
+		const shouldResubscribe = this.state === 'reconnecting' || this.needsResubscribeOnOpen;
+		this.needsResubscribeOnOpen = false;
+		this.lastActivityAt = Date.now();
 
 		this.state = 'connected';
 		this.emit('_connected_');
 
 		// チャンネル再接続
-		if (isReconnect) {
+		if (shouldResubscribe) {
 			for (const p of this.sharedConnectionPools) p.connect();
 			for (const c of this.nonSharedConnections) c.connect();
 		}
@@ -164,6 +203,7 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 	private onClose(): void {
 		if (this.state === 'connected') {
 			this.state = 'reconnecting';
+			for (const c of this.nonSharedConnections) c.markDisconnected();
 			this.emit('_disconnected_');
 		}
 	}
@@ -172,7 +212,18 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 	 * Callback of when received a message from connection
 	 */
 	private onMessage(message: { data: string; }): void {
-		const { type, body } = JSON.parse(message.data);
+		this.lastActivityAt = Date.now();
+		if (message.data === 'pong') {
+			this.emit('_pong_');
+			return;
+		}
+		let parsed: { type: string; body: any; };
+		try {
+			parsed = JSON.parse(message.data);
+		} catch {
+			return;
+		}
+		const { type, body } = parsed;
 
 		if (type === 'channel') {
 			const id = body.id;
@@ -198,7 +249,7 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 		} else if (type === 'pong') {
 			this.emit('_pong_');
 		} else {
-			this.emit(type, body);
+			this.emit(type as keyof StreamEvents, body);
 		}
 	}
 
@@ -222,21 +273,47 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 	}
 
 	public ping(): void {
-		this.send('ping');
+		if (this.stream.readyState === ReconnectingWebSocketConstructor.OPEN) {
+			this.send('ping');
+		}
 	}
 
 	public heartbeat(): void {
-		this.send('h');
+		if (this.stream.readyState === ReconnectingWebSocketConstructor.OPEN) {
+			this.send('h');
+		}
 	}
 
 	public pong(): void {
-		this.send('pong');
+		if (this.stream.readyState === ReconnectingWebSocketConstructor.OPEN) {
+			this.send('pong');
+		}
+	}
+
+	public reconnect(): void {
+		if (this.closedByUser) return;
+		const prev = this.stream;
+		this.detachSocketListeners(prev);
+		prev.close();
+
+		this.needsResubscribeOnOpen = true;
+		for (const p of this.sharedConnectionPools) p.markDisconnected();
+		for (const c of this.nonSharedConnections) c.markDisconnected();
+		if (this.state === 'connected') {
+			this.state = 'reconnecting';
+			this.emit('_disconnected_');
+		}
+
+		this.stream = this.createSocket();
+		this.attachSocketListeners(this.stream);
 	}
 
 	/**
 	 * Close this connection
 	 */
 	public close(): void {
+		this.closedByUser = true;
+		this.detachSocketListeners(this.stream);
 		this.stream.close();
 	}
 }
@@ -255,6 +332,7 @@ class Pool {
 		this.onStreamDisconnected = this.onStreamDisconnected.bind(this);
 		this.inc = this.inc.bind(this);
 		this.dec = this.dec.bind(this);
+		this.markDisconnected = this.markDisconnected.bind(this);
 		this.connect = this.connect.bind(this);
 		this.disconnect = this.disconnect.bind(this);
 
@@ -266,6 +344,10 @@ class Pool {
 	}
 
 	private onStreamDisconnected(): void {
+		this.markDisconnected();
+	}
+
+	public markDisconnected(): void {
 		this.isConnected = false;
 	}
 
@@ -297,7 +379,7 @@ class Pool {
 	}
 
 	public connect(): void {
-		if (this.isConnected) return;
+		if (this.isConnected || this.stream.state === 'reconnecting') return;
 		this.isConnected = true;
 		this.stream.send('connect', {
 			channel: this.channel,
@@ -307,7 +389,10 @@ class Pool {
 
 	private disconnect(): void {
 		this.stream.off('_disconnected_', this.onStreamDisconnected);
-		this.stream.send('disconnect', { id: this.id });
+		if (this.isConnected && this.stream.state !== 'reconnecting') {
+			this.stream.send('disconnect', { id: this.id });
+		}
+		this.isConnected = false;
 		this.stream.removeSharedConnectionPool(this);
 	}
 }
@@ -383,10 +468,12 @@ class SharedConnection<Channel extends AnyOf<Channels> = AnyOf<Channels>> extend
 class NonSharedConnection<Channel extends AnyOf<Channels> = AnyOf<Channels>> extends Connection<Channel> {
 	public id: string;
 	protected params: Channel['params'];
+	private isConnected = false;
 
 	constructor(stream: Stream, channel: string, id: string, params: Channel['params']) {
 		super(stream, channel);
 
+		this.markDisconnected = this.markDisconnected.bind(this);
 		this.connect = this.connect.bind(this);
 		this.dispose = this.dispose.bind(this);
 
@@ -396,7 +483,13 @@ class NonSharedConnection<Channel extends AnyOf<Channels> = AnyOf<Channels>> ext
 		this.connect();
 	}
 
+	public markDisconnected(): void {
+		this.isConnected = false;
+	}
+
 	public connect(): void {
+		if (this.isConnected || this.stream.state === 'reconnecting') return;
+		this.isConnected = true;
 		this.stream.send('connect', {
 			channel: this.channel,
 			id: this.id,
@@ -406,7 +499,10 @@ class NonSharedConnection<Channel extends AnyOf<Channels> = AnyOf<Channels>> ext
 
 	public dispose(): void {
 		this.removeAllListeners();
-		this.stream.send('disconnect', { id: this.id });
+		if (this.isConnected && this.stream.state !== 'reconnecting') {
+			this.stream.send('disconnect', { id: this.id });
+		}
+		this.isConnected = false;
 		this.stream.disconnectToChannel(this as unknown as NonSharedConnection);
 	}
 }

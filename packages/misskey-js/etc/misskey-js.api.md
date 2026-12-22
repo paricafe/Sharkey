@@ -2999,9 +2999,13 @@ export interface IStream extends EventEmitter<StreamEvents> {
     // (undocumented)
     heartbeat(): void;
     // (undocumented)
+    readonly lastActivityAt: number;
+    // (undocumented)
     ping(): void;
     // (undocumented)
     pong(): void;
+    // (undocumented)
+    reconnect(): void;
     // Warning: (ae-forgotten-export) The symbol "SharedConnection" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -4002,6 +4006,9 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
     } | null, options?: {
         WebSocket?: Options['WebSocket'];
         binaryType?: 'arraybuffer' | 'blob';
+        minReconnectionDelay?: number;
+        maxReconnectionDelay?: number;
+        connectionTimeout?: number;
     });
     close(): void;
     // (undocumented)
@@ -4009,9 +4016,13 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
     // (undocumented)
     heartbeat(): void;
     // (undocumented)
+    lastActivityAt: number;
+    // (undocumented)
     ping(): void;
     // (undocumented)
     pong(): void;
+    // (undocumented)
+    reconnect(): void;
     // (undocumented)
     removeSharedConnection(connection: SharedConnection): void;
     // (undocumented)

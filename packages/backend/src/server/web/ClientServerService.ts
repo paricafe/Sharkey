@@ -444,14 +444,35 @@ export class ClientServerService {
 
 		//#endregion
 
+		const hasPwaHandoffParam = (request: FastifyReply['request'] | undefined): boolean => {
+			if (!request) return false;
+			if (request.query != null && typeof request.query === 'object' && Object.hasOwn(request.query, 'pwa_handoff')) {
+				return true;
+			}
+			if (typeof request.url === 'string' && request.url.includes('pwa_handoff')) {
+				try {
+					return new URL(request.url, 'http://localhost').searchParams.has('pwa_handoff');
+				} catch {
+					return false;
+				}
+			}
+			return false;
+		};
+
 		const renderBase = async (reply: FastifyReply, data: { [key: string]: any } = {}) => {
-			reply.header('Cache-Control', 'public, max-age=30');
+			const isPwaHandoff = hasPwaHandoffParam(reply.request);
+			reply.header('Cache-Control', isPwaHandoff ? 'no-store, private' : 'public, max-age=30');
+			if (isPwaHandoff) {
+				reply.header('Referrer-Policy', 'no-referrer');
+				reply.header('X-Robots-Tag', 'noindex, nofollow');
+			}
 			return await reply.view('base', {
 				img: this.meta.bannerUrl,
 				url: this.config.url,
 				title: this.meta.name ?? 'Sharkey',
 				desc: this.meta.description,
 				customHead: this.config.customHtml.head,
+				referrerPolicy: isPwaHandoff ? 'no-referrer' : 'origin',
 				...await this.generateCommonPugData(this.meta),
 				...data,
 			});

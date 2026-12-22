@@ -45,6 +45,9 @@ const idempotentWrites = new Set([
 	'chat/messages/create-to-user', 'chat/messages/create-to-room',
 ]);
 
+const MAX_USER_IP_HISTORIES = 20_000;
+const MAX_IPS_PER_USER = 32;
+
 @Injectable()
 export class ApiCallService {
 	private readonly logger: Logger;
@@ -72,7 +75,10 @@ export class ApiCallService {
 		private readonly clientUsage: ClientUsageStatsService,
 	) {
 		this.logger = this.apiLoggerService.logger;
-		this.userIpHistories = cacheManagementService.createMemoryKVCache('userIpHistories', 1000 * 60 * 60); // 1 hour
+		this.userIpHistories = cacheManagementService.createMemoryKVCache('userIpHistories', {
+			lifetime: 1000 * 60 * 60,
+			maxEntries: MAX_USER_IP_HISTORIES,
+		});
 	}
 
 	#sendApiError(reply: FastifyReply, err: ApiError): void {
@@ -300,23 +306,26 @@ export class ApiCallService {
 		}
 
 		let ips = this.userIpHistories.get(user.id);
+		if (ips?.has(ip)) return;
+
 		if (ips == null) {
 			ips = new Set<string>();
 			this.userIpHistories.set(user.id, ips);
+		} else if (ips.size >= MAX_IPS_PER_USER) {
+			const oldest = ips.values().next();
+			if (!oldest.done) ips.delete(oldest.value);
 		}
 
-		if (!ips.has(user.id)) {
-			ips.add(ip);
+		ips.add(ip);
 
-			try {
-				await this.userIpsRepository.createQueryBuilder().insert().values({
-					createdAt: this.timeService.date,
-					userId: user.id,
-					ip: ip,
-				}).orIgnore(true).execute();
-			} catch (err) {
-				this.logger.warn(`Failed to save IP address ${ip} for user ${user.id}: ${renderInlineError(err)}`);
-			}
+		try {
+			await this.userIpsRepository.createQueryBuilder().insert().values({
+				createdAt: this.timeService.date,
+				userId: user.id,
+				ip: ip,
+			}).orIgnore(true).execute();
+		} catch (err) {
+			this.logger.warn(`Failed to save IP address ${ip} for user ${user.id}: ${renderInlineError(err)}`);
 		}
 	}
 

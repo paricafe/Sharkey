@@ -12,8 +12,21 @@ import { createEmptyNotification, createNotification } from '@/scripts/create-no
 import { swLang } from '@/scripts/lang.js';
 import * as swos from '@/scripts/operations.js';
 
-globalThis.addEventListener('install', () => {
-	// ev.waitUntil(globalThis.skipWaiting());
+globalThis.addEventListener('install', ev => {
+	if ('addRoutes' in ev && typeof URLPattern !== 'undefined') {
+		const addRoutes = (rules: unknown) => (ev.addRoutes as (rules: unknown) => Promise<void>).call(ev, rules);
+		const anyUrl = new URLPattern({});
+		const urlEndsWithSlash = new URLPattern({ pathname: '*/', search: '' });
+
+		ev.waitUntil(addRoutes([
+			{ condition: { requestMode: 'navigate' }, source: 'fetch-event' },
+			{ condition: { urlPattern: urlEndsWithSlash }, source: 'fetch-event' },
+			{ condition: { urlPattern: anyUrl }, source: 'network' },
+		]).catch(() => addRoutes({
+			condition: { urlPattern: anyUrl },
+			source: 'fetch-event',
+		})).catch(() => {}));
+	}
 });
 
 globalThis.addEventListener('activate', ev => {
@@ -50,6 +63,11 @@ globalThis.addEventListener('fetch', ev => {
 	}
 
 	if (!isHTMLRequest) return;
+	try {
+		if (new URL(ev.request.url).searchParams.has('pwa_handoff')) return;
+	} catch {
+		return;
+	}
 	ev.respondWith(
 		fetch(ev.request)
 			.catch(async () => {

@@ -171,6 +171,7 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 
 	private _state: ConnectionState = 'ready';
 	private _lastActive: Date;
+	private detachFromFanout: (() => void) | null = null;
 
 	/**
 	 * Returns the current state of this connection
@@ -295,6 +296,8 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 
 		/** Underlying websocket connection */
 		private readonly wsConnection: WebSocket,
+
+		private readonly attachFanout?: (ev: EventEmitter) => () => void,
 	) {
 		super();
 		this.logger = loggerService.getLogger('streaming', 'coral');
@@ -303,6 +306,10 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 		// Sanity check
 		if (wsConnection.readyState !== WebSocket.CONNECTING && wsConnection.readyState !== WebSocket.OPEN) {
 			throw new IdentifiableError(errorCodes.assertionFailed, `Attempted to create Connection from invalid WebSocket readyState ${wsConnection.readyState}`);
+		}
+
+		if (this.attachFanout) {
+			this.detachFromFanout = this.attachFanout(this.subscriber);
 		}
 
 		// Attach to the user instance.
@@ -339,7 +346,9 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 		if (this._state !== 'ready') throw new IdentifiableError(errorCodes.websocketError, 'Cannot re-open a closed socket connection');
 
 		// Set up external events
-		this.redisForSub.on('message', this.onRedisMessage);
+		if (!this.attachFanout) {
+			this.redisForSub.on('message', this.onRedisMessage);
+		}
 		this.subscriber.on('broadcast', this.onSubscriberBroadcast);
 		this.wsConnection.on('message', this.onWsConnectionMessage);
 		this.wsConnection.on('ping', this.onWsConnectionPing);
@@ -395,7 +404,7 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 			case 'ch': this.onChannelMessageRequested(body); break; // alias
 			// misskey-js uses these instead of the "normal" websocket ping
 			case 'ping': await this.onWsConnectionPingMessage(); break;
-			case 'h': await this.onWsConnectionPingMessage(); break; // alias
+			case 'h': await this.onWsConnectionPing(); break; // legacy heartbeat refreshes activity without pong
 			case 'pong': await this.onWsConnectionPongMessage(); break;
 		}
 	}
@@ -780,7 +789,12 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 			this.subscribingNotes.clear();
 
 			// Disconnect external events
-			this.redisForSub.off('message', this.onRedisMessage);
+			if (this.detachFromFanout) {
+				this.detachFromFanout();
+				this.detachFromFanout = null;
+			} else {
+				this.redisForSub.off('message', this.onRedisMessage);
+			}
 			this.subscriber.off('broadcast', this.onSubscriberBroadcast);
 			this.wsConnection.off('message', this.onWsConnectionMessage);
 			this.wsConnection.off('ping', this.onWsConnectionPing);
