@@ -1,0 +1,184 @@
+packages/frontend/src/pages/admin/roles.vue
+  581e1653980a5fb0 372
+packages/frontend/src/pages/admin/email-settings.vue
+  581e1653980a5fb0 93-96
+packages/frontend/src/pages/admin/modlog.vue
+  581e1653980a5fb0 55,64,70-71,79
+packages/frontend/src/pages/admin/overview.ap-requests.stories.impl.ts
+  581e1653980a5fb0 8
+packages/frontend/src/pages/admin/invites.vue
+  581e1653980a5fb0 21
+packages/frontend/src/pages/admin/overview.users.vue
+  581e1653980a5fb0 27
+packages/frontend/src/pages/admin/moderation.vue
+  581e1653980a5fb0 205,208-209,367
+packages/frontend/src/pages/admin/approvals.vue
+  581e1653980a5fb0 26,32
+packages/frontend/src/pages/admin/files.vue
+  581e1653980a5fb0 17,49
+packages/frontend/src/pages/admin/overview.heatmap.vue
+  581e1653980a5fb0 24
+packages/frontend/src/pages/admin/overview.pie.vue
+  581e1653980a5fb0 38,43,59-60,62
+packages/frontend/src/pages/admin/roles.role.vue
+  581e1653980a5fb0 74,85
+packages/frontend/src/pages/admin/overview.active-users.vue
+  581e1653980a5fb0 29,64,108,152,155
+packages/frontend/src/pages/admin/federation-job-queue.chart.chart.vue
+  581e1653980a5fb0 34,37,46,49,72
+packages/frontend/src/pages/admin/job-queue.job.vue
+  581e1653980a5fb0 204
+packages/frontend/src/pages/admin/overview.ap-requests.vue
+  581e1653980a5fb0 78,125,147,176,179,182,216,263,266
+packages/frontend/src/pages/admin/overview.queue.chart.vue
+  581e1653980a5fb0 34,37,46,49,72
+packages/frontend/src/pages/admin/roles.editor.vue
+  581e1653980a5fb0 134,154,174,194,214,234,253,276,295,315,334,354,374,394,414,434,454,474,494,514,534,554,573,592,612,631,650,669,688,707,727,747,767,787,807,827,847,867,887,973,1012-1014
+packages/frontend/src/pages/admin/ads.vue
+  581e1653980a5fb0 17,143,149-151,163,173,210
+packages/frontend/src/pages/admin/job-queue.chart.vue
+  581e1653980a5fb0 39,53
+packages/frontend/src/pages/admin/branding.vue
+  581e1653980a5fb0 195
+packages/frontend/src/pages/admin/overview.federation.vue
+  581e1653980a5fb0 61-64
+packages/frontend/src/pages/admin/users.vue
+  581e1653980a5fb0 42,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "661857afee78624c54deccb998d7c2a0a0fc8d3d",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 114,
+      "total_deletions": 110,
+      "accepted_lines": 114,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/pages/admin/invites.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/ads.vue": {
+          "additions": 8,
+          "deletions": 8,
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/pages/admin/modlog.vue": {
+          "additions": 5,
+          "deletions": 4,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/overview.federation.vue": {
+          "additions": 4,
+          "deletions": 4,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/admin/overview.pie.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/branding.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/roles.editor.vue": {
+          "additions": 43,
+          "deletions": 39,
+          "accepted_lines": 43
+        },
+        "packages/frontend/src/pages/admin/job-queue.chart.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/overview.active-users.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/files.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/moderation.vue": {
+          "additions": 4,
+          "deletions": 2,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/admin/roles.role.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/federation-job-queue.chart.chart.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/overview.users.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/approvals.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin/overview.heatmap.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/overview.ap-requests.stories.impl.ts": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/overview.queue.chart.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/admin/email-settings.vue": {
+          "additions": 4,
+          "deletions": 4,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/admin/job-queue.job.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/roles.vue": {
+          "additions": 1,
+          "deletions": 5,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/admin/overview.ap-requests.vue": {
+          "additions": 9,
+          "deletions": 9,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/admin/users.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        }
+      }
+    }
+  }
+}
