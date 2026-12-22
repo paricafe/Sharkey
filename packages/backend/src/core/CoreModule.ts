@@ -87,6 +87,7 @@ import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
+import { RecapService } from './RecapService.js';
 import { ReversiService } from './ReversiService.js';
 
 import { ChartLoggerService } from './chart/ChartLoggerService.js';
@@ -399,6 +400,7 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		RecapService,
 		ReversiService,
 		InstanceStatsService,
 		NoteVisibilityService,
@@ -714,6 +716,7 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		RecapService,
 		ReversiService,
 		InstanceStatsService,
 		NoteVisibilityService,
