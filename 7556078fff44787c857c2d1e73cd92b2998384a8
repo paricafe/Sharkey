@@ -1,0 +1,165 @@
+packages/frontend/src/router.definition.ts
+  581e1653980a5fb0 6,10,16,117-119,411-414,614-620
+packages/frontend/src/utility/event-tab.ts
+  581e1653980a5fb0 1-18
+packages/frontend-shared/js/games/pari-dash/scene-3d.ts
+  581e1653980a5fb0 1-1322
+packages/frontend/src/pages/admin/settings.vue
+  581e1653980a5fb0 10-47,364-365,388-408
+packages/frontend-shared/js/games/pari-dash/types.ts
+  581e1653980a5fb0 1-149
+packages/frontend-shared/js/games/pari-dash/pari-dash.css
+  581e1653980a5fb0 1-790
+packages/frontend-shared/js/recap/recap-poster-canvas.ts
+  581e1653980a5fb0 1-836
+packages/frontend/src/pages/event.vue
+  581e1653980a5fb0 1-23
+packages/frontend-shared/js/games/pari-dash/world-gen.ts
+  581e1653980a5fb0 1-184
+packages/frontend-shared/js/recap/types.ts
+  581e1653980a5fb0 1-361
+packages/frontend-shared/js/recap/recap-stage.ts
+  581e1653980a5fb0 1-1798
+packages/frontend/src/pages/pari-dash.vue
+  581e1653980a5fb0 1-111
+packages/frontend/src/pages/admin/index.vue
+  581e1653980a5fb0 12,36,124-129
+packages/frontend/src/pages/settings/index.vue
+  581e1653980a5fb0 111-114,196,207,225
+packages/frontend/src/pages/timeline.vue
+  581e1653980a5fb0 18,33,336-341,373
+packages/frontend-shared/js/games/pari-dash/audio.ts
+  581e1653980a5fb0 1-187
+packages/frontend/src/components/events/MkTimelineEventPane.vue
+  581e1653980a5fb0 1-27
+packages/frontend-shared/js/games/pari-dash/pari-dash-stage.ts
+  581e1653980a5fb0 1-1421
+packages/frontend-shared/js/events/event-tab.ts
+  581e1653980a5fb0 1-66
+packages/frontend/src/components/recap/MkRecapCover.vue
+  581e1653980a5fb0 1-271
+packages/frontend-shared/js/recap/recap-cover.css
+  581e1653980a5fb0 1-190
+packages/frontend/src/pages/games.vue
+  581e1653980a5fb0 11-15
+packages/frontend-shared/js/recap/recap-stage.css
+  581e1653980a5fb0 1-1420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "7556078fff44787c857c2d1e73cd92b2998384a8",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 9286,
+      "total_deletions": 8,
+      "accepted_lines": 9286,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend-shared/js/games/pari-dash/pari-dash.css": {
+          "additions": 790,
+          "accepted_lines": 790
+        },
+        "packages/frontend-shared/js/games/pari-dash/world-gen.ts": {
+          "additions": 184,
+          "accepted_lines": 184
+        },
+        "packages/frontend-shared/js/games/pari-dash/types.ts": {
+          "additions": 149,
+          "accepted_lines": 149
+        },
+        "packages/frontend/src/components/recap/MkRecapCover.vue": {
+          "additions": 271,
+          "accepted_lines": 271
+        },
+        "packages/frontend/src/pages/settings/index.vue": {
+          "additions": 8,
+          "deletions": 1,
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/pages/timeline.vue": {
+          "additions": 9,
+          "deletions": 3,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/games.vue": {
+          "additions": 6,
+          "accepted_lines": 6
+        },
+        "packages/frontend-shared/js/recap/recap-stage.ts": {
+          "additions": 1798,
+          "accepted_lines": 1798
+        },
+        "packages/frontend-shared/js/recap/types.ts": {
+          "additions": 361,
+          "accepted_lines": 361
+        },
+        "packages/frontend/src/pages/pari-dash.vue": {
+          "additions": 111,
+          "accepted_lines": 111
+        },
+        "packages/frontend-shared/js/games/pari-dash/audio.ts": {
+          "additions": 187,
+          "accepted_lines": 187
+        },
+        "packages/frontend/src/components/events/MkTimelineEventPane.vue": {
+          "additions": 27,
+          "accepted_lines": 27
+        },
+        "packages/frontend-shared/js/recap/recap-stage.css": {
+          "additions": 1420,
+          "accepted_lines": 1420
+        },
+        "packages/frontend-shared/js/events/event-tab.ts": {
+          "additions": 66,
+          "accepted_lines": 66
+        },
+        "packages/frontend-shared/js/recap/recap-cover.css": {
+          "additions": 190,
+          "accepted_lines": 190
+        },
+        "packages/frontend/src/pages/admin/index.vue": {
+          "additions": 8,
+          "deletions": 2,
+          "accepted_lines": 8
+        },
+        "packages/frontend-shared/js/recap/recap-poster-canvas.ts": {
+          "additions": 836,
+          "accepted_lines": 836
+        },
+        "packages/frontend/src/utility/event-tab.ts": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "packages/frontend/src/router.definition.ts": {
+          "additions": 19,
+          "deletions": 2,
+          "accepted_lines": 19
+        },
+        "packages/frontend/src/pages/event.vue": {
+          "additions": 23,
+          "accepted_lines": 23
+        },
+        "packages/frontend/src/pages/admin/settings.vue": {
+          "additions": 62,
+          "accepted_lines": 62
+        },
+        "packages/frontend-shared/js/games/pari-dash/pari-dash-stage.ts": {
+          "additions": 1421,
+          "accepted_lines": 1421
+        },
+        "packages/frontend-shared/js/games/pari-dash/scene-3d.ts": {
+          "additions": 1322,
+          "accepted_lines": 1322
+        }
+      }
+    }
+  }
+}
