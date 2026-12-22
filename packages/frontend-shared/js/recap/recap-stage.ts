@@ -1656,12 +1656,13 @@ function mountRecapStageIntoOverlay(
 	overlay.addEventListener('pointermove', onPointerMove, { passive: true });
 
 	const onKeyDown = (ev: KeyboardEvent) => {
-		if (ev.key === 'Escape') {
+		if (ev.key === 'Escape' && !ev.defaultPrevented && !overlay.closest('[inert]')) {
 			ev.preventDefault();
 			triggerExit();
 		}
 	};
-	window.addEventListener('keydown', onKeyDown);
+	// Check inert before the composer handles Escape and releases its focus trap.
+	window.addEventListener('keydown', onKeyDown, true);
 
 	const applyStaticFinalState = () => {
 		ovCountEl.textContent = totalOverviewTarget.toLocaleString();
@@ -1790,7 +1791,7 @@ function mountRecapStageIntoOverlay(
 			overlay.removeEventListener('wheel', cancelGlide);
 			overlay.removeEventListener('touchstart', cancelGlide);
 			overlay.removeEventListener('pointermove', onPointerMove);
-			window.removeEventListener('keydown', onKeyDown);
+			window.removeEventListener('keydown', onKeyDown, true);
 			reducedMotionQuery.removeEventListener('change', onMotionChange);
 			overlay.remove();
 		},

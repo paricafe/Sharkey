@@ -90,7 +90,7 @@ const uploadedPosterCache = new Map<string, Misskey.entities.DriveFile>();
 const logoUrl = '/static-assets/icons/shweet.png';
 const teleportTarget = computed<HTMLElement | string>(() => {
 	if (typeof window === 'undefined') return 'body';
-	return window.document.querySelector<HTMLElement>('#misskey_app > div') ?? window.document.body;
+	return window.document.querySelector<HTMLElement>('#sharkey_app > div') ?? window.document.body;
 });
 
 let touchStartX = 0;
