@@ -1,0 +1,87 @@
+locales/zh-TW.yml
+  581e1653980a5fb0 3014-3019
+locales/zh-CN.yml
+  581e1653980a5fb0 3011-3144
+locales/index.d.ts
+  581e1653980a5fb0 12080-12602
+locales/ja-JP.yml
+  581e1653980a5fb0 3110-3243
+packages/backend/src/server/web/views/base-embed.pug
+  581e1653980a5fb0 14-15,20-21,62
+locales/en-US.yml
+  581e1653980a5fb0 3014-3147
+packages/backend/src/server/web/views/base.pug
+  581e1653980a5fb0 31-32,37-38,97
+packages/backend/src/server/web/ClientServerService.ts
+  581e1653980a5fb0 151,155,162,169-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "653785b9652b9fcad3d47e6e0ed8baf9f7c76fa0",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 1220,
+      "total_deletions": 19,
+      "accepted_lines": 1220,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/server/web/views/base.pug": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "locales/zh-TW.yml": {
+          "additions": 6,
+          "accepted_lines": 6
+        },
+        "locales/index.d.ts": {
+          "additions": 524,
+          "deletions": 4,
+          "accepted_lines": 524
+        },
+        "locales/zh-CN.yml": {
+          "additions": 134,
+          "accepted_lines": 134
+        },
+        "packages/backend/src/server/web/ClientServerService.ts": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/backend/assets/icons/shweet-192.png": {
+          "additions": 48,
+          "accepted_lines": 48
+        },
+        "packages/backend/src/server/web/views/base-embed.pug": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "locales/en-US.yml": {
+          "additions": 134,
+          "accepted_lines": 134
+        },
+        "packages/backend/assets/icons/shweet-512.png": {
+          "additions": 143,
+          "accepted_lines": 143
+        },
+        "packages/backend/assets/icons/shweet.png": {
+          "additions": 82,
+          "accepted_lines": 82
+        },
+        "locales/ja-JP.yml": {
+          "additions": 134,
+          "accepted_lines": 134
+        }
+      }
+    }
+  }
+}
