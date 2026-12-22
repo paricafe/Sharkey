@@ -28,6 +28,7 @@ export const ROUTE_DEF = [{
 	component: $i ? PageTimeline : page(() => import('@/pages/welcome.vue')),
 }, {
 	path: '/timeline',
+	hash: 'initialTab',
 	component: PageTimeline,
 }, {
 	path: '/@:username/pages/:pageName(*)',
@@ -617,8 +618,7 @@ export const ROUTE_DEF = [{
 	loginRequired: true,
 }, {
 	path: '/event',
-	component: page(() => import('@/pages/event.vue')),
-	loginRequired: false,
+	redirect: () => '/timeline#event',
 }, {
 	path: '/bubble-game',
 	component: page(() => import('@/pages/drop-and-fusion.vue')),

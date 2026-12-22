@@ -13,6 +13,9 @@ export const activeEventTab = computed(() => {
 	return isEventTabVisibleForUser(event, { signedIn: !!$i, isLocalUser: $i?.host === null }) ? event : null;
 });
 
-export const eventIcon = computed(() => 'ti ti-' + ({
-	sparkle: 'sparkles', cake: 'cake', gift: 'gift', confetti: 'confetti',
+export const eventIcon = computed(() => ({
+	sparkle: 'ph-sparkle ph-bold ph-lg',
+	cake: 'ph-cake ph-bold ph-lg',
+	gift: 'ph-gift ph-bold ph-lg',
+	confetti: 'ph-confetti ph-bold ph-lg',
 }[activeEventTab.value?.icon ?? 'sparkle']));

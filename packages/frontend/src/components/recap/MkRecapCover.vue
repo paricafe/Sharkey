@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="wrapEl" :class="['pari-recap-cover-wrap', 'pari-recap-cover-wrap--bleed', { 'pari-recap-cover-wrap--inactive': !props.active }]">
+<div ref="wrapEl" :class="['pari-recap-cover-wrap', { 'pari-recap-cover-wrap--inactive': !props.active }]">
 	<section class="pari-recap-cover-card" :aria-label="i18n.tsx._recap.tabTitle({ year: RECAP_YEAR })">
 		<div ref="logoBoxEl" class="pari-recap-cover-logo-box" aria-hidden="true">
 			<svg ref="ringSvgEl" class="pari-recap-cover-ring" viewBox="0 0 280 280">
@@ -37,7 +37,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:disabled="loading"
 			@click="onEnterClick"
 		>
-			<template v-if="loading">{{ i18n.tsx._recap.loading({ year: RECAP_YEAR }) }}</template>
+			<template v-if="!$i">{{ i18n.ts.login }}</template>
+			<template v-else-if="loading">{{ i18n.tsx._recap.loading({ year: RECAP_YEAR }) }}</template>
 			<template v-else-if="loadError">{{ i18n.ts._recap.retry }}</template>
 			<template v-else>{{ i18n.tsx._recap.enterButton({ year: RECAP_YEAR }) }} →</template>
 		</button>
@@ -50,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import '@@/js/recap/recap-cover.css';
 import '@@/js/recap/recap-stage.css';
 import { mountRecapStage } from '@@/js/recap/recap-stage.js';
@@ -168,7 +169,7 @@ async function fetchRecap(): Promise<RecapData | null> {
 
 watch(() => props.active, (isActive) => {
 	syncCoverEventListeners();
-	if (isActive && !recapData.value && !loading.value) {
+	if ($i && isActive && !recapData.value && !loading.value) {
 		void fetchRecap();
 	}
 }, { immediate: true });
@@ -253,6 +254,14 @@ async function openFullscreen(data: RecapData, transitionOrigin: RecapTransition
 }
 
 async function onEnterClick(): Promise<void> {
+	if (!$i) {
+		const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkSigninDialog.vue')), {
+			autoSet: true,
+		}, {
+			closed: () => dispose(),
+		});
+		return;
+	}
 	const data = recapData.value ?? await fetchRecap();
 	if (!data) return;
 	const origin = captureTransitionOrigin();

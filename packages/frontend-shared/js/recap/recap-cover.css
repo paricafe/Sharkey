@@ -16,17 +16,6 @@
 	box-sizing: border-box;
 }
 
-.pari-recap-cover-wrap--bleed {
-	height: 100%;
-	max-height: 100%;
-	margin: 0;
-}
-
-.pari-recap-cover-wrap--bleed .pari-recap-cover-card {
-	padding-top: calc(var(--MI-stickyTop, 0px) + clamp(20px, 4vh, 48px));
-	padding-bottom: calc(var(--MI-stickyBottom, 0px) + clamp(20px, 4vh, 48px));
-}
-
 .pari-recap-cover-wrap--pakki {
 	height: calc(var(--pakki-page-body-height, 100dvh) + var(--pakki-page-bottom-space, 0px));
 	max-height: calc(var(--pakki-page-body-height, 100dvh) + var(--pakki-page-bottom-space, 0px));
@@ -60,6 +49,7 @@
 
 .pari-recap-cover-logo-box {
 	position: relative;
+	pointer-events: none;
 	width: clamp(148px, 24vw, 192px);
 	height: clamp(148px, 24vw, 192px);
 	display: grid;

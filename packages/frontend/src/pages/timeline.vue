@@ -4,8 +4,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader ref="pageComponent" v-model:tab="src" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true">
-	<div class="_spacer" style="--MI_SPACER-w: 800px;">
+<PageWithHeader ref="pageComponent" v-model:tab="tab" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true">
+	<div v-if="selectedEventTab" :class="$style.eventPane">
+		<MkTimelineEventPane :key="selectedEventTab.id" :eventTab="selectedEventTab" :active="true"/>
+	</div>
+	<div v-else class="_spacer" style="--MI_SPACER-w: 800px;">
 		<MkInfo v-if="isBasicTimeline(src) && !store.r.timelineTutorials.value[src]" style="margin-bottom: var(--MI-margin);" closable @close="closeTutorial()">
 			{{ i18n.ts._timelineDescription[src] }}
 		</MkInfo>
@@ -30,11 +33,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { activeEventTab, eventIcon } from '@/utility/event-tab.js';
 import { computed, watch, provide, useTemplateRef, ref, onMounted, onActivated } from 'vue';
+import { TIMELINE_EVENT_TAB_KEY } from '@@/js/events/event-tab.js';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
+import MkTimelineEventPane from '@/components/events/MkTimelineEventPane.vue';
 import MkTimeline from '@/components/MkTimeline.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
@@ -49,6 +53,7 @@ import { deepMerge } from '@/utility/merge.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBasicTimeline, basicTimelineIconClass } from '@/timelines.js';
 import { prefer } from '@/preferences.js';
+import { activeEventTab, eventIcon } from '@/utility/event-tab.js';
 import { useRouter } from '@/router';
 
 provide('shouldOmitHeaderTitle', true);
@@ -58,11 +63,21 @@ const pageComponent = useTemplateRef('pageComponent');
 
 type TimelinePageSrc = BasicTimelineType | `list:${string}`;
 
+const props = defineProps<{
+	initialTab?: string;
+}>();
+
 const queue = ref(0);
 const srcWhenNotSignin = ref<'local' | 'bubble' | 'global'>(isAvailableBasicTimeline('local') ? 'local' : 'global');
-const src = computed<TimelinePageSrc>({
-	get: () => ($i ? store.r.tl.value.src : srcWhenNotSignin.value),
-	set: (x) => saveSrc(x),
+const src = computed<TimelinePageSrc>(() => $i ? store.r.tl.value.src : srcWhenNotSignin.value);
+const viewingEventTab = ref(props.initialTab === TIMELINE_EVENT_TAB_KEY);
+const selectedEventTab = computed(() => viewingEventTab.value ? activeEventTab.value : null);
+const tab = computed<TimelinePageSrc | typeof TIMELINE_EVENT_TAB_KEY>({
+	get: () => selectedEventTab.value ? TIMELINE_EVENT_TAB_KEY : src.value,
+	set: (key) => {
+		viewingEventTab.value = key === TIMELINE_EVENT_TAB_KEY;
+		if (key !== TIMELINE_EVENT_TAB_KEY && key !== src.value) saveSrc(key);
+	},
 });
 const withRenotes = computed<boolean>({
 	get: () => store.r.tl.value.filter.withRenotes,
@@ -118,7 +133,7 @@ const withSensitive = computed<boolean>({
 	set: (x) => saveTlFilter('withSensitive', x),
 });
 
-watch(src, () => {
+watch(tab, () => {
 	queue.value = 0;
 });
 
@@ -266,7 +281,7 @@ function closeTutorial(): void {
 
 function switchTlIfNeeded() {
 	if (isBasicTimeline(src.value) && !isAvailableBasicTimeline(src.value)) {
-		src.value = availableBasicTimelines()[0];
+		saveSrc(availableBasicTimelines()[0]);
 	}
 }
 
@@ -280,6 +295,7 @@ onActivated(() => {
 const router = useRouter();
 
 const headerActions = computed(() => {
+	if (selectedEventTab.value) return [];
 	const tmp = [
 		{
 			icon: 'ti ti-dots',
@@ -334,9 +350,10 @@ const headerActions = computed(() => {
 });
 
 const eventTabs = computed(() => activeEventTab.value ? [{
-	title: activeEventTab.value.title,
+	key: TIMELINE_EVENT_TAB_KEY,
+	title: i18n.ts._eventTab.defaultTabLabel,
 	icon: eventIcon.value,
-	onClick: () => router.push('/event'),
+	iconOnly: true,
 }] : []);
 const headerTabs = computed(() => [...eventTabs.value, ...(prefer.r.pinnedUserLists.value.map(l => ({
 	key: 'list:' + l.id,
@@ -384,6 +401,10 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
+.eventPane {
+	height: calc(100cqh - var(--MI-stickyTop, 0px) - var(--MI-stickyBottom, 0px));
+}
+
 .new {
 	position: sticky;
 	top: calc(var(--MI-stickyTop, 0px) + 16px);
