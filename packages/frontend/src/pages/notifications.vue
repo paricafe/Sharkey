@@ -35,6 +35,9 @@ const excludeTypes = computed(() => includeTypes.value ? notificationTypes.filte
 const mentionsPagination = {
 	endpoint: 'notes/mentions' as const,
 	limit: 10,
+	params: {
+		excludeDirectMessages: true,
+	},
 };
 
 const directNotesPagination = {

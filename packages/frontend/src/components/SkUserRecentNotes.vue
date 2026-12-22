@@ -53,6 +53,7 @@ const pagination: Paging<'users/notes'> = {
 		withRepliesToSelf: props.withReplies,
 		withFiles: props.onlyFiles,
 		allowPartial: true,
+		excludeDirectMessages: true,
 	})),
 };
 

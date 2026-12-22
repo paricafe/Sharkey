@@ -55,6 +55,7 @@ const pagination = computed(() => tab.value === 'featured' ? {
 		withReplies: tab.value === 'all',
 		withChannelNotes: tab.value === 'all',
 		withFiles: tab.value === 'files',
+		excludeDirectMessages: true,
 	},
 });
 </script>

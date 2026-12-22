@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkVirtualList :items="notes" :estimatedHeight="250" :gap="noGap ? 0 : 12" :class="[$style.root, { [$style.noGap]: noGap }]" :animate="prefer.s.animation">
 				<template #default="{ item: note }">
 					<div :class="{ '_gaps': !noGap }">
-						<DynamicNote @vue:mounted="markBootPhase('first_note')" :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id"/>
+						<DynamicNote :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id" @vue:mounted="markBootPhase('first_note')"/>
 						<MkAd v-if="(note as TimelineNote)._shouldInsertAd_" :preferForms="['horizontal', 'horizontal-big']" :class="$style.ad"/>
 					</div>
 				</template>
@@ -38,6 +38,7 @@ import DynamicNote from '@/components/DynamicNote.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import { i18n } from '@/i18n.js';
 import MkVirtualList from '@/components/MkVirtualList.vue';
+import { isDirectMessageNote } from '@/utility/unified-chat.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -76,6 +77,7 @@ type TimelineQueryType = {
 	withReplies?: boolean,
 	withFiles?: boolean,
 	withBots?: boolean,
+	excludeDirectMessages?: boolean,
 	visibility?: string,
 	listId?: string,
 	channelId?: string,
@@ -90,6 +92,7 @@ type TimelineNote = Misskey.entities.Note & { _shouldInsertAd_?: boolean };
 
 function prepend(note: TimelineNote) {
 	if (pagingComponent.value == null) return;
+	if (props.src !== 'directs' && isDirectMessageNote(note)) return;
 
 	tlNotesCount++;
 
@@ -196,6 +199,7 @@ function updatePaginationQuery() {
 		query = {
 			untilDate: props.untilDate,
 			antennaId: props.antenna,
+			excludeDirectMessages: true,
 		};
 	} else if (props.src === 'home') {
 		endpoint = 'notes/timeline';
@@ -203,6 +207,7 @@ function updatePaginationQuery() {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
+			excludeDirectMessages: true,
 		};
 	} else if (props.src === 'local') {
 		endpoint = 'notes/local-timeline';
@@ -219,6 +224,7 @@ function updatePaginationQuery() {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
+			excludeDirectMessages: true,
 		};
 	} else if (props.src === 'bubble') {
 		endpoint = 'notes/bubble-timeline';
@@ -236,7 +242,9 @@ function updatePaginationQuery() {
 		};
 	} else if (props.src === 'mentions') {
 		endpoint = 'notes/mentions';
-		query = {};
+		query = {
+			excludeDirectMessages: true,
+		};
 	} else if (props.src === 'directs') {
 		endpoint = 'notes/mentions';
 		query = {
@@ -248,6 +256,7 @@ function updatePaginationQuery() {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			listId: props.list,
+			excludeDirectMessages: true,
 		};
 	} else if (props.src === 'channel') {
 		endpoint = 'channels/timeline';

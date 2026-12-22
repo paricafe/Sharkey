@@ -34,6 +34,7 @@ import { i18n } from '@/i18n.js';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
 import { prefer } from '@/preferences.js';
 import MkVirtualList from '@/components/MkVirtualList.vue';
+import { isDirectMessageNote } from '@/utility/unified-chat.js';
 
 const props = defineProps<{
 	excludeTypes?: typeof notificationTypes[number][];
@@ -46,12 +47,14 @@ const pagination = computed(() => prefer.r.useGroupedNotifications.value ? {
 	limit: 20,
 	params: computed(() => ({
 		excludeTypes: props.excludeTypes ?? undefined,
+		excludeDirectMessages: true,
 	})),
 } : {
 	endpoint: 'i/notifications' as const,
 	limit: 20,
 	params: computed(() => ({
 		excludeTypes: props.excludeTypes ?? undefined,
+		excludeDirectMessages: true,
 	})),
 });
 
@@ -70,6 +73,9 @@ function sortedByTime(notifications: Misskey.entities.Notification[]) {
 }
 
 function onNotification(notification) {
+	if (notification && typeof notification === 'object' && 'note' in notification && isDirectMessageNote(notification.note)) {
+		return;
+	}
 	const isMuted = props.excludeTypes ? props.excludeTypes.includes(notification.type) : false;
 	if (isMuted || window.document.visibilityState === 'visible') {
 		useStream().send('readNotification');

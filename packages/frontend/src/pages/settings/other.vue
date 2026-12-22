@@ -148,13 +148,23 @@ import { prefer } from '@/preferences.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
 import { signout } from '@/signout.js';
 import { migrateOldSettings } from '@/pref-migrate.js';
-
-async function readAllChats() {
-	await os.apiWithDialog('chat/read-all', {});
-	updateCurrentAccountPartial({ hasUnreadChatMessages: false });
-}
+import { beginFederatedDmReadAll } from '@/utility/unified-chat.js';
 
 const $i = ensureSignin();
+
+async function readAllChats() {
+	const tracker = beginFederatedDmReadAll($i.id, Date.now());
+	try {
+		await os.apiWithDialog('chat/read-all', { includeDirectMessages: true });
+		const { hasIncoming } = tracker.finish(true);
+		updateCurrentAccountPartial({
+			hasUnreadChatMessages: false,
+			...(hasIncoming ? {} : { hasUnreadDirectMessages: false }),
+		});
+	} finally {
+		tracker.finish(false);
+	}
+}
 
 const reportError = prefer.model('reportError');
 const skipNoteRender = prefer.model('skipNoteRender');

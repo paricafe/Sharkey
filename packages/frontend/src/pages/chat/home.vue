@@ -7,8 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
 	<MkPolkadots v-if="tab === 'home'" accented/>
 	<div class="_spacer" style="--MI_SPACER-w: 700px;">
-		<XHome v-if="tab === 'home'"/>
-		<XInvitations v-else-if="tab === 'invitations'"/>
+		<XHome v-if="tab === 'home'" :refreshKey="historyRefreshKey"/>
+		<XInvitations v-else-if="tab === 'invitations'" @updated="pendingInvitationsCount = $event"/>
 		<XJoiningRooms v-else-if="tab === 'joiningRooms'"/>
 		<XOwnedRooms v-else-if="tab === 'ownedRooms'"/>
 	</div>
@@ -16,18 +16,65 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, onActivated, onMounted, ref } from 'vue';
 import XHome from './home.home.vue';
 import XInvitations from './home.invitations.vue';
 import XJoiningRooms from './home.joiningRooms.vue';
 import XOwnedRooms from './home.ownedRooms.vue';
+import type { PageHeaderItem } from '@/types/page-header.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
+import { ensureSignin } from '@/i.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { updateCurrentAccountPartial } from '@/accounts.js';
+import { beginFederatedDmReadAll } from '@/utility/unified-chat.js';
+import * as os from '@/os.js';
 import MkPolkadots from '@/components/MkPolkadots.vue';
 
-const tab = ref('home');
+const $i = ensureSignin();
 
-const headerActions = computed(() => []);
+const tab = ref('home');
+const historyRefreshKey = ref(0);
+const pendingInvitationsCount = ref(0);
+
+async function fetchPendingInvitationsCount() {
+	if ($i.policies.chatAvailability === 'unavailable') {
+		pendingInvitationsCount.value = 0;
+		return;
+	}
+	const invitations = await misskeyApi('chat/rooms/invitations/inbox', { limit: 30 }).catch(() => null);
+	if (Array.isArray(invitations)) {
+		pendingInvitationsCount.value = invitations.length;
+	}
+}
+
+const readingAll = ref(false);
+
+async function readAllChatMessages() {
+	if (readingAll.value) return;
+	readingAll.value = true;
+	const tracker = beginFederatedDmReadAll($i.id, Date.now());
+	try {
+		await os.apiWithDialog('chat/read-all', { includeDirectMessages: true });
+		const { hasIncoming } = tracker.finish(true);
+		updateCurrentAccountPartial({
+			hasUnreadChatMessages: false,
+			...(hasIncoming ? {} : { hasUnreadDirectMessages: false }),
+		});
+		historyRefreshKey.value += 1;
+	} finally {
+		tracker.finish(false);
+		readingAll.value = false;
+	}
+}
+
+const headerActions = computed<PageHeaderItem[]>(() => [{
+	text: i18n.ts.markAsReadAllTalkMessages,
+	icon: 'ti ti-checks',
+	handler: () => {
+		void readAllChatMessages();
+	},
+}]);
 
 const headerTabs = computed(() => [{
 	key: 'home',
@@ -35,7 +82,9 @@ const headerTabs = computed(() => [{
 	icon: 'ti ti-home',
 }, {
 	key: 'invitations',
-	title: i18n.ts._chat.invitations,
+	title: pendingInvitationsCount.value > 0
+		? `${i18n.ts._chat.invitations} (${pendingInvitationsCount.value})`
+		: i18n.ts._chat.invitations,
 	icon: 'ti ti-ticket',
 }, {
 	key: 'joiningRooms',
@@ -47,8 +96,16 @@ const headerTabs = computed(() => [{
 	icon: 'ti ti-settings',
 }]);
 
+onMounted(() => {
+	void fetchPendingInvitationsCount();
+});
+
+onActivated(() => {
+	void fetchPendingInvitationsCount();
+});
+
 definePage(() => ({
-	title: i18n.ts.chat + ' (beta)',
+	title: i18n.ts.directMessage,
 	icon: 'ti ti-messages',
 }));
 </script>

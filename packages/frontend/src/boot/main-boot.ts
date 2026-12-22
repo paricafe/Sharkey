@@ -31,6 +31,14 @@ import { prefer } from '@/preferences.js';
 import { launchPlugins } from '@/plugin.js';
 import { updateCurrentAccountPartial } from '@/accounts.js';
 import { signout } from '@/signout.js';
+import {
+	getDirectMessageOtherIds,
+	getReadStateKeyForOtherIds,
+	handleReadAllDirectMessagesEvent,
+	isDirectMessageNote,
+	makeDirectConversationPath,
+	markFederatedDmUnread,
+} from '@/utility/unified-chat.js';
 import { migrateOldSettings } from '@/pref-migrate.js';
 
 export async function mainBoot() {
@@ -354,7 +362,7 @@ export async function mainBoot() {
 			}
 		}
 
-		if ($i.hasUnreadNotification) attemptShowNotificationDot();
+		if (($i.unreadNonDirectNotificationsCount ?? ($i.hasUnreadNotification ? 1 : 0)) > 0) attemptShowNotificationDot();
 
 		const main = markRaw(stream.useChannel('main', null, 'System'));
 
@@ -367,22 +375,35 @@ export async function mainBoot() {
 			updateCurrentAccountPartial({ hasUnreadChatMessages: false });
 		});
 
+		main.on('readAllDirectMessages', () => {
+			const shouldClearBadge = $i ? handleReadAllDirectMessagesEvent($i.id) : true;
+			if (shouldClearBadge) {
+				updateCurrentAccountPartial({ hasUnreadDirectMessages: false });
+			}
+		});
+
 		main.on('readAllNotifications', () => {
 			setFavIconDot(false);
 
 			updateCurrentAccountPartial({
 				hasUnreadNotification: false,
 				unreadNotificationsCount: 0,
+				unreadNonDirectNotificationsCount: 0,
 			});
 		});
 
-		main.on('unreadNotification', () => {
+		main.on('unreadNotification', notification => {
+			if (notification && typeof notification === 'object' && 'note' in notification && isDirectMessageNote((notification as { note?: Misskey.entities.Note }).note)) {
+				return;
+			}
 			attemptShowNotificationDot();
 
 			const unreadNotificationsCount = ($i?.unreadNotificationsCount ?? 0) + 1;
+			const unreadNonDirectNotificationsCount = ($i?.unreadNonDirectNotificationsCount ?? $i?.unreadNotificationsCount ?? 0) + 1;
 			updateCurrentAccountPartial({
 				hasUnreadNotification: true,
 				unreadNotificationsCount,
+				unreadNonDirectNotificationsCount,
 			});
 		});
 
@@ -395,6 +416,27 @@ export async function mainBoot() {
 			updateCurrentAccountPartial({ hasUnreadChatMessages: true });
 			sound.playMisskeySfx('chatMessage');
 		});
+
+		const seenDirectNoteIds = new Set<string>();
+		const onDirectMessageNote = (note: Misskey.entities.Note) => {
+			if ($i == null || note.userId === $i.id || !isDirectMessageNote(note)) return;
+			if (seenDirectNoteIds.has(note.id)) return;
+			seenDirectNoteIds.add(note.id);
+			if (seenDirectNoteIds.size > 64) {
+				const oldest = seenDirectNoteIds.values().next().value;
+				if (oldest != null) seenDirectNoteIds.delete(oldest);
+			}
+			const otherIds = getDirectMessageOtherIds(note, $i.id);
+			const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+			if (otherIds.length > 0 && (window.document.hidden || currentPath !== makeDirectConversationPath(otherIds))) {
+				markFederatedDmUnread($i.id, getReadStateKeyForOtherIds(otherIds), note.createdAt);
+				updateCurrentAccountPartial({ hasUnreadDirectMessages: true });
+				sound.playMisskeySfx('chatMessage');
+			}
+		};
+		main.on('mention', onDirectMessageNote);
+		main.on('reply', onDirectMessageNote);
+		main.on('renote', onDirectMessageNote);
 
 		main.on('readAllAnnouncements', () => {
 			updateCurrentAccountPartial({ hasUnreadAnnouncement: false });

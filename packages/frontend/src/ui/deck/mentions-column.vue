@@ -36,5 +36,8 @@ function reloadTimeline() {
 const pagination = {
 	endpoint: 'notes/mentions' as const,
 	limit: 10,
+	params: {
+		excludeDirectMessages: true,
+	},
 };
 </script>

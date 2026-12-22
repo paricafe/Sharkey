@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:class="$style.textarea"
 		class="_acrylic"
 		:placeholder="i18n.ts.inputMessageHere"
+		:disabled="disabled"
 		:readonly="textareaReadOnly"
 		@keydown="onKeydown"
 		@paste="onPaste"
@@ -22,9 +23,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<footer :class="$style.footer">
 		<div v-if="file" :class="$style.file" @click="file = null">{{ file.name }}</div>
 		<div :class="$style.buttons">
-			<button class="_button" :class="$style.button" @click="chooseFile"><i class="ti ti-photo-plus"></i></button>
-			<button class="_button" :class="$style.button" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
-			<button class="_button" :class="[$style.button, $style.send]" :disabled="!canSend || sending" :title="i18n.ts.send" @click="send">
+			<button class="_button" :class="$style.button" :disabled="disabled" @click="chooseFile"><i class="ti ti-photo-plus"></i></button>
+			<button class="_button" :class="$style.button" :disabled="disabled" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
+			<button class="_button" :class="[$style.button, $style.send]" :disabled="disabled || !canSend || sending" :title="i18n.ts.send" @click="send">
 				<template v-if="!sending"><i class="ti ti-send"></i></template><template v-if="sending"><MkLoading :em="true"/></template>
 			</button>
 		</div>
@@ -34,25 +35,41 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ensureSignin } from '@/i.js';
-import { onMounted, watch, ref, shallowRef, computed, nextTick, readonly, onBeforeUnmount } from 'vue';
+import { onMounted, watch, ref, shallowRef, computed, nextTick, onBeforeUnmount } from 'vue';
 import * as Misskey from 'misskey-js';
-//import insertTextAtCursor from 'insert-text-at-cursor';
 import { formatTimeString } from '@@/js/format-time-string.js';
+import { createSubmissionIdempotencyTracker, isIdempotencyKeyTerminalError } from '@@/js/network.js';
+import type { NormalizedChatMessage } from '@/utility/unified-chat.js';
+import { ensureSignin } from '@/i.js';
 import { selectFile } from '@/utility/select-file.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { uploadFile } from '@/utility/upload.js';
 import { miLocalStorage } from '@/local-storage.js';
-import { createSubmissionIdempotencyTracker, isIdempotencyKeyTerminalError } from '@@/js/network.js';
 import { misskeyApi, printError } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
+import {
+	formatFederatedDirectMessageText,
+	formatGroupDirectMessageText,
+	getDirectMessageTransport,
+	noteToUnifiedMessage,
+} from '@/utility/unified-chat.js';
+
+const $i = ensureSignin();
+const submissionIdempotency = createSubmissionIdempotencyTracker();
 
 const props = defineProps<{
 	user?: Misskey.entities.UserDetailed | null;
 	room?: Misskey.entities.ChatRoom | null;
+	directPeers?: Misskey.entities.UserLite[];
+	latestDirectNoteId?: string | null;
+	disabled?: boolean;
+}>();
+
+const emit = defineEmits<{
+	(ev: 'sent', message: NormalizedChatMessage): void;
 }>();
 
 const textareaEl = shallowRef<HTMLTextAreaElement>();
@@ -67,10 +84,16 @@ let autocompleteInstance: Autocomplete | null = null;
 const canSend = computed(() => (text.value != null && text.value !== '') || file.value != null);
 
 function getDraftKey() {
+	if (props.directPeers && props.directPeers.length >= 2) {
+		return 'direct:' + props.directPeers.map(u => u.id).sort().join(',');
+	}
 	return props.user ? 'user:' + props.user.id : 'room:' + props.room?.id;
 }
 
-watch([text, file], saveDraft);
+watch([text, file], () => {
+	submissionIdempotency.reset();
+	saveDraft();
+});
 
 async function onPaste(ev: ClipboardEvent) {
 	if (!ev.clipboardData) return;
@@ -91,7 +114,7 @@ async function onPaste(ev: ClipboardEvent) {
 		}
 	} else {
 		if (items[0].kind === 'file') {
-			os.alert({
+			void os.alert({
 				type: 'error',
 				text: i18n.ts.onlyOneFileCanBeAttached,
 			});
@@ -102,7 +125,7 @@ async function onPaste(ev: ClipboardEvent) {
 function onDragover(ev: DragEvent) {
 	if (!ev.dataTransfer) return;
 
-	const isFile = ev.dataTransfer.items[0].kind === 'file';
+	const isFile = ev.dataTransfer.items[0]?.kind === 'file';
 	const isDriveFile = ev.dataTransfer.types[0] === _DATA_TRANSFER_DRIVE_FILE_;
 	if (isFile || isDriveFile) {
 		ev.preventDefault();
@@ -128,30 +151,28 @@ function onDragover(ev: DragEvent) {
 function onDrop(ev: DragEvent): void {
 	if (!ev.dataTransfer) return;
 
-	// ファイルだったら
 	if (ev.dataTransfer.files.length === 1) {
 		ev.preventDefault();
 		upload(ev.dataTransfer.files[0]);
 		return;
 	} else if (ev.dataTransfer.files.length > 1) {
 		ev.preventDefault();
-		os.alert({
+		void os.alert({
 			type: 'error',
 			text: i18n.ts.onlyOneFileCanBeAttached,
 		});
 		return;
 	}
 
-	//#region ドライブのファイル
 	const driveFile = ev.dataTransfer.getData(_DATA_TRANSFER_DRIVE_FILE_);
 	if (driveFile != null && driveFile !== '') {
 		file.value = JSON.parse(driveFile);
 		ev.preventDefault();
 	}
-	//#endregion
 }
 
 function onKeydown(ev: KeyboardEvent) {
+	if (ev.isComposing || ev.key === 'Process' || ev.keyCode === 229) return;
 	if (ev.key === 'Enter') {
 		if (prefer.s['chat.sendOnEnter']) {
 			if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
@@ -183,19 +204,58 @@ function upload(fileToUpload: File, name?: string) {
 	});
 }
 
-const submissionIdempotency = createSubmissionIdempotencyTracker();
 function send() {
-	if (!canSend.value) return;
+	if (props.disabled || !canSend.value || sending.value) return;
 
 	sending.value = true;
+	const isDirectGroup = (props.directPeers?.length ?? 0) >= 2;
+	const useFederatedDirect = isDirectGroup || (
+		props.user != null && (
+			getDirectMessageTransport(props.user) === 'federated'
+			|| $i.policies.chatAvailability !== 'available'
+		)
+	);
 
-	if (props.user) {
+	if (useFederatedDirect) {
+		const peers = isDirectGroup ? props.directPeers! : [props.user!];
+		const peersMap = new Map<string, Misskey.entities.UserLite>(peers.map(u => [u.id, u]));
+		const intentPayload = {
+			visibility: 'specified' as const,
+			visibleUserIds: peers.map(u => u.id),
+			localOnly: peers.every(u => u.host == null),
+			text: isDirectGroup
+				? formatGroupDirectMessageText(text.value, peers)
+				: formatFederatedDirectMessageText(text.value, props.user!),
+			fileIds: file.value ? [file.value.id] : undefined,
+		};
+		const { payload, idempotencyKey } = submissionIdempotency.resolveSubmission(
+			'notes/create',
+			{ ...intentPayload, replyId: props.latestDirectNoteId ?? undefined },
+			$i.id,
+			intentPayload,
+		);
+		misskeyApi('notes/create', payload, undefined, undefined, { idempotencyKey }).then(({ createdNote }) => {
+			submissionIdempotency.reset();
+			emit('sent', noteToUnifiedMessage(createdNote, $i, isDirectGroup ? peersMap : props.user!));
+			clear();
+		}).catch(err => {
+			if (isIdempotencyKeyTerminalError(err)) submissionIdempotency.reset();
+			console.error('Error in chat:', err);
+			return os.alert({
+				type: 'error',
+				title: i18n.ts.error,
+				text: printError(err),
+			});
+		}).finally(() => {
+			sending.value = false;
+		});
+	} else if (props.user) {
 		const payload = {
 			toUserId: props.user.id,
 			text: text.value ? text.value : undefined,
 			fileId: file.value ? file.value.id : undefined,
 		};
-		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-user', payload, ensureSignin().id);
+		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-user', payload, $i.id);
 		misskeyApi('chat/messages/create-to-user', payload, undefined, undefined, { idempotencyKey }).then(() => {
 			submissionIdempotency.reset();
 			clear();
@@ -216,7 +276,7 @@ function send() {
 			text: text.value ? text.value : undefined,
 			fileId: file.value ? file.value.id : undefined,
 		};
-		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-room', payload, ensureSignin().id);
+		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-room', payload, $i.id);
 		misskeyApi('chat/messages/create-to-room', payload, undefined, undefined, { idempotencyKey }).then(() => {
 			submissionIdempotency.reset();
 			clear();
@@ -231,10 +291,13 @@ function send() {
 		}).finally(() => {
 			sending.value = false;
 		});
+	} else {
+		sending.value = false;
 	}
 }
 
 function clear() {
+	submissionIdempotency.reset();
 	text.value = '';
 	file.value = null;
 	deleteDraft();
@@ -262,16 +325,14 @@ function deleteDraft() {
 	miLocalStorage.setItem('chatMessageDrafts', JSON.stringify(drafts));
 }
 
+function focus() {
+	textareaEl.value?.focus();
+}
+
 async function insertEmoji(ev: MouseEvent) {
 	textareaReadOnly.value = true;
 	const target = ev.currentTarget ?? ev.target;
 	if (target == null) return;
-
-	// emojiPickerはダイアログが閉じずにtextareaとやりとりするので、
-	// focustrapをかけているとinsertTextAtCursorが効かない
-	// そのため、投稿フォームのテキストに直接注入する
-	// See: https://github.com/misskey-dev/misskey/pull/14282
-	//      https://github.com/misskey-dev/misskey/issues/14274
 
 	let pos = textareaEl.value?.selectionStart ?? 0;
 	let posEnd = textareaEl.value?.selectionEnd ?? text.value.length;
@@ -286,7 +347,7 @@ async function insertEmoji(ev: MouseEvent) {
 		},
 		() => {
 			textareaReadOnly.value = false;
-			nextTick(() => focus());
+			void nextTick(() => focus());
 		},
 	);
 }
@@ -296,7 +357,6 @@ onMounted(() => {
 		autocompleteInstance = new Autocomplete(textareaEl.value, text);
 	}
 
-	// 書きかけの投稿を復元
 	const draft = JSON.parse(miLocalStorage.getItem('chatMessageDrafts') || '{}')[getDraftKey()];
 	if (draft) {
 		text.value = draft.data.text;

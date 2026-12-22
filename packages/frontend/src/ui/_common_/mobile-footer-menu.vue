@@ -20,8 +20,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button :class="$style.item" class="_button" @click="mainRouter.push('/my/notifications')">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-bell"></i>
-			<span v-if="$i?.hasUnreadNotification" :class="$style.itemIndicator" class="_blink">
-				<span class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ $i.unreadNotificationsCount > 99 ? '99+' : $i.unreadNotificationsCount }}</span>
+			<span v-if="hasUnreadNotifications" :class="$style.itemIndicator" class="_blink">
+				<span class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}</span>
 			</span>
 		</div>
 	</button>
@@ -51,6 +51,9 @@ const drawerMenuShowing = defineModel<boolean>('drawerMenuShowing');
 const widgetsShowing = defineModel<boolean>('widgetsShowing');
 
 const rootEl = useTemplateRef('rootEl');
+
+const unreadNotificationsCount = computed(() => $i?.unreadNonDirectNotificationsCount ?? $i?.unreadNotificationsCount ?? 0);
+const hasUnreadNotifications = computed(() => $i != null && ($i.unreadNonDirectNotificationsCount != null ? $i.unreadNonDirectNotificationsCount > 0 : $i.hasUnreadNotification));
 
 const menuIndicated = computed(() => {
 	for (const def in navbarItemDef) {

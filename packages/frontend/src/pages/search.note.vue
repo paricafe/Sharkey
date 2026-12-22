@@ -322,6 +322,7 @@ async function search() {
 			...searchParams.value,
 			order: order.value ? 'desc' : 'asc',
 			filetype: filetype.value,
+			excludeDirectMessages: true,
 		},
 	};
 

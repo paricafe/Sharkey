@@ -12,6 +12,22 @@ export function getDateText(dateInstance: Date) {
 	return `${month.toString()}/${date.toString()}`;
 }
 
+export function isSeparatorNeeded(prev: string, next: string): boolean {
+	const prevDate = new Date(prev);
+	const nextDate = new Date(next);
+	return prevDate.getFullYear() !== nextDate.getFullYear()
+		|| prevDate.getMonth() !== nextDate.getMonth()
+		|| prevDate.getDate() !== nextDate.getDate();
+}
+
+export function getSeparatorInfo(prev: string, next: string): { prevText: string; nextText: string } | null {
+	if (!isSeparatorNeeded(prev, next)) return null;
+	return {
+		prevText: getDateText(new Date(prev)),
+		nextText: getDateText(new Date(next)),
+	};
+}
+
 export type DateSeparetedTimelineItem<T> = {
 	id: string;
 	type: 'item';

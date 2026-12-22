@@ -8,6 +8,7 @@ import { defineAsyncComponent } from 'vue';
 import type { AsyncComponentLoader } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
 import { $i, iAmAdmin, iAmModerator } from '@/i.js';
+import { instance } from '@/instance.js';
 import MkLoading from '@/pages/_loading_.vue';
 import MkError from '@/pages/_error_.vue';
 import PageTimeline from '@/pages/timeline.vue';
@@ -19,7 +20,9 @@ export const page = (loader: AsyncComponentLoader) => defineAsyncComponent({
 });
 
 function chatPage(...args: Parameters<typeof page>) {
-	return $i?.policies.chatAvailability !== 'unavailable' ? page(...args) : page(() => import('@/pages/not-found.vue'));
+	return ($i?.policies.chatAvailability !== 'unavailable' || instance.federation !== 'none')
+		? page(...args)
+		: page(() => import('@/pages/not-found.vue'));
 }
 
 export const ROUTE_DEF = [{
@@ -60,6 +63,10 @@ export const ROUTE_DEF = [{
 	loginRequired: true,
 }, {
 	path: '/chat/user/:userId',
+	component: chatPage(() => import('@/pages/chat/room.vue')),
+	loginRequired: true,
+}, {
+	path: '/chat/direct/:participants',
 	component: chatPage(() => import('@/pages/chat/room.vue')),
 	loginRequired: true,
 }, {

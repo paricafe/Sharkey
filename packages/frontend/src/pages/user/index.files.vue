@@ -48,6 +48,7 @@ onMounted(() => {
 	misskeyApi('users/notes', {
 		userId: props.user.id,
 		withFiles: true,
+		excludeDirectMessages: true,
 		limit: 10,
 	}).then(_notes => {
 		notes.value = _notes;

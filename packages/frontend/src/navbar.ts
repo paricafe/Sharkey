@@ -20,14 +20,15 @@ export const navbarItemDef = reactive({
 		title: i18n.ts.notifications,
 		icon: 'ti ti-bell',
 		show: computed(() => $i != null),
-		indicated: computed(() => $i != null && $i.hasUnreadNotification),
+		indicated: computed(() => $i != null && ($i.unreadNonDirectNotificationsCount != null ? $i.unreadNonDirectNotificationsCount > 0 : $i.hasUnreadNotification)),
 		indicateValue: computed(() => {
-			if (!$i || $i.unreadNotificationsCount === 0) return '';
+			const count = $i?.unreadNonDirectNotificationsCount ?? $i?.unreadNotificationsCount ?? 0;
+			if (!$i || count === 0) return '';
 
-			if ($i.unreadNotificationsCount > 99) {
+			if (count > 99) {
 				return '99+';
 			} else {
-				return $i.unreadNotificationsCount.toString();
+				return count.toString();
 			}
 		}),
 		to: '/my/notifications',
@@ -131,11 +132,11 @@ export const navbarItemDef = reactive({
 		to: '/channels',
 	},
 	chat: {
-		title: i18n.ts.chat,
+		title: i18n.ts.directMessage_short,
 		icon: 'ti ti-messages',
 		to: '/chat',
-		show: computed(() => $i != null && $i.policies.chatAvailability !== 'unavailable'),
-		indicated: computed(() => $i != null && $i.hasUnreadChatMessages),
+		show: computed(() => $i != null && ($i.policies.chatAvailability !== 'unavailable' || instance.federation !== 'none')),
+		indicated: computed(() => $i != null && ($i.hasUnreadChatMessages || Boolean($i.hasUnreadDirectMessages))),
 	},
 	achievements: {
 		title: i18n.ts.achievements,

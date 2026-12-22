@@ -38,6 +38,7 @@ const pagination = {
 	limit: 10,
 	params: computed(() => ({
 		tag: props.tag,
+		excludeDirectMessages: true,
 	})),
 };
 const notes = ref<InstanceType<typeof MkNotes>>();

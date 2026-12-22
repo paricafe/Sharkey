@@ -153,6 +153,7 @@ async function search() {
 			userId: null,
 			order: order.value ? 'desc' : 'asc',
 			filetype: filetype.value,
+			excludeDirectMessages: true,
 		},
 	};
 

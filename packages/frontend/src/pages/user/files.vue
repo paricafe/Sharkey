@@ -32,6 +32,7 @@ const pagination = {
 	params: computed(() => ({
 		userId: props.user.id,
 		withFiles: true,
+		excludeDirectMessages: true,
 	})),
 };
 </script>

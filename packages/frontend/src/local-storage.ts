@@ -43,6 +43,10 @@ export type Keys = (
 	'lastEmojisFetchedAt' | // DEPRECATED, stored in indexeddb (13.9.0~)
 	'emojis' | // DEPRECATED, stored in indexeddb (13.9.0~);
 	`channelLastReadedAt:${string}` |
+	`federatedDmLastRead:${string}` |
+	`federatedDmReadAllAt:${string}` |
+	`federatedDmUnreadOverrides:${string}` |
+	`federatedDmActiveReadAll:${string}` |
 	`idbfallback::${string}`
 );
 

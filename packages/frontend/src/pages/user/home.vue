@@ -331,6 +331,7 @@ const AllPagination = {
 		withReplies: noteview.value === 'all',
 		withChannelNotes: noteview.value === 'all',
 		withFiles: noteview.value === 'files',
+		excludeDirectMessages: true,
 	})),
 };
 

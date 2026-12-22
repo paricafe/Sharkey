@@ -11090,8 +11090,11 @@ export type components = {
              * @example xxxxxxxxxx
              */
             id: string;
-            /** Format: id */
-            threadId?: string | null;
+            /**
+             * Format: id
+             * @example xxxxxxxxxx
+             */
+            threadId: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

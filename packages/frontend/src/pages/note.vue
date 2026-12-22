@@ -89,6 +89,7 @@ const prevUserPagination: Paging = {
 	params: computed(() => note.value ? ({
 		userId: note.value.userId,
 		untilId: note.value.id,
+		excludeDirectMessages: true,
 	}) : undefined),
 };
 
@@ -99,6 +100,7 @@ const nextUserPagination: Paging = {
 	params: computed(() => note.value ? ({
 		userId: note.value.userId,
 		sinceId: note.value.id,
+		excludeDirectMessages: true,
 	}) : undefined),
 };
 
