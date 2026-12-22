@@ -26,7 +26,7 @@
 		"typecheck-all": "pnpm run --no-bail build:pre && pnpm run --no-bail typecheck:scripts && pnpm run --no-bail typecheck:backend && pnpm run --no-bail typecheck:frontend && pnpm run --no-bail typecheck:test && pnpm run --no-bail typecheck:test-federation && pnpm run --no-bail typecheck:test-server",
 		"typecheck": "pnpm run build:pre && pnpm run typecheck:scripts && pnpm run typecheck:backend && pnpm run typecheck:frontend && pnpm run typecheck:test && pnpm run typecheck:test-federation && pnpm run typecheck:test-server",
 		"typecheck:scripts": "tsc -p tsconfig.scripts.json --noEmit",
-		"typecheck:backend": "tsc -p tsconfig.backend.json --noEmit",
+		"typecheck:backend": "tsrs -p tsconfig.backend.json --noEmit",
 		"typecheck:frontend": "tsc -p tsconfig.frontend.json --noEmit",
 		"typecheck:test": "tsc -p test/tsconfig.json --noEmit",
 		"typecheck:test-federation": "tsc -p test-federation/tsconfig.json --noEmit",

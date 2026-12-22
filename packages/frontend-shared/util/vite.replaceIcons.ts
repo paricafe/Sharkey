@@ -1,12 +1,17 @@
-import pluginReplace from '@rollup/plugin-replace';
+import replace from '@rollup/plugin-replace';
 import type { RollupReplaceOptions } from '@rollup/plugin-replace';
 import type { Plugin } from 'rollup';
 
-// https://github.com/rollup/plugins/issues/1541#issuecomment-3114729017
-const fix = <T>(f: { default: T }): T => f as unknown as T;
+type ReplacePlugin = (options?: RollupReplaceOptions) => Plugin;
+
+function resolveReplace(mod: ReplacePlugin | { default: ReplacePlugin }): ReplacePlugin {
+	return typeof mod === 'function' ? mod : mod.default;
+}
+
+export const pluginReplace = resolveReplace(replace);
 
 function iconsReplace(opts: RollupReplaceOptions): Plugin {
-	return fix(pluginReplace)({
+	return pluginReplace({
 		...opts,
 		preventAssignment: false,
 		// only replace these strings at the start of strings, and make

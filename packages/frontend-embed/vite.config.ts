@@ -83,30 +83,24 @@ export function getConfig(): UserConfig {
 		resolve: {
 			extensions,
 			alias: {
-				'@/': __dirname + '/src/',
-				'@@/': __dirname + '/../frontend-shared/',
-				'/client-assets/': __dirname + '/assets/',
-				'/static-assets/': __dirname + '/../backend/assets/',
+				'@/': import.meta.dirname + '/src/',
+				'@@/': import.meta.dirname + '/../frontend-shared/',
+				'/client-assets/': import.meta.dirname + '/assets/',
+				'/static-assets/': import.meta.dirname + '/../backend/assets/',
 			},
 		},
 
 		css: {
 			modules: {
 				generateScopedName(name, filename): string {
-					const id = (path.relative(__dirname, filename.split('?')[0]) + '-' + name).replace(/[\\\/\.\?&=]/g, '-').replace(/(src-|vue-)/g, '');
+					const id = (path.relative(import.meta.dirname, filename.split('?')[0]) + '-' + name).replace(/[\\\/\.\?&=]/g, '-').replace(/(src-|vue-)/g, '');
 					const shortId = id.replace(/^(components(-global)?|widgets|ui(-_common_)?)-/, '');
 					return shortId + '-' + toBase62(hash(id)).substring(0, 4);
 				},
 			},
-			preprocessorOptions: {
-				scss: {
-					// @ts-expect-error not sure why this happens
-					api: 'modern-compiler',
-				},
-			},
-			devSourcemap: true,
 		},
 
+		dev: { sourcemap: { css: true } },
 		define: {
 			_VERSION_: JSON.stringify(meta.version),
 			_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
@@ -125,15 +119,14 @@ export function getConfig(): UserConfig {
 				'safari16',
 			],
 			manifest: 'manifest.json',
-			rollupOptions: {
+			rolldownOptions: {
 				input: {
 					app: './src/boot.ts',
 				},
 				external: externalPackages.map(p => p.match),
 				output: {
-					manualChunks: {
-						vue: ['vue'],
-						misskeyjs: ['misskey-js'],
+					codeSplitting: {
+						groups: [{ name: 'vue', test: /node_modules[\\/]vue[\\/]/ }],
 					},
 					chunkFileNames: process.env.NODE_ENV === 'production' ? '[hash:8].js' : '[name]-[hash:8].js',
 					assetFileNames: process.env.NODE_ENV === 'production' ? '[hash:8][extname]' : '[name]-[hash:8][extname]',
@@ -149,17 +142,12 @@ export function getConfig(): UserConfig {
 				},
 			},
 			cssCodeSplit: true,
-			outDir: __dirname + '/../../built/_frontend_embed_vite_',
+			outDir: import.meta.dirname + '/../../built/_frontend_embed_vite_',
 			assetsDir: '.',
 			emptyOutDir: false,
 			sourcemap: process.env.NODE_ENV === 'development',
 			minify: process.env.NODE_ENV === 'development' ? false : undefined,
 			reportCompressedSize: false,
-
-			// https://vitejs.dev/guide/dep-pre-bundling.html#monorepos-and-linked-dependencies
-			commonjsOptions: {
-				include: [/misskey-js/, /node_modules/],
-			},
 		},
 
 		worker: {

@@ -1,8 +1,7 @@
 import * as path from 'path';
-import pluginReplace from '@rollup/plugin-replace';
 import pluginVue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
-import { pluginReplaceIcons } from 'frontend-shared/util/vite.replaceIcons.js';
+import { pluginReplace, pluginReplaceIcons } from 'frontend-shared/util/vite.replaceIcons.js';
 import { locales, localesVersion } from 'locales';
 import meta from '../../package.json' with { type: 'json' };
 import packageInfo from './package.json' with { type: 'json' };
@@ -13,9 +12,6 @@ import type { UserWorkspaceConfig as UserConfig } from 'vitest/config';
 import type { Options as SearchIndexOptions } from './lib/vite-plugin-create-search-index.js';
 
 const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.json', '.json5', '.svg', '.sass', '.scss', '.css', '.vue', '.wasm'];
-
-// https://github.com/rollup/plugins/issues/1541#issuecomment-3114729017
-const fix = <T>(f: { default: T }): T => f as unknown as T;
 
 /**
  * 検索インデックスの生成設定
@@ -114,7 +110,7 @@ export function getConfig(): UserConfig {
 			...pluginReplaceIcons(),
 			...process.env.NODE_ENV === 'production'
 				? [
-					fix(pluginReplace)({
+					pluginReplace({
 						preventAssignment: true,
 						values: {
 							'isChromatic()': JSON.stringify(false),
@@ -127,32 +123,27 @@ export function getConfig(): UserConfig {
 		resolve: {
 			extensions,
 			alias: {
-				'@/': __dirname + '/src/',
-				'@@/': __dirname + '/../frontend-shared/',
-				'/client-assets/': __dirname + '/assets/',
-				'/static-assets/': __dirname + '/../backend/assets/',
-				'/fluent-emojis/': __dirname + '/../../fluent-emojis/dist/',
-				'/tossface/': __dirname + '/../../tossface-emojis/dist/',
-				'/fluent-emoji/': __dirname + '/../../fluent-emojis/dist/',
+				'@/': import.meta.dirname + '/src/',
+				'@@/': import.meta.dirname + '/../frontend-shared/',
+				'/client-assets/': import.meta.dirname + '/assets/',
+				'/static-assets/': import.meta.dirname + '/../backend/assets/',
+				'/fluent-emojis/': import.meta.dirname + '/../../fluent-emojis/dist/',
+				'/tossface/': import.meta.dirname + '/../../tossface-emojis/dist/',
+				'/fluent-emoji/': import.meta.dirname + '/../../fluent-emojis/dist/',
 			},
 		},
 
 		css: {
 			modules: {
 				generateScopedName(name, filename, _css): string {
-					const id = (path.relative(__dirname, filename.split('?')[0]) + '-' + name).replace(/[\\\/\.\?&=]/g, '-').replace(/(src-|vue-)/g, '');
+					const id = (path.relative(import.meta.dirname, filename.split('?')[0]) + '-' + name).replace(/[\\\/\.\?&=]/g, '-').replace(/(src-|vue-)/g, '');
 					const shortId = id.replace(/^(components(-global)?|widgets|ui(-_common_)?)-/, '');
 					return shortId + '-' + toBase62(hash(id)).substring(0, 4);
 				},
 			},
-			preprocessorOptions: {
-				scss: {
-					api: 'modern-compiler',
-				},
-			},
-			devSourcemap: true,
 		},
 
+		dev: { sourcemap: { css: true } },
 		define: {
 			_VERSION_: JSON.stringify(meta.version),
 			_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
@@ -175,18 +166,14 @@ export function getConfig(): UserConfig {
 				'safari16',
 			],
 			manifest: 'manifest.json',
-			rollupOptions: {
+			rolldownOptions: {
 				input: {
 					app: './src/_boot_.ts',
 				},
 				external: externalPackages.map(p => p.match),
 				output: {
-					manualChunks: {
-						vue: ['vue'],
-						photoswipe: ['photoswipe', 'photoswipe/lightbox', 'photoswipe/style.css'],
-						reversei: ['misskey-reversi'],
-						bubblegame: ['misskey-bubble-game'],
-						misskeyjs: ['misskey-js'],
+					codeSplitting: {
+						groups: [{ name: 'vue', test: /node_modules[\\/]vue[\\/]/ }],
 					},
 					chunkFileNames: process.env.NODE_ENV === 'production' ? '[hash:8].js' : '[name]-[hash:8].js',
 					assetFileNames: process.env.NODE_ENV === 'production' ? '[hash:8][extname]' : '[name]-[hash:8][extname]',
@@ -202,17 +189,12 @@ export function getConfig(): UserConfig {
 				},
 			},
 			cssCodeSplit: true,
-			outDir: __dirname + '/../../built/_frontend_vite_',
+			outDir: import.meta.dirname + '/../../built/_frontend_vite_',
 			assetsDir: '.',
 			emptyOutDir: false,
 			sourcemap: process.env.NODE_ENV === 'development',
 			minify: process.env.NODE_ENV === 'development' ? false : undefined,
 			reportCompressedSize: false,
-
-			// https://vitejs.dev/guide/dep-pre-bundling.html#monorepos-and-linked-dependencies
-			commonjsOptions: {
-				include: [/misskey-js/, /misskey-reversi/, /misskey-bubble-game/, /node_modules/],
-			},
 		},
 
 		worker: {

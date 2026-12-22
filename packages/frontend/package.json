@@ -18,7 +18,7 @@
 		"typecheck:vue": "vue-tsc -p tsconfig.vue.json --noEmit",
 		"typecheck:test": "vue-tsc -p test/tsconfig.json --noEmit",
 		"typecheck:scripts": "tsc -p tsconfig.scripts.json --noEmit",
-		"typecheck:storybook": "tsc -p .storybook/tsconfig.storybook.json --noEmit",
+		"typecheck:storybook": "tsc -p .storybook/tsconfig.json --noEmit",
 		"eslint": "eslint --quiet --cache -c eslint.config.js .",
 		"lint": "pnpm typecheck && pnpm eslint"
 	},
@@ -134,7 +134,7 @@
 		"three": "0.180.0",
 		"tsc-alias": "catalog:",
 		"typescript": "catalog:",
-		"vite": "7.3.7",
+		"vite": "8.4.0",
 		"vite-plugin-turbosnap": "1.0.3",
 		"vitest": "5.0.4",
 		"vitest-fetch-mock": "0.4.5",
