@@ -16,6 +16,7 @@ import { normalizeForSearch } from '@/misc/normalize-for-search.js';
 import { bindThis } from '@/decorators.js';
 import { isReply } from '@/misc/is-reply.js';
 import { isPureRenote } from '@/misc/is-renote.js';
+import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 import type { IMentionedRemoteUsers } from '@/models/Note.js';
 import { MiNote, shouldUserBeToldAboutNote } from '@/models/Note.js';
 import type { NoteEditsRepository, ChannelFollowingsRepository, ChannelsRepository, FollowingsRepository, InstancesRepository, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository, PollsRepository, NoteReactionsRepository } from '@/models/_.js';
@@ -285,7 +286,8 @@ export class NoteEditService implements OnApplicationShutdown {
 
 		if (data.visibility === 'public' && data.channel == null) {
 			const sensitiveWords = this.meta.sensitiveWords;
-			if (this.utilityService.isKeyWordIncluded(data.cw ?? data.text ?? '', sensitiveWords)) {
+			const sensitiveWordsTarget = data.cw ?? data.text ?? '';
+			if (sensitiveWords.length > 0 && this.utilityService.isKeyWordIncluded([sensitiveWordsTarget, ...extractUrlsForKeyWordCheck(sensitiveWordsTarget)].join('\n'), sensitiveWords)) {
 				data.visibility = 'home';
 			} else if ((await this.roleService.getUserPolicies(user.id)).canPublicNote === false) {
 				data.visibility = 'home';
@@ -800,11 +802,21 @@ export class NoteEditService implements OnApplicationShutdown {
 		if (!this.meta.enableFanoutTimeline) return;
 
 		const r = this.redisForTimelines.pipeline();
+		const pushDeduped = async (tl: Parameters<FanoutTimelineService['push']>[0], maxlen: number) => {
+			r.lrem('list:' + tl, 0, note.id);
+			await this.fanoutTimelineService.push(tl, note.id, maxlen, r);
+		};
+		const syncWithFiles = async (tl: Parameters<FanoutTimelineService['push']>[0], maxlen: number) => {
+			r.lrem('list:' + tl, 0, note.id);
+			if (note.fileIds.length > 0) {
+				await this.fanoutTimelineService.push(tl, note.id, maxlen, r);
+			}
+		};
 
 		if (note.channelId) {
-			await this.fanoutTimelineService.push(`channelTimeline:${note.channelId}`, note.id, this.config.perChannelMaxNoteCacheCount, r);
+			await pushDeduped(`channelTimeline:${note.channelId}`, this.config.perChannelMaxNoteCacheCount);
 
-			await this.fanoutTimelineService.push(`userTimelineWithChannel:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+			await pushDeduped(`userTimelineWithChannel:${user.id}`, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax);
 
 			const channelFollowings = await this.channelFollowingsRepository.find({
 				where: {
@@ -816,10 +828,8 @@ export class NoteEditService implements OnApplicationShutdown {
 			});
 
 			for (const channelFollowing of channelFollowings) {
-				await this.fanoutTimelineService.push(`homeTimeline:${channelFollowing.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax, r);
-				if (note.fileIds.length > 0) {
-					await this.fanoutTimelineService.push(`homeTimelineWithFiles:${channelFollowing.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
-				}
+				await pushDeduped(`homeTimeline:${channelFollowing.followerId}`, this.meta.perUserHomeTimelineCacheMax);
+				await syncWithFiles(`homeTimelineWithFiles:${channelFollowing.followerId}`, this.meta.perUserHomeTimelineCacheMax / 2);
 			}
 		} else {
 			// TODO: キャッシュ？
@@ -854,10 +864,8 @@ export class NoteEditService implements OnApplicationShutdown {
 					if (!following.withReplies) continue;
 				}
 
-				await this.fanoutTimelineService.push(`homeTimeline:${following.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax, r);
-				if (note.fileIds.length > 0) {
-					await this.fanoutTimelineService.push(`homeTimelineWithFiles:${following.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
-				}
+				await pushDeduped(`homeTimeline:${following.followerId}`, this.meta.perUserHomeTimelineCacheMax);
+				await syncWithFiles(`homeTimelineWithFiles:${following.followerId}`, this.meta.perUserHomeTimelineCacheMax / 2);
 			}
 
 			for (const userListMembership of userListMemberships) {
@@ -873,43 +881,35 @@ export class NoteEditService implements OnApplicationShutdown {
 					if (!userListMembership.withReplies) continue;
 				}
 
-				await this.fanoutTimelineService.push(`userListTimeline:${userListMembership.userListId}`, note.id, this.meta.perUserListTimelineCacheMax, r);
-				if (note.fileIds.length > 0) {
-					await this.fanoutTimelineService.push(`userListTimelineWithFiles:${userListMembership.userListId}`, note.id, this.meta.perUserListTimelineCacheMax / 2, r);
-				}
+				await pushDeduped(`userListTimeline:${userListMembership.userListId}`, this.meta.perUserListTimelineCacheMax);
+				await syncWithFiles(`userListTimelineWithFiles:${userListMembership.userListId}`, this.meta.perUserListTimelineCacheMax / 2);
 			}
 
 			// 自分自身のHTL
 			if (note.userHost == null) {
 				if (note.visibility !== 'specified' || !note.visibleUserIds.some(v => v === user.id)) {
-					await this.fanoutTimelineService.push(`homeTimeline:${user.id}`, note.id, this.meta.perUserHomeTimelineCacheMax, r);
-					if (note.fileIds.length > 0) {
-						await this.fanoutTimelineService.push(`homeTimelineWithFiles:${user.id}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
-					}
+					await pushDeduped(`homeTimeline:${user.id}`, this.meta.perUserHomeTimelineCacheMax);
+					await syncWithFiles(`homeTimelineWithFiles:${user.id}`, this.meta.perUserHomeTimelineCacheMax / 2);
 				}
 			}
 
 			// 自分自身以外への返信
 			if (isReply(note)) {
-				await this.fanoutTimelineService.push(`userTimelineWithReplies:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+				await pushDeduped(`userTimelineWithReplies:${user.id}`, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax);
 
 				if (note.visibility === 'public' && note.userHost == null) {
-					await this.fanoutTimelineService.push('localTimelineWithReplies', note.id, 300, r);
+					await pushDeduped('localTimelineWithReplies', 300);
 					if (note.replyUserHost == null) {
-						await this.fanoutTimelineService.push(`localTimelineWithReplyTo:${note.replyUserId}`, note.id, 300 / 10, r);
+						await pushDeduped(`localTimelineWithReplyTo:${note.replyUserId}`, 300 / 10);
 					}
 				}
 			} else {
-				await this.fanoutTimelineService.push(`userTimeline:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
-				if (note.fileIds.length > 0) {
-					await this.fanoutTimelineService.push(`userTimelineWithFiles:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax / 2 : this.meta.perRemoteUserUserTimelineCacheMax / 2, r);
-				}
+				await pushDeduped(`userTimeline:${user.id}`, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax);
+				await syncWithFiles(`userTimelineWithFiles:${user.id}`, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax / 2 : this.meta.perRemoteUserUserTimelineCacheMax / 2);
 
 				if (note.visibility === 'public' && note.userHost == null) {
-					await this.fanoutTimelineService.push('localTimeline', note.id, 1000, r);
-					if (note.fileIds.length > 0) {
-						await this.fanoutTimelineService.push('localTimelineWithFiles', note.id, 500, r);
-					}
+					await pushDeduped('localTimeline', 1000);
+					await syncWithFiles('localTimelineWithFiles', 500);
 				}
 			}
 

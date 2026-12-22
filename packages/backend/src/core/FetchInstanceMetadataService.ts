@@ -16,8 +16,22 @@ import { bindThis } from '@/decorators.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
 import { TimeService } from '@/global/TimeService.js';
 import { renderInlineError } from '@/misc/render-inline-error.js';
+import { sliceCodePoints } from '@/misc/slice-code-points.js';
 import { QueueService } from '@/core/QueueService.js';
 import type { CheerioAPI } from 'cheerio/slim';
+
+export function sanitizeInstanceString(value: unknown, maxCodePoints: number): string | null {
+	if (typeof value !== 'string') return null;
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? sliceCodePoints(trimmed, maxCodePoints) : null;
+}
+
+export function sanitizeInstanceUrl(value: unknown, maxCodePoints = 256): string | null {
+	if (typeof value !== 'string') return null;
+	const trimmed = value.trim();
+	if (!/^https?:\/\//i.test(trimmed)) return null;
+	return [...trimmed].length <= maxCodePoints ? trimmed : null;
+}
 
 type NodeInfo = {
 	openRegistrations?: unknown;
@@ -131,23 +145,29 @@ export class FetchInstanceMetadataService {
 			} as Record<string, any>;
 
 			if (info) {
-				const softwareName = typeof info.software?.name === 'string' ? info.software.name.toLowerCase() : '?';
+				const softwareName = sanitizeInstanceString(info.software?.name, 64)?.toLowerCase() ?? '?';
 				if (softwareName !== instance.softwareName) updates.softwareName = softwareName;
-				const softwareVersion = typeof info.software?.version === 'string' ? info.software.version.toLowerCase() : '?';
+				const softwareVersion = sanitizeInstanceString(info.software?.version, 64)?.toLowerCase() ?? '?';
 				if (softwareVersion !== instance.softwareVersion) updates.softwareVersion = softwareVersion;
-				if (info.openRegistrations !== instance.openRegistrations) updates.openRegistrations = info.openRegistrations;
-				const maintainerName = info.metadata ? info.metadata.maintainer ? (info.metadata.maintainer.name ?? null) : null : null;
+				const openRegistrations = typeof info.openRegistrations === 'boolean' ? info.openRegistrations : null;
+				if (openRegistrations !== instance.openRegistrations) updates.openRegistrations = openRegistrations;
+				const maintainerName = sanitizeInstanceString(info.metadata?.maintainer?.name, 128);
 				if (maintainerName !== instance.maintainerName) updates.maintainerName = maintainerName;
-				const maintainerEmail = info.metadata ? info.metadata.maintainer ? (info.metadata.maintainer.email ?? null) : null : null;
+				const maintainerEmail = sanitizeInstanceString(info.metadata?.maintainer?.email, 256);
 				if (maintainerEmail !== instance.maintainerEmail) updates.maintainerEmail = maintainerEmail;
 			}
 
-			if (name !== instance.name) updates.name = name;
-			if (description !== instance.description) updates.description = description;
-			const iconUrl = (icon && !icon.includes('data:image/png;base64')) ? icon : favicon;
+			const safeName = sanitizeInstanceString(name, 256);
+			if (safeName !== instance.name) updates.name = safeName;
+			const safeDescription = sanitizeInstanceString(description, 4096);
+			if (safeDescription !== instance.description) updates.description = safeDescription;
+			const safeIcon = sanitizeInstanceUrl(icon, 256);
+			const safeFavicon = sanitizeInstanceUrl(favicon, 256);
+			const iconUrl = safeIcon ?? safeFavicon;
 			if (iconUrl !== instance.iconUrl) updates.iconUrl = iconUrl;
-			if (favicon !== instance.faviconUrl) updates.faviconUrl = favicon;
-			if (themeColor !== instance.themeColor) updates.themeColor = themeColor;
+			if (safeFavicon !== instance.faviconUrl) updates.faviconUrl = safeFavicon;
+			const safeThemeColor = sanitizeInstanceString(themeColor, 64);
+			if (safeThemeColor !== instance.themeColor) updates.themeColor = safeThemeColor;
 
 			await this.federatedInstanceService.update(instance.id, updates);
 

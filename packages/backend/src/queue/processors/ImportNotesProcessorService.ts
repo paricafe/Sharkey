@@ -324,8 +324,13 @@ export class ImportNotesProcessorService {
 			}
 
 			const notesJson = await fsp.readFile(path, 'utf-8');
-			const notes = JSON.parse(notesJson);
-			const processedNotes = await this.recreateChain(['id'], ['replyId'], notes, false);
+			const parsed = JSON.parse(notesJson);
+			const notes = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' && Array.isArray(parsed.notes) ? parsed.notes : null);
+			if (!notes) {
+				cleanup();
+				throw new Error('Malformed Misskey notes archive: expected an array or an object with a notes array');
+			}
+			const processedNotes = await this.recreateChain(['id'], ['replyId'], notes, true);
 			this.queueService.createImportKeyNotesToDbJob(job.data.user, processedNotes, null);
 			cleanup();
 		}
@@ -341,15 +346,60 @@ export class ImportNotesProcessorService {
 			return;
 		}
 
-		if (note.renoteId) return;
-
 		const parentNote = job.data.note ? await this.notesRepository.findOneBy({ id: job.data.note }) : null;
 
 		const folder = await this.driveFoldersRepository.findOneBy({ name: 'Imports', userId: job.data.user.id });
 		if (folder == null) return;
 
+		const enqueueChildren = (parentId: MiNote['id'] | null) => {
+			if (Array.isArray(note.childNotes) && note.childNotes.length > 0) {
+				this.queueService.createImportKeyNotesToDbJob(user, note.childNotes, parentId);
+			}
+		};
+
+		if (note.visibility === 'specified') {
+			this.logger.warn(`Skipping imported specified note ${note.id ?? ''}: recipient identities cannot be verified from archive`);
+			enqueueChildren(null);
+			return;
+		}
+
+		let visibility: 'public' | 'home' | 'followers' = 'home';
+		if (note.visibility != null) {
+			if (note.visibility !== 'public' && note.visibility !== 'home' && note.visibility !== 'followers') {
+				this.logger.warn(`Skipping imported note ${note.id ?? ''}: unsupported visibility ${String(note.visibility)}`);
+				enqueueChildren(null);
+				return;
+			}
+			visibility = note.visibility;
+		}
+
+		const text = typeof note.text === 'string' && note.text.trim().length > 0 ? note.text : undefined;
+		const cw = typeof note.cw === 'string' && note.cw.length > 0 ? note.cw : null;
+		const poll = (() => {
+			const rawPoll = note.poll;
+			if (!rawPoll || typeof rawPoll !== 'object' || !Array.isArray(rawPoll.choices)) return undefined;
+			const choices = rawPoll.choices
+				.filter((c: unknown): c is string => typeof c === 'string')
+				.map((c: string) => c.trim())
+				.filter((c: string) => c.length > 0 && c.length <= 50)
+				.slice(0, 10);
+			if (choices.length < 2) return undefined;
+			let expiresAt: Date | null = null;
+			if (rawPoll.expiresAt != null) {
+				const parsedDate = new Date(rawPoll.expiresAt);
+				if (!Number.isNaN(parsedDate.getTime())) expiresAt = parsedDate;
+			}
+			return { choices, multiple: Boolean(rawPoll.multiple), expiresAt };
+		})();
+
+		if (note.renoteId && text == null && cw == null && poll == null && (!Array.isArray(note.files) || note.files.length === 0)) {
+			enqueueChildren(null);
+			return;
+		}
+
 		const files: MiDriveFile[] = [];
-		const date = new Date(note.createdAt);
+		const parsedCreatedAt = new Date(note.createdAt);
+		const date = Number.isNaN(parsedCreatedAt.getTime()) ? undefined : parsedCreatedAt;
 
 		if (note.files && this.isIterable(note.files)) {
 			let keyFolder = await this.driveFoldersRepository.findOneBy({ name: 'Misskey', userId: job.data.user.id, parentId: folder.id });
@@ -386,8 +436,14 @@ export class ImportNotesProcessorService {
 			}
 		}
 
-		const createdNote = await this.noteCreateService.import(user, { createdAt: date, reply: parentNote, text: note.text, apMentions: new Array(0), visibility: note.visibility, localOnly: note.localOnly, files: files, cw: note.cw });
-		if (note.childNotes) this.queueService.createImportKeyNotesToDbJob(user, note.childNotes, createdNote.id);
+		if (text == null && files.length === 0 && poll == null) {
+			this.logger.warn(`Skipping imported note ${note.id ?? ''}: no text, files, or poll content`);
+			enqueueChildren(parentNote?.id ?? null);
+			return;
+		}
+
+		const createdNote = await this.noteCreateService.import(user, { createdAt: date, reply: parentNote, text, apMentions: new Array(0), visibility, localOnly: Boolean(note.localOnly), files, cw, poll });
+		enqueueChildren(createdNote.id);
 	}
 
 	@bindThis

@@ -589,7 +589,7 @@ export class ApNoteService implements OnModuleInit {
 				...tag,
 				name: tag.name.replaceAll(':', ''),
 			}))
-			.filter(tag => isValidEmojiName(tag.name));
+			.filter(tag => isValidEmojiName(tag.name) && [...tag.name].length <= 128);
 
 		const emojiKeys = eomjiTags.map(tag => encodeEmojiKey({ name: tag.name, host }));
 		const existingEmojis = await this.customEmojiService.emojisByKeyCache.fetchMany(emojiKeys);

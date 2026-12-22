@@ -15,6 +15,7 @@ import type { MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import { isRemoteUser, isLocalUser } from '@/models/User.js';
 import { MiUser } from '@/models/User.js';
 import { truncate } from '@/misc/truncate.js';
+import { sliceCodePoints } from '@/misc/slice-code-points.js';
 import type { CacheService } from '@/core/CacheService.js';
 import { CacheManagementService, type ManagedQuantumKVCache } from '@/global/CacheManagementService.js';
 import { normalizeForSearch } from '@/misc/normalize-for-search.js';
@@ -61,6 +62,22 @@ import type { ApImageService } from './ApImageService.js';
 import type { IActor, ICollection, IObject, IOrderedCollection } from '../type.js';
 
 const nameLength = 128;
+const tagLength = 128;
+const locationLength = 128;
+const followedMessageLength = 256;
+
+export function sanitizeCodePointBound(value: unknown, maxCodePoints: number): string | null {
+	if (typeof value !== 'string') return null;
+	const truncated = truncate(value, maxCodePoints);
+	return truncated != null ? sliceCodePoints(truncated, maxCodePoints) : null;
+}
+
+export function sanitizeRemoteTags(rawTag: IObject | IObject[] | null | undefined): string[] {
+	return extractApHashtags(rawTag)
+		.splice(0, 32)
+		.map(t => sliceCodePoints(normalizeForSearch(t), tagLength))
+		.filter(t => t.length > 0);
+}
 
 type Field = Record<'name' | 'value', string>;
 
@@ -378,7 +395,7 @@ export class ApPersonService implements OnModuleInit {
 
 		const fields = this.analyzeAttachments(person.attachment ?? []);
 
-		const tags = extractApHashtags(person.tag).map(normalizeForSearch).splice(0, 32);
+		const tags = sanitizeRemoteTags(person.tag);
 
 		const isBot = getApType(object) === 'Service' || getApType(object) === 'Application';
 
@@ -449,7 +466,7 @@ export class ApPersonService implements OnModuleInit {
 					bannerId: null,
 					backgroundId: null,
 					lastFetchedAt: this.timeService.date,
-					name: truncate(person.name, nameLength),
+					name: sanitizeCodePointBound(person.name, nameLength),
 					noindex: (person as any).noindex ?? false,
 					enableRss: person.enableRss === true,
 					isLocked: person.manuallyApprovesFollowers,
@@ -497,14 +514,14 @@ export class ApPersonService implements OnModuleInit {
 				await transactionalEntityManager.save(new MiUserProfile({
 					userId: user.id,
 					description: _description,
-					followedMessage: person._misskey_followedMessage != null ? truncate(person._misskey_followedMessage, 256) : null,
+					followedMessage: sanitizeCodePointBound(person._misskey_followedMessage, followedMessageLength),
 					url,
 					fields,
 					verifiedLinks,
 					followingVisibility,
 					followersVisibility,
 					birthday: bday?.[0] ?? null,
-					location: person['vcard:Address'] ?? null,
+					location: sanitizeCodePointBound(person['vcard:Address'], locationLength),
 					userHost: host,
 					listenbrainz: person.listenbrainz ?? null,
 				}));
@@ -638,7 +655,7 @@ export class ApPersonService implements OnModuleInit {
 
 		const fields = this.analyzeAttachments(person.attachment ?? []);
 
-		const tags = extractApHashtags(person.tag).map(normalizeForSearch).splice(0, 32);
+		const tags = sanitizeRemoteTags(person.tag);
 
 		const [followingVisibility, followersVisibility] = await Promise.all(
 			[
@@ -680,7 +697,7 @@ export class ApPersonService implements OnModuleInit {
 			lastFetchedFeaturedAt: featuredUri !== exist.featured ? null : undefined,
 			featured: featuredUri,
 			emojis: emojiNames,
-			name: truncate(person.name, nameLength),
+			name: sanitizeCodePointBound(person.name, nameLength),
 			tags,
 			approved: true,
 			isBot: getApType(object) === 'Service' || getApType(object) === 'Application',
@@ -774,9 +791,9 @@ export class ApPersonService implements OnModuleInit {
 			_description = this.apMfmService.htmlToMfm(truncate(person.summary, this.config.maxRemoteBioLength), person.tag);
 		}
 
-		const followedMessage = person._misskey_followedMessage != null ? truncate(person._misskey_followedMessage, 256) : null;
+		const followedMessage = sanitizeCodePointBound(person._misskey_followedMessage, followedMessageLength);
 		const birthday = bday?.[0] ?? null;
-		const location = person['vcard:Address'] ?? null;
+		const location = sanitizeCodePointBound(person['vcard:Address'], locationLength);
 		const listenbrainz = person.listenbrainz ?? null;
 
 		const existingProfile = await this.cacheService.userProfileCache.fetch(exist.id);
