@@ -36,7 +36,7 @@ function setData() {
 	if (chartInstance == null) return;
 	chartInstance.data.labels = [];
 	for (let i = 0; i < Math.max(props.dataSet.completed.length, props.dataSet.failed.length); i++) {
-		chartInstance.data.labels.push('');
+		chartInstance.data.labels?.push('');
 	}
 	chartInstance.data.datasets[0].data = props.dataSet.completed;
 	chartInstance.data.datasets[1].data = props.dataSet.failed;
@@ -50,7 +50,7 @@ watch(() => props.dataSet, () => {
 onMounted(() => {
 	const vLineColor = store.s.darkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)';
 
-	chartInstance = new Chart(chartEl.value, {
+	chartInstance = new Chart(chartEl.value!, {
 		type: 'line',
 		data: {
 			labels: [],

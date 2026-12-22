@@ -52,7 +52,7 @@ import MkButton from '@/components/MkButton.vue';
 const type = ref<string | null>(null);
 const moderatorId = ref('');
 
-const timeline = ref([]);
+const timeline = ref<{ id: string; timestamp: number; data: Misskey.Endpoints['admin/show-moderation-logs']['res'][number] }[]>([]);
 
 watch([type, moderatorId], async () => {
 	const res = await misskeyApi('admin/show-moderation-logs', {
@@ -61,13 +61,14 @@ watch([type, moderatorId], async () => {
 	});
 	timeline.value = res.map(x => ({
 		id: x.id,
-		timestamp: x.createdAt,
+		timestamp: Date.parse(x.createdAt),
 		data: x,
 	}));
 }, { immediate: true });
 
 function fetchMore() {
-	const last = timeline.value[timeline.value.length - 1];
+	const last = timeline.value.at(-1);
+	if (!last) return;
 	misskeyApi('admin/show-moderation-logs', {
 		type: type.value,
 		userId: moderatorId.value === '' ? null : moderatorId.value,
@@ -75,7 +76,7 @@ function fetchMore() {
 	}).then(res => {
 		timeline.value.push(...res.map(x => ({
 			id: x.id,
-			timestamp: x.createdAt,
+			timestamp: Date.parse(x.createdAt),
 			data: x,
 		})));
 	});

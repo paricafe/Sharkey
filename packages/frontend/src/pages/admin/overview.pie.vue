@@ -35,12 +35,12 @@ const { handler: externalTooltipHandler } = useChartTooltip({
 let chartInstance: Chart;
 
 onMounted(() => {
-	chartInstance = new Chart(chartEl.value, {
+	chartInstance = new Chart(chartEl.value!, {
 		type: 'doughnut',
 		data: {
 			labels: props.data.map(x => x.name),
 			datasets: [{
-				backgroundColor: props.data.map(x => x.color),
+				backgroundColor: props.data.map(x => x.color ?? '#80808080'),
 				borderColor: getComputedStyle(window.document.documentElement).getPropertyValue('--MI_THEME-panel'),
 				borderWidth: 2,
 				hoverOffset: 0,
@@ -56,10 +56,10 @@ onMounted(() => {
 					bottom: 16,
 				},
 			},
-			onClick: (ev) => {
-				const hit = chartInstance.getElementsAtEventForMode(ev, 'nearest', { intersect: true }, false)[0];
+			onClick: (ev, hits) => {
+				const hit = hits[0];
 				if (hit && props.data[hit.index].onClick) {
-					props.data[hit.index].onClick();
+					props.data[hit.index].onClick?.();
 				}
 			},
 			plugins: {

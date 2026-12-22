@@ -75,7 +75,7 @@ onMounted(async () => {
 	const succMax = Math.max(...raw.deliverSucceeded);
 	const failMax = Math.max(...raw.deliverFailed);
 
-	new Chart(chartEl.value, {
+	new Chart(chartEl.value!, {
 		type: 'line',
 		data: {
 			datasets: [{
@@ -122,7 +122,7 @@ onMounted(async () => {
 					stacked: true,
 					offset: false,
 					time: {
-						stepSize: 1,
+
 						unit: 'day',
 					},
 					grid: {
@@ -144,7 +144,7 @@ onMounted(async () => {
 					ticks: {
 						display: true,
 						//mirror: true,
-						callback: (value, index, values) => value < 0 ? -value : value,
+						callback: (value, index, values) => Math.abs(Number(value)),
 					},
 				},
 			},
@@ -173,13 +173,13 @@ onMounted(async () => {
 						label: context => `${context.dataset.label}: ${Math.abs(context.parsed.y)}`,
 					},
 				},
-				gradient,
+
 			},
 		},
-		plugins: [chartVLine(vLineColor)],
+		plugins: [gradient, chartVLine(vLineColor)],
 	});
 
-	new Chart(chartEl2.value, {
+	new Chart(chartEl2.value!, {
 		type: 'bar',
 		data: {
 			datasets: [{
@@ -213,7 +213,7 @@ onMounted(async () => {
 					type: 'time',
 					offset: false,
 					time: {
-						stepSize: 1,
+
 						unit: 'day',
 						displayFormats: {
 							day: 'M/d',
@@ -260,10 +260,10 @@ onMounted(async () => {
 					},
 					external: externalTooltipHandler2,
 				},
-				gradient,
+
 			},
 		},
-		plugins: [chartVLine(vLineColor)],
+		plugins: [gradient, chartVLine(vLineColor)],
 	});
 
 	fetching.value = false;

@@ -202,8 +202,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	import MkFolder from '@/components/MkFolder.vue';
 	import MkUserCardMini from '@/components/MkUserCardMini.vue';
 	import SkPatternTest from '@/components/SkPatternTest.vue';
-	import { $i } from '@/i';
+	import { ensureSignin } from '@/i.js';
 	import { refreshCurrentAccount } from '@/accounts.js';
+
+const $i = ensureSignin();
 
 	const enableRegistration = ref<boolean>(false);
 	const emailRequiredForSignup = ref<boolean>(false);
@@ -362,7 +364,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	function save_setRoot() {
 		os.apiWithDialog('admin/set-root', {
-			userId: newRootUser.value.id,
+			userId: newRootUser.value!.id,
 		}).then(() => {
 			refreshCurrentAccount();
 		});

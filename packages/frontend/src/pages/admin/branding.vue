@@ -192,7 +192,7 @@ function save() {
 }
 
 function chooseNewLike(ev: MouseEvent) {
-	os.pickEmoji(ev.currentTarget ?? ev.target, {
+	os.pickEmoji((ev.currentTarget ?? ev.target) as HTMLElement, {
 		showPinned: false,
 	}).then(emoji => {
 		os.apiWithDialog('admin/update-meta', {

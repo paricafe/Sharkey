@@ -58,10 +58,10 @@ import { useChartTooltip } from '@/use/use-chart-tooltip.js';
 
 const topSubInstancesForPie = ref<InstanceForPie[] | null>(null);
 const topPubInstancesForPie = ref<InstanceForPie[] | null>(null);
-const federationPubActive = ref<number | null>(null);
-const federationPubActiveDiff = ref<number | null>(null);
-const federationSubActive = ref<number | null>(null);
-const federationSubActiveDiff = ref<number | null>(null);
+const federationPubActive = ref(0);
+const federationPubActiveDiff = ref(0);
+const federationSubActive = ref(0);
+const federationSubActiveDiff = ref(0);
 const fetching = ref(true);
 
 const { handler: externalTooltipHandler } = useChartTooltip();

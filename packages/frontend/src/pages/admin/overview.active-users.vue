@@ -26,7 +26,7 @@ initChart();
 
 const chartEl = useTemplateRef('chartEl');
 const now = new Date();
-let chartInstance: Chart = null;
+let chartInstance: Chart;
 const chartLimit = 7;
 const fetching = ref(true);
 
@@ -61,7 +61,7 @@ async function renderChart() {
 
 	const max = Math.max(...raw.read);
 
-	chartInstance = new Chart(chartEl.value, {
+	chartInstance = new Chart(chartEl.value!, {
 		type: 'bar',
 		data: {
 			datasets: [{
@@ -105,7 +105,7 @@ async function renderChart() {
 					type: 'time',
 					offset: true,
 					time: {
-						stepSize: 1,
+
 						unit: 'day',
 						displayFormats: {
 							day: 'M/d',
@@ -149,10 +149,10 @@ async function renderChart() {
 					},
 					external: externalTooltipHandler,
 				},
-				gradient,
+
 			},
 		},
-		plugins: [chartVLine(vLineColor)],
+		plugins: [gradient, chartVLine(vLineColor)],
 	});
 
 	fetching.value = false;

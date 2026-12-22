@@ -23,12 +23,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, useTemplateRef } from 'vue';
+import type { ComponentExposed } from 'vue-component-type-helpers';
 import MkPagination from '@/components/MkPagination.vue';
 import SkApprovalUser from '@/components/SkApprovalUser.vue';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page';
 
-let paginationComponent = useTemplateRef<InstanceType<typeof MkPagination>>('paginationComponent');
+let paginationComponent = useTemplateRef<ComponentExposed<typeof MkPagination>>('paginationComponent');
 
 const pagination = {
 	endpoint: 'admin/show-users' as const,

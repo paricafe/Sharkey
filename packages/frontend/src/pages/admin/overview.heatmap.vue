@@ -21,7 +21,7 @@ import { ref } from 'vue';
 import MkHeatmap from '@/components/MkHeatmap.vue';
 import MkSelect from '@/components/MkSelect.vue';
 
-const src = ref('active-users');
+const src = ref<import('@/components/MkHeatmap.vue').HeatmapSource>('active-users');
 </script>
 
 <style lang="scss" module>
