@@ -147,6 +147,7 @@ export const permissions = [
 	'write:admin:cw-instance',
 	'write:admin:silence-user',
 	'write:admin:unsilence-user',
+	'write:admin:unset-mfa',
 	'write:admin:unset-user-avatar',
 	'write:admin:unset-user-banner',
 	'write:admin:unsuspend-user',

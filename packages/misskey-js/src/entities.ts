@@ -113,6 +113,12 @@ export type ModerationLog = {
 	type: 'promoteQueue';
 	info: ModerationLogPayloads['promoteQueue'];
 } | {
+	type: 'pauseQueue';
+	info: ModerationLogPayloads['pauseQueue'];
+} | {
+	type: 'resumeQueue';
+	info: ModerationLogPayloads['resumeQueue'];
+} | {
 	type: 'deleteDriveFile';
 	info: ModerationLogPayloads['deleteDriveFile'];
 } | {
@@ -202,6 +208,9 @@ export type ModerationLog = {
 } | {
 	type: 'updateAbuseReportNote';
 	info: ModerationLogPayloads['updateAbuseReportNote'];
+} | {
+	type: 'unsetMfa';
+	info: ModerationLogPayloads['unsetMfa'];
 } | {
 	type: 'unsetUserAvatar';
 	info: ModerationLogPayloads['unsetUserAvatar'];

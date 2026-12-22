@@ -228,6 +228,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<MkButton v-if="info.movedTo && iAmAdmin" inline @click="restartMigration"><i class="ph-airplane-takeoff ph-bold ph-lg"></i> {{ i18n.ts.restartMigration }}</MkButton>
 							<MkButton v-if="user.isDeleted && iAmAdmin" inline @click="restartDeletion"><i class="ph-skull ph-bold ph-lg"></i> {{ i18n.ts.restartDeletion }}</MkButton>
 							<MkButton v-if="user.host == null" inline accent @click="resetPassword"><i class="ph-password ph-bold ph-lg"></i> {{ i18n.ts.resetPassword }}</MkButton>
+							<MkButton v-if="user.host == null" inline accent @click="unsetMfa"><i class="ph-shield-slash ph-bold ph-lg"></i> {{ i18n.ts.unsetMfa }}</MkButton>
 							<MkButton inline accent @click="unsetUserAvatar"><i class="ph-camera-slash ph-bold ph-lg"></i> {{ i18n.ts.unsetUserAvatar }}</MkButton>
 							<MkButton inline accent @click="unsetUserBanner"><i class="ph-image-broken ph-bold ph-lg"></i> {{ i18n.ts.unsetUserBanner }}</MkButton>
 							<MkButton inline danger @click="deleteAllFiles"><i class="ph-trash ph-bold ph-lg"></i> {{ i18n.ts.deleteAllFiles }}</MkButton>
@@ -706,6 +707,18 @@ async function unsetUserAvatar() {
 	if (confirm.canceled) return;
 	await os.promiseDialog(async () => {
 		await misskeyApi('admin/unset-user-avatar', { userId: props.userId });
+		await refreshUser();
+	});
+}
+
+async function unsetMfa() {
+	const confirm = await os.confirm({
+		type: 'warning',
+		text: i18n.ts.unsetMfaConfirm,
+	});
+	if (confirm.canceled) return;
+	await os.promiseDialog(async () => {
+		await misskeyApi('admin/unset-mfa', { userId: props.userId });
 		await refreshUser();
 	});
 }

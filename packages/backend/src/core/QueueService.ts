@@ -968,6 +968,18 @@ export class QueueService implements OnModuleInit, OnApplicationBootstrap {
 	}
 
 	@bindThis
+	public async queuePause(queueType: QueueType) {
+		const queue = this.getQueue(queueType);
+		await queue.pause();
+	}
+
+	@bindThis
+	public async queueResume(queueType: QueueType) {
+		const queue = this.getQueue(queueType);
+		await queue.resume();
+	}
+
+	@bindThis
 	public async queueRetryJob(queueType: QueueType, jobId: string) {
 		const queue = this.getQueue(queueType);
 		const job: Bull.Job | undefined = await queue.getJob(jobId);
@@ -1023,6 +1035,12 @@ export class QueueService implements OnModuleInit, OnApplicationBootstrap {
 		} else {
 			throw new Error(`Job not found: ${jobId}`);
 		}
+	}
+
+	@bindThis
+	public async queueGetJobLogs(queueType: QueueType, jobId: string): Promise<string[]> {
+		const queue = this.getQueue(queueType);
+		return (await queue.getJobLogs(jobId)).logs;
 	}
 
 	@bindThis
