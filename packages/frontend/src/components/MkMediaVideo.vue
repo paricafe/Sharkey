@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:poster="video.thumbnailUrl ?? undefined"
 			:title="video.comment ?? undefined"
 			:alt="video.comment"
-			preload="metadata"
+			:preload="hasActivated ? 'metadata' : 'none'"
 			controls
 			@keydown.prevent
 		>
@@ -53,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:poster="video.thumbnailUrl ?? undefined"
 			:title="video.comment ?? undefined"
 			:alt="video.comment"
-			preload="metadata"
+			:preload="hasActivated ? 'metadata' : 'none'"
 			playsinline
 			@keydown.prevent
 			@click.self="togglePlayPause"
@@ -112,7 +112,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, useTemplateRef, computed, watch, onDeactivated, onActivated, onMounted } from 'vue';
+import { ref, useTemplateRef, computed, watch, onDeactivated, onActivated, onMounted, onUnmounted, inject } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { MenuItem } from '@/types/menu.js';
 import type { Keymap } from '@/utility/hotkey.js';
@@ -126,10 +126,15 @@ import hasAudio from '@/utility/media-has-audio.js';
 import MkMediaRange from '@/components/MkMediaRange.vue';
 import { $i, iAmModerator } from '@/i.js';
 import { prefer } from '@/preferences.js';
+import { DI } from '@/di.js';
 
 const props = defineProps<{
 	video: Misskey.entities.DriveFile;
 }>();
+
+const panelVisible = inject(DI.timelinePanelVisible, null);
+const isPanelVisible = computed(() => panelVisible == null || panelVisible.value);
+const hasActivated = ref(isPanelVisible.value);
 
 const keymap = {
 	'up': {
@@ -405,37 +410,50 @@ function toggleMute() {
 
 let onceInit = false;
 let mediaTickFrameId: number | null = null;
-let stopVideoElWatch: () => void;
+let stopVideoElWatch: (() => void) | null = null;
+
+function stopMediaTick() {
+	if (mediaTickFrameId != null) {
+		window.cancelAnimationFrame(mediaTickFrameId);
+		mediaTickFrameId = null;
+	}
+}
+
+function startMediaTick() {
+	if (mediaTickFrameId != null || !isPanelVisible.value || !videoEl.value) return;
+	const tick = () => {
+		if (!isPanelVisible.value || !videoEl.value) {
+			mediaTickFrameId = null;
+			return;
+		}
+		try {
+			bufferedEnd.value = videoEl.value.buffered.end(0);
+		} catch {
+			bufferedEnd.value = 0;
+		}
+
+		elapsedTimeMs.value = videoEl.value.currentTime * 1000;
+
+		if (videoEl.value.loop !== loop.value) {
+			loop.value = videoEl.value.loop;
+		}
+		mediaTickFrameId = window.requestAnimationFrame(tick);
+	};
+	mediaTickFrameId = window.requestAnimationFrame(tick);
+}
 
 function init() {
-	if (onceInit) return;
+	if (onceInit || !hasActivated.value) return;
 	onceInit = true;
 
 	stopVideoElWatch = watch(videoEl, () => {
 		if (videoEl.value) {
 			isReady.value = true;
-
-			function updateMediaTick() {
-				if (videoEl.value) {
-					try {
-						bufferedEnd.value = videoEl.value.buffered.end(0);
-					} catch (err) {
-						bufferedEnd.value = 0;
-					}
-
-					elapsedTimeMs.value = videoEl.value.currentTime * 1000;
-
-					if (videoEl.value.loop !== loop.value) {
-						loop.value = videoEl.value.loop;
-					}
-				}
-				mediaTickFrameId = window.requestAnimationFrame(updateMediaTick);
-			}
-
-			updateMediaTick();
+			startMediaTick();
 
 			videoEl.value.addEventListener('play', () => {
 				isActuallyPlaying.value = true;
+				startMediaTick();
 			});
 
 			videoEl.value.addEventListener('pause', () => {
@@ -458,14 +476,36 @@ function init() {
 
 			videoEl.value.volume = volume.value;
 			hasAudio(videoEl.value).then(had => {
-				if (!had && videoEl.value) {
+				if (!had && videoEl.value && isPanelVisible.value) {
 					videoEl.value.loop = videoEl.value.muted = true;
-					videoEl.value.play();
+					void videoEl.value.play();
 				}
 			});
 		}
 	}, {
 		immediate: true,
+	});
+}
+
+if (panelVisible != null) {
+	watch(panelVisible, (visible) => {
+		if (visible) {
+			if (!hasActivated.value) {
+				hasActivated.value = true;
+			}
+			init();
+			startMediaTick();
+		} else {
+			stopMediaTick();
+			if (
+				videoEl.value
+				&& !videoEl.value.paused
+				&& window.document.pictureInPictureElement !== videoEl.value
+				&& !isFullscreen.value
+			) {
+				videoEl.value.pause();
+			}
+		}
 	});
 }
 
@@ -506,12 +546,16 @@ onDeactivated(() => {
 	durationMs.value = 0;
 	bufferedEnd.value = 0;
 	hide.value = (prefer.s.nsfw === 'force' || prefer.s.dataSaver.media) ? true : (props.video.isSensitive && prefer.s.nsfw !== 'ignore');
-	stopVideoElWatch();
+	stopVideoElWatch?.();
+	stopVideoElWatch = null;
 	onceInit = false;
-	if (mediaTickFrameId) {
-		window.cancelAnimationFrame(mediaTickFrameId);
-		mediaTickFrameId = null;
-	}
+	stopMediaTick();
+});
+
+onUnmounted(() => {
+	stopVideoElWatch?.();
+	stopVideoElWatch = null;
+	stopMediaTick();
 });
 </script>
 

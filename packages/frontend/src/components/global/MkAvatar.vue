@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
-	<template v-if="showDecoration">
+	<template v-if="showDecoration && isPanelVisible">
 		<img
 			v-for="decoration in decorations ?? user.avatarDecorations"
 			:class="[$style.decoration, { [$style.decorationBlink]: 'blink' in decoration && decoration.blink }]"
@@ -35,6 +35,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				zIndex: getDecorationZIndex(decoration),
 			}"
 			alt=""
+			loading="lazy"
+			decoding="async"
 			draggable="false"
 			style="-webkit-user-drag: none;"
 		>
@@ -43,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { watch, ref, computed } from 'vue';
+import { watch, ref, computed, inject } from 'vue';
 import * as Misskey from 'misskey-js';
 import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurhash.js';
 import MkImgWithBlurhash from '../MkImgWithBlurhash.vue';
@@ -52,6 +54,7 @@ import { getStaticImageUrl } from '@/utility/media-proxy.js';
 import { acct, userPage } from '@/filters/user.js';
 import MkUserOnlineIndicator from '@/components/MkUserOnlineIndicator.vue';
 import { prefer } from '@/preferences.js';
+import { DI } from '@/di.js';
 
 const animation = ref(prefer.s.animation);
 const squareAvatars = ref(prefer.s.squareAvatars);
@@ -77,6 +80,8 @@ const emit = defineEmits<{
 	(ev: 'click', v: MouseEvent): void;
 }>();
 
+const panelVisible = inject(DI.timelinePanelVisible, null);
+const isPanelVisible = computed(() => panelVisible == null || panelVisible.value);
 const showDecoration = props.forceShowDecoration || prefer.s.showAvatarDecorations;
 
 const bound = computed(() => props.link

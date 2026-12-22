@@ -63,6 +63,7 @@ export type PageHeaderProps = {
 	hideTitle?: boolean;
 	displayMyAvatar?: boolean;
 	displayBackButton?: boolean;
+	manualScrollToTop?: boolean;
 };
 </script>
 
@@ -70,17 +71,18 @@ export type PageHeaderProps = {
 import { onMounted, onUnmounted, ref, inject, useTemplateRef, computed } from 'vue';
 import { scrollToTop } from '@@/js/scroll.js';
 import XTabs from './MkPageHeader.tabs.vue';
-import { globalEvents } from '@/events.js';
 import { openAccountMenu as openAccountMenu_ } from '@/accounts.js';
 import { $i } from '@/i.js';
 import { DI } from '@/di.js';
 
 const props = withDefaults(defineProps<PageHeaderProps>(), {
 	tabs: () => ([] as Tab[]),
+	manualScrollToTop: false,
 });
 
 const emit = defineEmits<{
-	(ev: 'update:tab', key: string);
+	(ev: 'update:tab', key: string): void;
+	(ev: 'scrollToTop'): void;
 }>();
 
 const displayBackButton = props.displayBackButton && window.history.state.key !== 'index' && window.history.length > 1 && inject('shouldBackButton', true);
@@ -105,6 +107,10 @@ const preventDrag = (ev: TouchEvent) => {
 };
 
 const top = () => {
+	if (props.manualScrollToTop) {
+		emit('scrollToTop');
+		return;
+	}
 	if (el.value) {
 		scrollToTop(el.value as HTMLElement, { behavior: 'smooth' });
 	}
@@ -116,7 +122,13 @@ function openAccountMenu(ev: MouseEvent) {
 	}, ev);
 }
 
-function onTabClick(): void {
+function onTabClick(_key: string, alreadyActive: boolean): void {
+	if (props.manualScrollToTop) {
+		if (alreadyActive) {
+			emit('scrollToTop');
+		}
+		return;
+	}
 	top();
 }
 
@@ -247,6 +259,7 @@ onUnmounted(() => {
 	box-sizing: border-box;
 	position: relative;
 	border-radius: var(--MI-radius-xs);
+	transition: background-color var(--MI-dur-fast) var(--MI-ease-out), color var(--MI-dur-fast) var(--MI-ease-out), transform var(--MI-dur-instant) var(--MI-ease-out);
 
 	&:hover {
 		background: rgba(0, 0, 0, 0.05);

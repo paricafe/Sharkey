@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { markBootPhase } from '@@/js/telemetry/index.js';
-import { shallowRef, computed, watch, onUnmounted, provide, useTemplateRef } from 'vue';
+import { shallowRef, computed, watch, onUnmounted, provide, inject, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { BasicTimelineType } from '@/timelines.js';
 import type { Paging } from '@/components/MkPagination.vue';
@@ -39,6 +39,7 @@ import MkPagination from '@/components/MkPagination.vue';
 import { i18n } from '@/i18n.js';
 import MkVirtualList from '@/components/MkVirtualList.vue';
 import { isDirectMessageNote } from '@/utility/unified-chat.js';
+import { DI } from '@/di.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -85,6 +86,10 @@ type TimelineQueryType = {
 };
 
 const pagingComponent = useTemplateRef('pagingComponent');
+const panelVisible = inject(DI.timelinePanelVisible, null);
+const GLOBAL_OFFSCREEN_DISCONNECT_MS = 5000;
+let globalOffscreenTimer: number | null = null;
+let pausedByOffscreen = false;
 
 let tlNotesCount = 0;
 
@@ -104,7 +109,7 @@ function prepend(note: TimelineNote) {
 
 	emit('note');
 
-	if (props.sound) {
+	if (props.sound && (panelVisible == null || panelVisible.value)) {
 		sound.playMisskeySfx($i && (note.userId === $i.id) ? 'noteMy' : 'note');
 	}
 }
@@ -185,9 +190,22 @@ function connectChannel() {
 	}
 }
 
+function clearGlobalOffscreenTimer() {
+	if (globalOffscreenTimer != null) {
+		window.clearTimeout(globalOffscreenTimer);
+		globalOffscreenTimer = null;
+	}
+}
+
 function disconnectChannel() {
-	if (connection) connection.dispose();
-	if (connection2) connection2.dispose();
+	if (connection) {
+		connection.dispose();
+		connection = null;
+	}
+	if (connection2) {
+		connection2.dispose();
+		connection2 = null;
+	}
 }
 
 function updatePaginationQuery() {
@@ -286,13 +304,47 @@ function updatePaginationQuery() {
 	}
 }
 
+function syncGlobalOffscreenGate() {
+	clearGlobalOffscreenTimer();
+	if (panelVisible == null || props.src !== 'global' || prefer.s.disableStreamingTimeline) {
+		pausedByOffscreen = false;
+		return;
+	}
+	if (!panelVisible.value) {
+		globalOffscreenTimer = window.setTimeout(() => {
+			globalOffscreenTimer = null;
+			if (!panelVisible.value && props.src === 'global') {
+				disconnectChannel();
+				pausedByOffscreen = true;
+			}
+		}, GLOBAL_OFFSCREEN_DISCONNECT_MS);
+	} else if (pausedByOffscreen) {
+		pausedByOffscreen = false;
+		if (connection == null) {
+			connectChannel();
+		}
+	}
+}
+
 function refreshEndpointAndChannel() {
+	clearGlobalOffscreenTimer();
+	pausedByOffscreen = false;
 	if (!prefer.s.disableStreamingTimeline) {
 		disconnectChannel();
-		connectChannel();
+		if (panelVisible != null && !panelVisible.value && props.src === 'global') {
+			pausedByOffscreen = true;
+		} else {
+			connectChannel();
+		}
 	}
 
 	updatePaginationQuery();
+}
+
+if (panelVisible != null) {
+	watch(panelVisible, () => {
+		syncGlobalOffscreenGate();
+	});
 }
 
 // デッキのリストカラムでwithRenotesを変更した場合に自動的に更新されるようにさせる
@@ -306,6 +358,7 @@ watch(() => props.withSensitive, reloadTimeline);
 refreshEndpointAndChannel();
 
 onUnmounted(() => {
+	clearGlobalOffscreenTimer();
 	disconnectChannel();
 });
 

@@ -4,42 +4,77 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader ref="pageComponent" v-model:tab="tab" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true">
-	<div v-if="selectedEventTab" :class="$style.eventPane">
-		<MkTimelineEventPane :key="selectedEventTab.id" :eventTab="selectedEventTab" :active="true"/>
-	</div>
-	<div v-else class="_spacer" style="--MI_SPACER-w: 800px;">
-		<MkInfo v-if="isBasicTimeline(src) && !store.r.timelineTutorials.value[src]" style="margin-bottom: var(--MI-margin);" closable @close="closeTutorial()">
-			{{ i18n.ts._timelineDescription[src] }}
-		</MkInfo>
-		<MkPostForm v-if="prefer.r.showFixedPostForm.value" :class="$style.postForm" class="_panel" fixed style="margin-bottom: var(--MI-margin);"/>
-		<div v-if="queue > 0" :class="$style.new"><button class="_buttonPrimary" :class="$style.newButton" @click="top()">{{ i18n.ts.newNoteRecived }}</button></div>
-		<MkTimeline
-			ref="tlComponent"
-			:key="src + withRenotes + withBots + withReplies + onlyFiles + withSensitive"
-			:class="$style.tl"
-			:src="src.startsWith('list:') ? 'list' : src as BasicTimelineType"
-			:list="src.split(':')[1]"
-			:withRenotes="withRenotes"
-			:withReplies="withReplies"
-			:withSensitive="withSensitive"
-			:onlyFiles="onlyFiles"
-			:withBots="withBots"
-			:sound="true"
-			@queue="queueUpdated"
-		/>
-	</div>
+<PageWithHeader
+	v-model:tab="tab"
+	:actions="headerActions"
+	:tabs="activeHeaderTabs"
+	:swipable="false"
+	:independentScroll="true"
+	:displayMyAvatar="true"
+	@scrollToTop="onScrollToTop"
+>
+	<MkTimelineSwiper
+		ref="swiperRef"
+		v-model:tab="tab"
+		:tabs="swipeableTabs"
+		:enabled="prefer.r.enableHorizontalSwipe.value"
+		:getSavedScrollTop="getSavedScrollTop"
+		@scrollChange="saveScrollTop"
+		@swipeHint="(h) => { swipeHint = h; }"
+	>
+		<template #slide="{ tabKey, isActive }">
+			<div v-if="tabKey === TIMELINE_EVENT_TAB_KEY && activeEventTab" :class="$style.eventPane">
+				<MkTimelineEventPane :key="activeEventTab.id" :eventTab="activeEventTab" :active="isActive"/>
+			</div>
+			<div v-else class="_spacer" style="--MI_SPACER-w: 800px;">
+				<MkInfo
+					v-if="isBasicTimeline(tabKey) && !store.r.timelineTutorials.value[tabKey]"
+					style="margin-bottom: var(--MI-margin);"
+					closable
+					@close="closeTutorial(tabKey)"
+				>
+					{{ i18n.ts._timelineDescription[tabKey] }}
+				</MkInfo>
+				<MkPostForm
+					v-if="prefer.r.showFixedPostForm.value && isActive"
+					:class="$style.postForm"
+					class="_panel"
+					fixed
+					style="margin-bottom: var(--MI-margin);"
+				/>
+				<div v-if="(queueByTab[tabKey] ?? 0) > 0" :class="$style.new">
+					<button class="_buttonPrimary" :class="$style.newButton" @click="onScrollToTop">{{ i18n.ts.newNoteRecived }}</button>
+				</div>
+				<MkTimeline
+					:ref="(el) => setTimelineRef(tabKey, el)"
+					:key="getTimelineRenderKey(tabKey as TimelinePageSrc)"
+					:class="$style.tl"
+					:src="tabKey.startsWith('list:') ? 'list' : tabKey as BasicTimelineType"
+					:list="tabKey.split(':')[1]"
+					:withRenotes="withRenotes"
+					:withReplies="getTabWithReplies(tabKey as TimelinePageSrc)"
+					:withSensitive="withSensitive"
+					:onlyFiles="getTabOnlyFiles(tabKey as TimelinePageSrc)"
+					:withBots="withBots"
+					:sound="true"
+					@queue="(q) => onQueueUpdated(tabKey, q)"
+				/>
+			</div>
+		</template>
+	</MkTimelineSwiper>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, provide, useTemplateRef, ref, onMounted, onActivated } from 'vue';
+import { computed, watch, provide, useTemplateRef, ref, reactive, shallowRef, onMounted, onActivated, onDeactivated, onUnmounted } from 'vue';
 import { TIMELINE_EVENT_TAB_KEY } from '@@/js/events/event-tab.js';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
+import type { TimelineSwipeHint } from '@/components/MkTimelineSwiper.vue';
 import MkTimelineEventPane from '@/components/events/MkTimelineEventPane.vue';
 import MkTimeline from '@/components/MkTimeline.vue';
+import MkTimelineSwiper from '@/components/MkTimelineSwiper.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
 import * as os from '@/os.js';
@@ -54,25 +89,52 @@ import { miLocalStorage } from '@/local-storage.js';
 import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBasicTimeline, basicTimelineIconClass } from '@/timelines.js';
 import { prefer } from '@/preferences.js';
 import { activeEventTab, eventIcon } from '@/utility/event-tab.js';
-import { useRouter } from '@/router';
+import { useRouter } from '@/router.js';
+import { DI } from '@/di.js';
 
 provide('shouldOmitHeaderTitle', true);
 
-const tlComponent = useTemplateRef('tlComponent');
-const pageComponent = useTemplateRef('pageComponent');
+type TimelineHandle = {
+	reloadTimeline: () => Promise<void>;
+};
+
+const swiperRef = useTemplateRef('swiperRef');
+const swipeHint = shallowRef<TimelineSwipeHint | null>(null);
+const timelineRefs = new Map<string, TimelineHandle>();
+const savedScrollTops = new Map<string, number>();
+const queueByTab = reactive<Record<string, number>>({});
+provide(DI.timelineSwipeHint, swipeHint);
+
+function setTimelineRef(tabKey: string, el: unknown): void {
+	if (el != null && typeof el === 'object' && 'reloadTimeline' in el && typeof (el as TimelineHandle).reloadTimeline === 'function') {
+		timelineRefs.set(tabKey, el as TimelineHandle);
+	} else {
+		timelineRefs.delete(tabKey);
+	}
+}
+
+function getSavedScrollTop(key: string): number {
+	if (key === TIMELINE_EVENT_TAB_KEY) return 0;
+	return savedScrollTops.get(key) ?? 0;
+}
+
+function saveScrollTop(key: string, scrollTop: number): void {
+	if (key === TIMELINE_EVENT_TAB_KEY) return;
+	savedScrollTops.set(key, Math.max(0, scrollTop));
+}
 
 type TimelinePageSrc = BasicTimelineType | `list:${string}`;
+type TimelineTabKey = TimelinePageSrc | typeof TIMELINE_EVENT_TAB_KEY;
 
 const props = defineProps<{
 	initialTab?: string;
 }>();
 
-const queue = ref(0);
 const srcWhenNotSignin = ref<'local' | 'bubble' | 'global'>(isAvailableBasicTimeline('local') ? 'local' : 'global');
 const src = computed<TimelinePageSrc>(() => $i ? store.r.tl.value.src : srcWhenNotSignin.value);
 const viewingEventTab = ref(props.initialTab === TIMELINE_EVENT_TAB_KEY);
 const selectedEventTab = computed(() => viewingEventTab.value ? activeEventTab.value : null);
-const tab = computed<TimelinePageSrc | typeof TIMELINE_EVENT_TAB_KEY>({
+const tab = computed<TimelineTabKey>({
 	get: () => selectedEventTab.value ? TIMELINE_EVENT_TAB_KEY : src.value,
 	set: (key) => {
 		viewingEventTab.value = key === TIMELINE_EVENT_TAB_KEY;
@@ -84,7 +146,6 @@ const withRenotes = computed<boolean>({
 	set: (x) => saveTlFilter('withRenotes', x),
 });
 
-// computed内での無限ループを防ぐためのフラグ
 const localSocialTLFilterSwitchStore = ref<'withReplies' | 'onlyFiles' | false>(
 	store.r.tl.value.filter.withReplies ? 'withReplies' :
 	store.r.tl.value.filter.onlyFiles ? 'onlyFiles' :
@@ -133,21 +194,38 @@ const withSensitive = computed<boolean>({
 	set: (x) => saveTlFilter('withSensitive', x),
 });
 
-watch(tab, () => {
-	queue.value = 0;
-});
-
-function queueUpdated(q: number): void {
-	queue.value = q;
+function getTabWithReplies(tabKey: TimelinePageSrc): boolean {
+	if (!$i || !isBasicTimeline(tabKey) || !hasWithReplies(tabKey)) return false;
+	if ((tabKey === 'local' || tabKey === 'social') && localSocialTLFilterSwitchStore.value === 'onlyFiles') {
+		return false;
+	}
+	return store.r.tl.value.filter.withReplies;
 }
 
-function top(): void {
-	if (pageComponent.value) pageComponent.value.scrollToTop();
+function getTabOnlyFiles(tabKey: TimelinePageSrc): boolean {
+	if ((tabKey === 'local' || tabKey === 'social') && localSocialTLFilterSwitchStore.value === 'withReplies') {
+		return false;
+	}
+	return store.r.tl.value.filter.onlyFiles;
+}
+
+function getTimelineRenderKey(tabKey: TimelinePageSrc): string {
+	return `${tabKey}:${withRenotes.value}:${withBots.value}:${getTabWithReplies(tabKey)}:${getTabOnlyFiles(tabKey)}`;
+}
+
+function onQueueUpdated(tabKey: string, q: number): void {
+	queueByTab[tabKey] = q;
+}
+
+function onScrollToTop(): void {
+	queueByTab[tab.value] = 0;
+	saveScrollTop(tab.value, 0);
+	swiperRef.value?.scrollActiveToTop('smooth');
 }
 
 async function chooseList(ev: MouseEvent): Promise<void> {
 	const lists = await userListsCache.fetch();
-	const items: MenuItem[] = [
+	const items: (MenuItem | undefined)[] = [
 		...lists.map(list => ({
 			type: 'link' as const,
 			text: list.name,
@@ -166,7 +244,7 @@ async function chooseList(ev: MouseEvent): Promise<void> {
 			action: createList,
 		},
 	];
-	os.popupMenu(items, ev.currentTarget ?? ev.target);
+	os.popupMenu(items.filter(item => item != null), ev.currentTarget ?? ev.target);
 }
 
 async function createList() {
@@ -181,7 +259,7 @@ async function createList() {
 
 async function chooseAntenna(ev: MouseEvent): Promise<void> {
 	const antennas = await antennasCache.fetch();
-	const items: MenuItem[] = [
+	const items: (MenuItem | undefined)[] = [
 		...antennas.map(antenna => ({
 			type: 'link' as const,
 			text: antenna.name,
@@ -202,12 +280,12 @@ async function chooseAntenna(ev: MouseEvent): Promise<void> {
 			to: '/my/antennas/create',
 		},
 	];
-	os.popupMenu(items, ev.currentTarget ?? ev.target);
+	os.popupMenu(items.filter(item => item != null), ev.currentTarget ?? ev.target);
 }
 
 async function chooseChannel(ev: MouseEvent): Promise<void> {
 	const channels = await favoritedChannelsCache.fetch();
-	const items: MenuItem[] = [
+	const items: (MenuItem | undefined)[] = [
 		...channels.map(channel => {
 			const lastReadedAt = miLocalStorage.getItemAsJson(`channelLastReadedAt:${channel.id}`) ?? null;
 			const hasUnreadNote = (lastReadedAt && channel.lastNotedAt) ? Date.parse(channel.lastNotedAt) > lastReadedAt : !!(!lastReadedAt && channel.lastNotedAt);
@@ -233,7 +311,7 @@ async function chooseChannel(ev: MouseEvent): Promise<void> {
 			to: '/channels/new',
 		},
 	];
-	os.popupMenu(items, ev.currentTarget ?? ev.target);
+	os.popupMenu(items.filter(item => item != null), ev.currentTarget ?? ev.target);
 }
 
 function saveSrc(newSrc: TimelinePageSrc): void {
@@ -257,25 +335,9 @@ function saveTlFilter(key: keyof typeof store.s.tl.filter, newValue: boolean) {
 	}
 }
 
-/*
-async function timetravel(): Promise<void> {
-	const { canceled, result: date } = await os.inputDate({
-		title: i18n.ts.date,
-	});
-	if (canceled) return;
-
-	tlComponent.value.timetravel(date);
-}
-
-function focus(): void {
-	tlComponent.value.focus();
-}
- */
-
-function closeTutorial(): void {
-	if (!isBasicTimeline(src.value)) return;
+function closeTutorial(targetTab: BasicTimelineType): void {
 	const before = store.s.timelineTutorials;
-	before[src.value] = true;
+	before[targetTab] = true;
 	store.set('timelineTutorials', before);
 }
 
@@ -285,13 +347,6 @@ function switchTlIfNeeded() {
 	}
 }
 
-onMounted(() => {
-	switchTlIfNeeded();
-});
-onActivated(() => {
-	switchTlIfNeeded();
-});
-
 const router = useRouter();
 
 const headerActions = computed(() => {
@@ -300,7 +355,7 @@ const headerActions = computed(() => {
 		{
 			icon: 'ti ti-dots',
 			text: i18n.ts.options,
-			handler: (ev) => {
+			handler: (ev: MouseEvent) => {
 				const menuItems: MenuItem[] = [];
 
 				menuItems.push({
@@ -341,8 +396,12 @@ const headerActions = computed(() => {
 		tmp.unshift({
 			icon: 'ti ti-refresh',
 			text: i18n.ts.reload,
-			handler: (ev: Event) => {
-				tlComponent.value?.reloadTimeline();
+			handler: () => {
+				const activeKey = tab.value;
+				saveScrollTop(activeKey, 0);
+				queueByTab[activeKey] = 0;
+				swiperRef.value?.scrollActiveToTop('instant');
+				void timelineRefs.get(activeKey)?.reloadTimeline();
 			},
 		});
 	}
@@ -355,6 +414,7 @@ const eventTabs = computed(() => activeEventTab.value ? [{
 	icon: eventIcon.value,
 	iconOnly: true,
 }] : []);
+
 const headerTabs = computed(() => [...eventTabs.value, ...(prefer.r.pinnedUserLists.value.map(l => ({
 	key: 'list:' + l.id,
 	title: l.name,
@@ -393,6 +453,28 @@ const headerTabsWhenNotLogin = computed(() => [...eventTabs.value, ...availableB
 	icon: basicTimelineIconClass(tl),
 	iconOnly: true,
 }))] as Tab[]);
+
+const activeHeaderTabs = computed(() => ($i ? headerTabs.value : headerTabsWhenNotLogin.value));
+const swipeableTabs = computed(() => activeHeaderTabs.value.filter(
+	(t): t is Tab & { key: TimelineTabKey } => Boolean(t.key) && !t.onClick,
+));
+
+onMounted(() => {
+	switchTlIfNeeded();
+});
+
+onActivated(() => {
+	switchTlIfNeeded();
+});
+
+onDeactivated(() => {
+	swipeHint.value = null;
+});
+
+onUnmounted(() => {
+	swipeHint.value = null;
+	timelineRefs.clear();
+});
 
 definePage(() => ({
 	title: i18n.ts.timeline,
