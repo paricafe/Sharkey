@@ -87,6 +87,7 @@ import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
+import { PariGamesService } from './PariGamesService.js';
 import { RecapService } from './RecapService.js';
 import { ReversiService } from './ReversiService.js';
 
@@ -400,6 +401,7 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		PariGamesService,
 		RecapService,
 		ReversiService,
 		InstanceStatsService,
@@ -716,6 +718,7 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		PariGamesService,
 		RecapService,
 		ReversiService,
 		InstanceStatsService,

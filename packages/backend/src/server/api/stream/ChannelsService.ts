@@ -22,6 +22,7 @@ import { HashtagChannelService } from './channels/hashtag.js';
 import { RoleTimelineChannelService } from './channels/role-timeline.js';
 import { ChatUserChannelService } from './channels/chat-user.js';
 import { ChatRoomChannelService } from './channels/chat-room.js';
+import { PariDashChannelService } from './channels/pari-dash.js';
 import { ReversiChannelService } from './channels/reversi.js';
 import { ReversiGameChannelService } from './channels/reversi-game.js';
 import { type MiChannelService } from './channel.js';
@@ -46,6 +47,7 @@ export class ChannelsService {
 		private adminChannelService: AdminChannelService,
 		private chatUserChannelService: ChatUserChannelService,
 		private chatRoomChannelService: ChatRoomChannelService,
+		private pariDashChannelService: PariDashChannelService,
 		private reversiChannelService: ReversiChannelService,
 		private reversiGameChannelService: ReversiGameChannelService,
 	) {
@@ -71,6 +73,7 @@ export class ChannelsService {
 			case 'admin': return this.adminChannelService;
 			case 'chatUser': return this.chatUserChannelService;
 			case 'chatRoom': return this.chatRoomChannelService;
+			case 'pariDash': return this.pariDashChannelService;
 			case 'reversi': return this.reversiChannelService;
 			case 'reversiGame': return this.reversiGameChannelService;
 

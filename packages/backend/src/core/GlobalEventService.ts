@@ -172,6 +172,39 @@ export interface ChatEventTypes {
 	};
 }
 
+export interface PariDashEventTypes {
+	state: {
+		playerId: string;
+		name: string;
+		x: number;
+		trackPos: number;
+		speed: number;
+		themeId: number;
+		nitro: boolean;
+		playing: boolean;
+		ts: number;
+	};
+	hit: {
+		fromPlayerId: string;
+		fromName: string;
+		targetPlayerId: string;
+		kind: 'side' | 'nitro' | 'rear';
+	};
+	pickup: {
+		pickupId: number;
+		playerId: string;
+		name: string;
+	};
+	ram: {
+		carKey: string;
+		fromX: number;
+		playerId: string;
+	};
+	leave: {
+		playerId: string;
+	};
+}
+
 export interface ReversiEventTypes {
 	matched: {
 		game: Packed<'ReversiGameDetailed'>;
@@ -236,6 +269,7 @@ export type RoleTimelineEventPayload = EventTypesToEventPayload<RoleTimelineEven
 export type AntennaEventPayload = EventTypesToEventPayload<AntennaEventTypes>;
 export type AdminEventPayload = EventTypesToEventPayload<AdminEventTypes>;
 export type ChatEventPayload = EventTypesToEventPayload<ChatEventTypes>;
+export type PariDashEventPayload = EventTypesToEventPayload<PariDashEventTypes>;
 export type ReversiEventPayload = EventTypesToEventPayload<ReversiEventTypes>;
 export type ReversiGameEventPayload = EventTypesToEventPayload<ReversiGameEventTypes>;
 export type GlobalEventsMap = {
@@ -261,6 +295,7 @@ export type GlobalEventsMap = {
 } & {
 	[k: `chatRoomStream:${MiChatRoom['id']}`]: [ChatEventPayload];
 } & {
+	pariDashStream: [PariDashEventPayload];
 	[k: `reversiStream:${MiUser['id']}`]: [ReversiEventPayload];
 } & {
 	[k: `reversiGameStream:${MiReversiGame['id']}`]: [ReversiGameEventPayload];
@@ -287,6 +322,7 @@ export interface GlobalEvents {
 	notes: TranslateEventToLegacy<'notesStream'>;
 	chatUser: TranslateEventToLegacy<`chatUserStream:${MiUser['id']}-${MiUser['id']}`>;
 	chatRoom: TranslateEventToLegacy<`chatRoomStream:${MiChatRoom['id']}`>;
+	pariDash: TranslateEventToLegacy<'pariDashStream'>;
 	reversi: TranslateEventToLegacy<`reversiStream:${MiUser['id']}`>;
 	reversiGame: TranslateEventToLegacy<`reversiGameStream:${MiReversiGame['id']}`>;
 }
@@ -382,6 +418,11 @@ export class GlobalEventService {
 	@bindThis
 	public async publishChatRoomStream<Id extends MiChatRoom['id'], Type extends GlobalEventTypes<`chatRoomStream:${Id}`>>(chatRoomId: Id, type: Type, value: GlobalEventBody<`chatRoomStream:${Id}`, Type>): Promise<void> {
 		await this.publish(`chatRoomStream:${chatRoomId}`, type, value);
+	}
+
+	@bindThis
+	public async publishPariDashStream<Type extends GlobalEventTypes<'pariDashStream'>>(type: Type, value: GlobalEventBody<'pariDashStream', Type>): Promise<void> {
+		await this.publish('pariDashStream', type, value);
 	}
 
 	@bindThis
