@@ -8,8 +8,20 @@ import { type InstanceUnsignedFetchOption, instanceUnsignedFetchOptions } from '
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 
+export type ActiveEventTabMeta = {
+	id: string;
+	enabled: boolean;
+	icon: 'sparkle' | 'cake' | 'gift' | 'confetti';
+	title: string;
+	localOnly: boolean;
+};
+
 @Entity('meta')
 export class MiMeta {
+	@Column('jsonb', { nullable: true }) public activeEventTab: ActiveEventTabMeta | null;
+	@Column('double precision', { default: 1 }) public clientTelemetrySampleRate: number;
+	@Column('integer', { default: 30 }) public clientTelemetryRetentionDays: number;
+
 	@PrimaryColumn({
 		type: 'varchar',
 		length: 32,

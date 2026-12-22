@@ -87,6 +87,8 @@ export class MetaEntityService {
 			donationUrl: instance.donationUrl,
 			privacyPolicyUrl: instance.privacyPolicyUrl,
 			inquiryUrl: instance.inquiryUrl,
+			activeEventTab: instance.activeEventTab,
+			clientTelemetrySampleRate: instance.clientTelemetrySampleRate,
 			disableRegistration: instance.disableRegistration,
 			emailRequiredForSignup: instance.emailRequiredForSignup,
 			approvalRequiredForSignup: instance.approvalRequiredForSignup,

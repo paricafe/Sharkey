@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { p } from '@/misc/schema-dsl.js';
 import { Injectable } from '@nestjs/common';
 import type { IEndpointMeta } from '@/server/api/endpoints.js';
 import type { Schema } from '@/misc/json-schema.js';
@@ -167,6 +168,20 @@ export const paramDef = {
 		enableChartsForRemoteUser: { type: 'boolean' },
 		enableChartsForFederatedInstances: { type: 'boolean' },
 		enableStatsForFederatedInstances: { type: 'boolean' },
+		clientTelemetrySampleRate: p.num({ minimum: 0, maximum: 1 }),
+		clientTelemetryRetentionDays: p.int({ minimum: 1, maximum: 90 }),
+		activeEventTab: {
+			type: 'object' as const,
+			nullable: true,
+			properties: {
+				id: p.str({ minLength: 1, maxLength: 64 }),
+				enabled: p.bool(),
+				icon: p.en(['sparkle', 'cake', 'gift', 'confetti'] as const),
+				title: p.str({ minLength: 1, maxLength: 120 }),
+				localOnly: p.bool(),
+			},
+			required: ['id', 'enabled', 'icon', 'title', 'localOnly'] as const,
+		},
 		enableServerMachineStats: { type: 'boolean' },
 		enableAchievements: { type: 'boolean' },
 		robotsTxt: { type: 'string', nullable: true },
@@ -692,6 +707,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.enableStatsForFederatedInstances = ps.enableStatsForFederatedInstances;
 			}
 
+			if (ps.activeEventTab !== undefined) set.activeEventTab = ps.activeEventTab;
+			if (ps.clientTelemetrySampleRate !== undefined) set.clientTelemetrySampleRate = ps.clientTelemetrySampleRate;
+			if (ps.clientTelemetryRetentionDays !== undefined) set.clientTelemetryRetentionDays = ps.clientTelemetryRetentionDays;
 			if (ps.enableServerMachineStats !== undefined) {
 				set.enableServerMachineStats = ps.enableServerMachineStats;
 			}

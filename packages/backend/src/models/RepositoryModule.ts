@@ -17,6 +17,9 @@ import {
 	MiAuthSession,
 	MiAvatarDecoration,
 	MiBlocking,
+	MiPariGameRecord,
+	MiClientTelemetryHistogramHourly,
+	MiClientTelemetryCounterHourly,
 	MiBubbleGameRecord,
 	MiChannel,
 	MiChannelFavorite,
@@ -553,6 +556,24 @@ const $chatApprovalsRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $pariGameRecordsRepository: Provider = {
+	provide: DI.pariGameRecordsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiPariGameRecord).extend(miRepository as MiRepository<MiPariGameRecord>),
+	inject: [DI.db],
+};
+
+const $clientTelemetryHistogramHourlyRepository: Provider = {
+	provide: DI.clientTelemetryHistogramHourlyRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiClientTelemetryHistogramHourly).extend(miRepository as MiRepository<MiClientTelemetryHistogramHourly>),
+	inject: [DI.db],
+};
+
+const $clientTelemetryCounterHourlyRepository: Provider = {
+	provide: DI.clientTelemetryCounterHourlyRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiClientTelemetryCounterHourly).extend(miRepository as MiRepository<MiClientTelemetryCounterHourly>),
+	inject: [DI.db],
+};
+
 const $bubbleGameRecordsRepository: Provider = {
 	provide: DI.bubbleGameRecordsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiBubbleGameRecord).extend(miRepository as MiRepository<MiBubbleGameRecord>),
@@ -650,6 +671,9 @@ export const repositoryProviders: Provider[] = [
 		$chatRoomInvitationsRepository,
 		$chatApprovalsRepository,
 		$noteEditRepository,
+		$pariGameRecordsRepository,
+		$clientTelemetryHistogramHourlyRepository,
+		$clientTelemetryCounterHourlyRepository,
 		$bubbleGameRecordsRepository,
 		$reversiGamesRepository,
 		$noteScheduleRepository,

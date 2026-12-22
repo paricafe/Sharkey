@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { s } from '@/misc/schema-dsl.js';
 import { instanceUnsignedFetchOptions } from '@/const.js';
 
 export const packedMetaLiteSchema = {
@@ -84,6 +85,20 @@ export const packedMetaLiteSchema = {
 		defaultLike: {
 			type: 'string',
 			optional: false, nullable: true,
+		},
+		clientTelemetrySampleRate: s.num({ default: 1 }),
+		activeEventTab: {
+			type: 'object' as const,
+			optional: false,
+			nullable: true,
+			properties: {
+				id: s.str(),
+				enabled: s.bool(),
+				icon: s.en(['sparkle', 'cake', 'gift', 'confetti'] as const),
+				title: s.str(),
+				localOnly: s.bool(),
+			},
+			required: ['id', 'enabled', 'icon', 'title', 'localOnly'] as const,
 		},
 		disableRegistration: {
 			type: 'boolean',

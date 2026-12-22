@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { s } from '@/misc/schema-dsl.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
@@ -393,6 +394,21 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			clientTelemetrySampleRate: s.num({ default: 1 }),
+			activeEventTab: {
+				type: 'object' as const,
+				optional: false,
+				nullable: true,
+				properties: {
+					id: s.str(),
+					enabled: s.bool(),
+					icon: s.en(['sparkle', 'cake', 'gift', 'confetti'] as const),
+					title: s.str(),
+					localOnly: s.bool(),
+				},
+				required: ['id', 'enabled', 'icon', 'title', 'localOnly'] as const,
+			},
+			clientTelemetryRetentionDays: s.int({ default: 30 }),
 			enableServerMachineStats: {
 				type: 'boolean',
 				optional: false, nullable: false,
@@ -545,6 +561,7 @@ export const meta = {
 				type: 'string',
 				optional: false, nullable: true,
 			},
+			feedbackUrl: { type: 'string', optional: false, nullable: true },
 			repositoryUrl: {
 				type: 'string',
 				optional: false, nullable: true,
@@ -787,6 +804,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				enableChartsForRemoteUser: instance.enableChartsForRemoteUser,
 				enableChartsForFederatedInstances: instance.enableChartsForFederatedInstances,
 				enableStatsForFederatedInstances: instance.enableStatsForFederatedInstances,
+				activeEventTab: instance.activeEventTab,
+				clientTelemetrySampleRate: instance.clientTelemetrySampleRate,
+				clientTelemetryRetentionDays: instance.clientTelemetryRetentionDays,
 				enableServerMachineStats: instance.enableServerMachineStats,
 				enableAchievements: instance.enableAchievements,
 				robotsTxt: instance.robotsTxt,

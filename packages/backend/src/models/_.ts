@@ -14,6 +14,9 @@ import { MiApp } from '@/models/App.js';
 import { MiAuthSession } from '@/models/AuthSession.js';
 import { MiAvatarDecoration } from '@/models/AvatarDecoration.js';
 import { MiBlocking } from '@/models/Blocking.js';
+import { MiPariGameRecord } from '@/models/PariGameRecord.js';
+import { MiClientTelemetryHistogramHourly } from '@/models/ClientTelemetry.js';
+import { MiClientTelemetryCounterHourly } from '@/models/ClientTelemetry.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiChannel } from '@/models/Channel.js';
 import { MiChannelFavorite } from '@/models/ChannelFavorite.js';
@@ -224,6 +227,9 @@ export {
 	MiChatRoomMembership,
 	MiChatRoomInvitation,
 	MiChatApproval,
+	MiPariGameRecord,
+	MiClientTelemetryHistogramHourly,
+	MiClientTelemetryCounterHourly,
 	MiBubbleGameRecord,
 	MiReversiGame,
 	NoteEdit,
@@ -309,6 +315,9 @@ export type ChatRoomsRepository = Repository<MiChatRoom> & MiRepository<MiChatRo
 export type ChatRoomMembershipsRepository = Repository<MiChatRoomMembership> & MiRepository<MiChatRoomMembership>;
 export type ChatRoomInvitationsRepository = Repository<MiChatRoomInvitation> & MiRepository<MiChatRoomInvitation>;
 export type ChatApprovalsRepository = Repository<MiChatApproval> & MiRepository<MiChatApproval>;
+export type PariGameRecordsRepository = Repository<MiPariGameRecord> & MiRepository<MiPariGameRecord>;
+export type ClientTelemetryHistogramHourlyRepository = Repository<MiClientTelemetryHistogramHourly> & MiRepository<MiClientTelemetryHistogramHourly>;
+export type ClientTelemetryCounterHourlyRepository = Repository<MiClientTelemetryCounterHourly> & MiRepository<MiClientTelemetryCounterHourly>;
 export type BubbleGameRecordsRepository = Repository<MiBubbleGameRecord> & MiRepository<MiBubbleGameRecord>;
 export type ReversiGamesRepository = Repository<MiReversiGame> & MiRepository<MiReversiGame>;
 export type NoteEditsRepository = Repository<NoteEdit> & MiRepository<NoteEdit>;
