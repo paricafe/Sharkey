@@ -33,6 +33,9 @@ export function channel(id = 'somechannelid', name = 'Some Channel', bannerUrl: 
 		description: null,
 		userId: null,
 		bannerUrl,
+		bannerId: null,
+		avatarUrl: null,
+		avatarId: null,
 		pinnedNoteIds: [],
 		color: '#000',
 		isArchived: false,
@@ -40,6 +43,11 @@ export function channel(id = 'somechannelid', name = 'Some Channel', bannerUrl: 
 		notesCount: 1,
 		isSensitive: false,
 		allowRenoteToExternal: false,
+		broadcastToPublicTimeline: false,
+		federationEnabled: false,
+		handle: null,
+		federatedAddress: null,
+		postPolicy: 'followers',
 	};
 }
 

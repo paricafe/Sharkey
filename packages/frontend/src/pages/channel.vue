@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs" :swipable="true">
 	<div class="_spacer" style="--MI_SPACER-w: 700px;">
-		<MkSwiper v-model:tab="tab" :tabs="headerTabs">
+		<MkError v-if="error && channel == null" @retry="fetchChannel()"/>
+		<MkSwiper v-else v-model:tab="tab" :tabs="headerTabs">
 			<div v-if="channel && tab === 'overview'" class="_gaps">
 				<div class="_panel" :class="$style.bannerContainer">
 					<XChannelFollowButton :channel="channel" :full="true" :class="$style.subscribe"/>
@@ -19,6 +20,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 						<div v-if="channel.isSensitive" :class="$style.sensitiveIndicator">{{ i18n.ts.sensitive }}</div>
 						<div :class="$style.bannerFade"></div>
+					</div>
+					<div v-if="channel.federationEnabled && channel.federatedAddress" :class="$style.federationBar">
+						<img v-if="channel.avatarUrl" :src="channel.avatarUrl" :class="$style.federationAvatar"/>
+						<span :class="$style.federationBadge">
+							<i class="ti ti-world"></i> {{ i18n.ts._channel.federatedBadge }}
+						</span>
+						<code :class="$style.federationAddress" style="cursor: pointer;" @click="copyFederatedAddress()">{{ channel.federatedAddress }}</code>
+						<MkButton small rounded @click="copyFederatedAddress()">
+							<i class="ti ti-copy"></i> {{ i18n.ts.copy }}
+						</MkButton>
 					</div>
 					<div v-if="channel.description" :class="$style.description">
 						<Mfm :text="channel.description" :isBlock="true" :isNote="false"/>
@@ -35,7 +46,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="channel && tab === 'timeline'" class="_gaps">
 				<MkInfo v-if="channel.isArchived" warn>{{ i18n.ts.thisChannelArchived }}</MkInfo>
 
-				<!-- スマホ・タブレットの場合、キーボードが表示されると投稿が見づらくなるので、デスクトップ場合のみ自動でフォーカスを当てる -->
 				<MkPostForm v-if="$i && prefer.r.showFixedPostFormInChannel.value" :channel="channel" class="post-form _panel" fixed :autofocus="deviceKind === 'desktop'"/>
 
 				<MkTimeline :key="channelId + withRenotes + onlyFiles" src="channel" :channel="channelId" :withRenotes="withRenotes" :onlyFiles="onlyFiles" @note="miLocalStorage.setItemAsJson(`channelLastReadedAt:${channel.id}`, Date.now())"/>
@@ -72,9 +82,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, ref } from 'vue';
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { url } from '@@/js/config.js';
+import { useInterval } from '@@/js/use-interval.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkPostForm from '@/components/MkPostForm.vue';
 import MkTimeline from '@/components/MkTimeline.vue';
@@ -110,6 +121,7 @@ const props = defineProps<{
 const tab = ref('overview');
 
 const channel = ref<Misskey.entities.Channel | null>(null);
+const error = ref<unknown>(null);
 const favorited = ref(false);
 const searchQuery = ref('');
 const searchPagination = ref();
@@ -131,25 +143,127 @@ const onlyFiles = computed<boolean>({
 	set: (x) => saveTlFilter('onlyFiles', x),
 });
 
-watch(() => props.channelId, async () => {
-	const loaded = await misskeyApi('channels/show', {
-		channelId: props.channelId,
-	});
-	channel.value = loaded;
-	favorited.value = loaded.isFavorited ?? false;
-	if (favorited.value || loaded.isFollowing) {
-		tab.value = 'timeline';
-	}
+useInterval(() => {
+	if (channel.value == null) return;
+	miLocalStorage.setItemAsJson(`channelLastReadedAt:${channel.value.id}`, Date.now());
+}, 3000, {
+	immediate: true,
+	afterMounted: true,
+});
 
-	if ((favorited.value || loaded.isFollowing) && loaded.lastNotedAt) {
-		const lastReadedAt: number = miLocalStorage.getItemAsJson(`channelLastReadedAt:${loaded.id}`) ?? 0;
-		const lastNotedAt = Date.parse(loaded.lastNotedAt);
+let fetchChannelToken = 0;
+let fetchChannelPending = false;
+let refetchChannelOnActivate = false;
+let wasDeactivated = false;
 
-		if (lastNotedAt > lastReadedAt) {
-			miLocalStorage.setItemAsJson(`channelLastReadedAt:${loaded.id}`, lastNotedAt);
+function isDefinitiveChannelError(err: unknown): boolean {
+	if (!err || typeof err !== 'object') return false;
+	const candidate = err as {
+		code?: unknown;
+		kind?: unknown;
+		status?: unknown;
+		statusCode?: unknown;
+		httpStatusCode?: unknown;
+		info?: { code?: unknown; kind?: unknown; httpStatusCode?: unknown };
+	};
+	const code = typeof candidate.code === 'string'
+		? candidate.code
+		: typeof candidate.info?.code === 'string'
+			? candidate.info.code
+			: null;
+	const kind = typeof candidate.kind === 'string'
+		? candidate.kind
+		: typeof candidate.info?.kind === 'string'
+			? candidate.info.kind
+			: null;
+	const status = candidate.httpStatusCode ?? candidate.statusCode ?? candidate.status ?? candidate.info?.httpStatusCode;
+	if (kind === 'permission' || status === 404 || status === 401 || status === 403) return true;
+	return code === 'NO_SUCH_CHANNEL'
+		|| code === 'ACCESS_DENIED'
+		|| code === 'PERMISSION_DENIED'
+		|| code === 'AUTHENTICATION_FAILED'
+		|| code === 'CREDENTIAL_REQUIRED'
+		|| code === 'YOUR_ACCOUNT_SUSPENDED'
+		|| code === 'YOUR_ACCOUNT_DELETED';
+}
+
+function fetchChannel(options?: { background?: boolean }): void {
+	const background = Boolean(options?.background);
+	const token = ++fetchChannelToken;
+	fetchChannelPending = true;
+	refetchChannelOnActivate = false;
+	if (!background) {
+		error.value = null;
+		if (channel.value?.id !== props.channelId) {
+			channel.value = null;
 		}
 	}
+
+	void misskeyApi('channels/show', {
+		channelId: props.channelId,
+	}).then(loaded => {
+		if (token !== fetchChannelToken) return;
+		fetchChannelPending = false;
+		error.value = null;
+
+		favorited.value = loaded.isFavorited ?? false;
+		if (!background && (favorited.value || loaded.isFollowing)) {
+			tab.value = 'timeline';
+		}
+
+		if ((favorited.value || loaded.isFollowing) && loaded.lastNotedAt) {
+			const lastReadedAt: number = miLocalStorage.getItemAsJson(`channelLastReadedAt:${loaded.id}`) ?? 0;
+			const lastNotedAt = Date.parse(loaded.lastNotedAt);
+
+			if (lastNotedAt > lastReadedAt) {
+				miLocalStorage.setItemAsJson(`channelLastReadedAt:${loaded.id}`, lastNotedAt);
+			}
+		}
+
+		channel.value = loaded;
+	}).catch((err) => {
+		if (token !== fetchChannelToken) return;
+		fetchChannelPending = false;
+		if (isDefinitiveChannelError(err)) {
+			channel.value = null;
+			error.value = err;
+			return;
+		}
+		if (channel.value == null) {
+			error.value = err;
+		}
+	});
+}
+
+watch(() => props.channelId, () => {
+	fetchChannel();
 }, { immediate: true });
+
+onActivated(() => {
+	const returningFromCache = wasDeactivated;
+	wasDeactivated = false;
+	if (refetchChannelOnActivate) {
+		refetchChannelOnActivate = false;
+		fetchChannel({ background: channel.value != null });
+	} else if (returningFromCache) {
+		fetchChannel({ background: channel.value != null });
+	}
+});
+
+onDeactivated(() => {
+	wasDeactivated = true;
+	if (fetchChannelPending) {
+		fetchChannelPending = false;
+		refetchChannelOnActivate = true;
+	}
+	fetchChannelToken++;
+});
+
+onBeforeUnmount(() => {
+	fetchChannelPending = false;
+	refetchChannelOnActivate = false;
+	fetchChannelToken++;
+});
 
 function saveTlFilter(key: keyof typeof store.s.tl.filter, newValue: boolean) {
 	if (key !== 'withReplies' || $i) {
@@ -159,6 +273,12 @@ function saveTlFilter(key: keyof typeof store.s.tl.filter, newValue: boolean) {
 
 function edit() {
 	router.push(`/channels/${channel.value?.id}/edit`);
+}
+
+function copyFederatedAddress() {
+	if (!channel.value?.federatedAddress) return;
+	copyToClipboard(channel.value.federatedAddress);
+	os.success();
 }
 
 function openPostForm() {
@@ -214,7 +334,7 @@ async function search() {
 }
 
 const headerActions = computed(() => {
-	if (channel.value && channel.value.userId) {
+	if (channel.value) {
 		const headerItems: PageHeaderItem[] = [{
 			icon: 'ph-dots-three ph-bold ph-lg',
 			text: i18n.ts.options,
@@ -242,6 +362,16 @@ const headerActions = computed(() => {
 				copyToClipboard(`${url}/channels/${channel.value.id}`);
 			},
 		});
+
+		if (channel.value.federationEnabled && channel.value.federatedAddress) {
+			headerItems.push({
+				icon: 'ti ti-world',
+				text: i18n.ts._channel.federatedAddressCopy,
+				handler: async (): Promise<void> => {
+					copyFederatedAddress();
+				},
+			});
+		}
 
 		if (isSupportShare()) {
 			headerItems.push({
@@ -356,6 +486,43 @@ definePage(() => ({
 
 .description {
 	padding: 16px;
+}
+
+.federationBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 16px;
+	border-bottom: solid 0.5px var(--MI_THEME-divider);
+}
+
+.federationAvatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.federationBadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.8em;
+	font-weight: 600;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+}
+
+.federationAddress {
+	font-size: 0.9em;
+	opacity: 0.88;
+	word-break: break-all;
+	flex: 1;
+	min-width: 140px;
 }
 
 .sensitiveIndicator {

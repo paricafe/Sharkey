@@ -123,7 +123,7 @@ Detailed view of a note in the Sharkey style. Used when opening a note onto its 
 				</div>
 				<div v-if="appearNote.renote" :class="$style.quote"><SkNoteSimple :note="appearNote.renote" :class="$style.quoteNote" :expandAllCws="props.expandAllCws"/></div>
 			</div>
-			<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
+			<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :style="{ '--channelColor': appearNote.channel.color }" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
 		</div>
 		<div :class="$style.noteFooterInfo">
 			<div v-if="appearNote.updatedAt">
@@ -1093,8 +1093,18 @@ onUnmounted(() => {
 }
 
 .channel {
-	opacity: 0.7;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 6px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--channelColor, var(--MI_THEME-accent)) 40%, transparent);
+	background: color-mix(in srgb, var(--channelColor, var(--MI_THEME-accent)) 12%, transparent);
+	color: var(--channelColor, var(--MI_THEME-fg));
 	font-size: 80%;
+	font-weight: 600;
+	line-height: 1.4;
 }
 
 .noteFooterInfo {

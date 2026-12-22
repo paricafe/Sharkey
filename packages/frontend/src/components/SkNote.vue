@@ -111,7 +111,7 @@ Displays a note in the Sharkey style. Used to show the "main" note in a given co
 						<span :class="$style.showLessLabel">{{ i18n.ts.showLess }}</span>
 					</button>
 				</div>
-				<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
+				<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :style="{ '--channelColor': appearNote.channel.color }" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
 			</div>
 			<MkReactionsViewer v-if="!prefer.s.disableReactionsViewer && appearNote.reactionAcceptance !== 'likeOnly'" style="margin-top: 6px;" :note="appearNote" :maxNumber="16" @click.stop @mockUpdateMyReaction="emitUpdReaction">
 				<template #more>
@@ -1181,8 +1181,18 @@ function emitUpdReaction(emoji: string, delta: number) {
 }
 
 .channel {
-	opacity: 0.7;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 6px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--channelColor, var(--MI_THEME-accent)) 40%, transparent);
+	background: color-mix(in srgb, var(--channelColor, var(--MI_THEME-accent)) 12%, transparent);
+	color: var(--channelColor, var(--MI_THEME-fg));
 	font-size: 80%;
+	font-weight: 600;
+	line-height: 1.4;
 }
 
 .footer {

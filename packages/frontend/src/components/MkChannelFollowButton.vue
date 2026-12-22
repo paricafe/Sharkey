@@ -25,9 +25,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { followedChannelsCache } from '@/cache.js';
 import { i18n } from '@/i18n.js';
 
 const props = withDefaults(defineProps<{
@@ -40,6 +41,10 @@ const props = withDefaults(defineProps<{
 const isFollowing = ref(props.channel.isFollowing);
 const wait = ref(false);
 
+watch(() => props.channel.isFollowing, (val) => {
+	isFollowing.value = val;
+});
+
 async function onClick() {
 	wait.value = true;
 
@@ -49,11 +54,13 @@ async function onClick() {
 				channelId: props.channel.id,
 			});
 			isFollowing.value = false;
+			followedChannelsCache.delete();
 		} else {
 			await misskeyApi('channels/follow', {
 				channelId: props.channel.id,
 			});
 			isFollowing.value = true;
+			followedChannelsCache.delete();
 		}
 	} catch (err) {
 		console.error(err);

@@ -8,7 +8,7 @@ import type * as Misskey from 'misskey-js';
 export interface PostFormProps {
 	reply?: Misskey.entities.Note;
 	renote?: Misskey.entities.Note;
-	channel?: Pick<Misskey.entities.Channel, 'id' | 'name' | 'color'> | null;
+	channel?: (Pick<Misskey.entities.Channel, 'id' | 'name' | 'color'> & Partial<Pick<Misskey.entities.Channel, 'broadcastToPublicTimeline' | 'federationEnabled'>>) | null;
 	mention?: Misskey.entities.User;
 	specified?: Misskey.entities.UserDetailed;
 	initialText?: string;

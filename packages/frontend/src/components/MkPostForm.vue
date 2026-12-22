@@ -19,20 +19,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 		</div>
 		<div :class="$style.headerRight">
-			<template v-if="!(channel != null && fixed)">
-				<button v-if="channel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="editId != null" @click="setVisibility">
-					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
-					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
-					<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
-					<span v-if="visibility === 'specified'"><i class="ti ti-mail"></i></span>
-					<span :class="$style.headerRightButtonText">{{ i18n.ts._visibility[visibility] }}</span>
-				</button>
-				<button v-else class="_button" :class="[$style.headerRightItem, $style.visibility]" disabled>
-					<span><i class="ti ti-device-tv"></i></span>
-					<span :class="$style.headerRightButtonText">{{ channel.name }}</span>
-				</button>
+			<template v-if="!(targetChannel != null && fixed)">
+				<span v-if="targetChannel != null" :class="[$style.headerRightItem, $style.visibility]" style="cursor: default;">
+					<span :style="{ color: targetChannel.color }"><i class="ti ti-device-tv"></i></span>
+					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
+				</span>
 			</template>
-			<button v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="channel != null || visibility === 'specified' || editId != null" @click="toggleLocalOnly">
+			<button ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="editId != null || (targetChannel != null && !targetChannel.broadcastToPublicTimeline)" @click="setVisibility">
+				<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
+				<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
+				<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
+				<span v-if="visibility === 'specified'"><i class="ti ti-mail"></i></span>
+				<span :class="$style.headerRightButtonText">{{ i18n.ts._visibility[visibility] }}</span>
+			</button>
+			<button v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="(targetChannel != null && !targetChannel.federationEnabled) || visibility === 'specified' || editId != null" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
 			</button>
@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxCwTextLength - cwTextLength < 20" :class="['_acrylic', $style.cwTextCount, { [$style.cwTextOver]: cwTextLength > maxCwTextLength }]">{{ maxCwTextLength - cwTextLength }}</div>
 	</div>
 	<div :class="[$style.textOuter, { [$style.withCw]: useCw }]">
-		<div v-if="channel" :class="$style.colorBar" :style="{ background: channel.color }"></div>
+		<div v-if="targetChannel" :class="$style.colorBar" :style="{ background: targetChannel.color }"></div>
 		<MkPostFormEmojiEditor
 			v-if="renderEmojiInPostForm"
 			ref="emojiEditorEl"
@@ -230,10 +230,15 @@ const scheduleNote = ref<{
 	scheduledAt: number | null;
 } | null>(null);
 const renoteTargetNote: ShallowRef<PostFormProps['renote'] | null> = shallowRef(props.renote);
+const targetChannel = shallowRef(
+	props.reply && (props.reply.visibility === 'followers' || props.reply.visibility === 'specified')
+		? null
+		: props.channel,
+);
 const postFormActions = getPluginHandlers('post_form_action');
 
 const draftKey = computed((): string => {
-	let key = props.channel ? `channel:${props.channel.id}` : '';
+	let key = targetChannel.value ? `channel:${targetChannel.value.id}` : '';
 
 	if (renoteTargetNote.value) {
 		key += `renote:${renoteTargetNote.value.id}`;
@@ -251,7 +256,7 @@ const placeholder = computed((): string => {
 		return i18n.ts._postForm.quotePlaceholder;
 	} else if (props.reply) {
 		return i18n.ts._postForm.replyPlaceholder;
-	} else if (props.channel) {
+	} else if (targetChannel.value) {
 		return i18n.ts._postForm.channelPlaceholder;
 	} else {
 		const xs = [
@@ -347,9 +352,9 @@ if ($i.isSilenced && visibility.value === 'public') {
 	visibility.value = 'home';
 }
 
-if (props.channel) {
-	visibility.value = 'public';
-	localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+if (targetChannel.value) {
+	visibility.value = (targetChannel.value.broadcastToPublicTimeline && !$i.isSilenced) ? 'public' : 'home';
+	localOnly.value = !targetChannel.value.federationEnabled;
 }
 
 // 公開以外へのリプライ時は元の公開範囲を引き継ぐ
@@ -595,20 +600,24 @@ function upload(file: File, name?: string): void {
 }
 
 function setVisibility() {
-	if (props.channel) {
-		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
-		return;
-	}
+	if (props.editId != null) return;
+	if (targetChannel.value && !targetChannel.value.broadcastToPublicTimeline) return;
 
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkVisibilityPicker.vue')), {
 		currentVisibility: visibility.value,
 		isSilenced: $i.isSilenced,
 		localOnly: localOnly.value,
 		src: visibilityButton.value,
+		disablePublic: targetChannel.value != null && !targetChannel.value.broadcastToPublicTimeline,
+		channelOnly: targetChannel.value != null,
 		...(props.reply ? { isReplyVisibilitySpecified: props.reply.visibility === 'specified' } : {}),
 	}, {
 		changeVisibility: v => {
+			if (targetChannel.value) {
+				if (v !== 'public' && v !== 'home') return;
+				visibility.value = targetChannel.value.broadcastToPublicTimeline ? v : 'home';
+				return;
+			}
 			visibility.value = v;
 			if (prefer.s.rememberNoteVisibility) {
 				store.set('visibility', visibility.value);
@@ -619,9 +628,9 @@ function setVisibility() {
 }
 
 async function toggleLocalOnly() {
-	if (props.channel) {
-		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+	if (props.editId != null) return;
+	if (targetChannel.value && !targetChannel.value.federationEnabled) {
+		localOnly.value = true;
 		return;
 	}
 
@@ -659,7 +668,7 @@ async function toggleLocalOnly() {
 	}
 
 	localOnly.value = !localOnly.value;
-	if (prefer.s.rememberNoteVisibility) {
+	if (prefer.s.rememberNoteVisibility && targetChannel.value == null) {
 		store.set('localOnly', localOnly.value);
 	}
 }
@@ -1023,7 +1032,7 @@ async function post(ev?: MouseEvent) {
 		fileIds: files.value.length > 0 ? files.value.map(f => f.id) : undefined,
 		replyId: props.reply ? props.reply.id : undefined,
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : quoteId.value ? quoteId.value : undefined,
-		channelId: props.channel ? props.channel.id : undefined,
+		channelId: targetChannel.value ? targetChannel.value.id : undefined,
 		poll: poll.value,
 		cw: useCw.value ? cw.value ?? '' : null,
 		localOnly: localOnly.value,
@@ -1339,6 +1348,18 @@ onMounted(() => {
 				useCw.value = draft.data.useCw;
 				visibility.value = draft.data.visibility;
 				localOnly.value = draft.data.localOnly;
+				if (targetChannel.value) {
+					if (visibility.value === 'followers' || visibility.value === 'specified') {
+						targetChannel.value = null;
+					} else {
+						if (!targetChannel.value.broadcastToPublicTimeline && visibility.value === 'public') {
+							visibility.value = 'home';
+						}
+						if (!targetChannel.value.federationEnabled) {
+							localOnly.value = true;
+						}
+					}
+				}
 				files.value = (draft.data.files || []).filter(draftFile => draftFile);
 
 				if (draft.data.poll) {
