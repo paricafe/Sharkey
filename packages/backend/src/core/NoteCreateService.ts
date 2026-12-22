@@ -64,6 +64,8 @@ import {
 	CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID,
 	ChannelFederationService,
 } from '@/core/ChannelFederationService.js';
+import { ChatService } from '@/core/ChatService.js';
+import { getDirectMessageConversationKey, isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention';
@@ -81,10 +83,23 @@ class NotificationManager {
 		private notificationService: NotificationService,
 		notifier: { id: MiUser['id']; },
 		note: MiNote,
+		private isDirectMessage = isDirectMessageNote(note),
 	) {
 		this.notifier = notifier;
 		this.note = note;
 		this.queue = [];
+	}
+
+	private directConversationKeys = new Map<string, string>();
+
+	@bindThis
+	public markDirectConversationKey(notifiee: string, conversationKey: string) {
+		this.directConversationKeys.set(notifiee, conversationKey);
+	}
+
+	@bindThis
+	public hasDirectConversationKey(notifiee: string): boolean {
+		return this.directConversationKeys.has(notifiee);
 	}
 
 	@bindThis
@@ -110,15 +125,21 @@ class NotificationManager {
 	@bindThis
 	public async notify() {
 		for (const x of this.queue) {
+			const hint = this.isDirectMessage
+				? {
+					isDirectMessage: true,
+					directConversationKey: this.directConversationKeys.get(x.target) ?? null,
+				}
+				: undefined;
 			if (x.reason === 'renote') {
 				this.notificationService.createNotification(x.target, 'renote', {
 					noteId: this.note.id,
 					targetNoteId: this.note.renoteId!,
-				}, this.notifier.id);
+				}, this.notifier.id, hint);
 			} else {
 				this.notificationService.createNotification(x.target, x.reason, {
 					noteId: this.note.id,
-				}, this.notifier.id);
+				}, this.notifier.id, hint);
 			}
 		}
 	}
@@ -236,6 +257,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private readonly mfmService: MfmService,
 		@Optional()
 		private channelFederationService?: ChannelFederationService,
+		@Optional()
+		private chatService?: ChatService,
 	) {
 	}
 
@@ -741,6 +764,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 
 		if (!silent) {
+			const isDirectMessage = isDirectMessageNote(note);
 			// Pack the note
 			const noteObj = await this.noteEntityService.pack(note, null, { skipHide: true, withReactionAndUserPairCache: true });
 
@@ -750,9 +774,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 			await this.webhookService.enqueueUserWebhook(user.id, 'note', { note: noteObj });
 
-			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, user, note);
+			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, user, note, isDirectMessage);
 
-			await this.createMentionedEvents(mentionedUsers, note, nm);
+			await this.createMentionedEvents(mentionedUsers, note, nm, isDirectMessage);
 
 			// If has in reply to note
 			if (data.reply) {
@@ -780,6 +804,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 						replyUserRelations?.get(data.userId)?.isMuting;
 
 					if (!muted) {
+						if (isDirectMessage) await this.markDirectRecipientUnread(data.reply.userId, note, nm);
 						nm.push(data.reply.userId, 'reply');
 						await this.globalEventService.publishMainStream(data.reply.userId, 'reply', noteObj);
 						await this.webhookService.enqueueUserWebhook(data.reply.userId, 'reply', { note: noteObj });
@@ -810,6 +835,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 						(data.reply && renoteUserThreadMutings?.has(data.reply.threadId ?? data.reply.id));
 
 					if (!muted) {
+						if (isDirectMessage) await this.markDirectRecipientUnread(data.renote.userId, note, nm);
 						nm.push(data.renote.userId, type);
 					}
 				}
@@ -930,7 +956,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, nm: NotificationManager): Promise<void> {
+	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, nm: NotificationManager, isDirectMessage = isDirectMessageNote(note)): Promise<void> {
 		// Only create mention events for local users, and users for whom the note is visible
 		const relevantMentionedUsers = mentionedUsers.filter(u => (note.visibility !== 'specified' || note.visibleUserIds.some(x => x === u.id)) && isLocalUser(u));
 		if (relevantMentionedUsers.length < 1) {
@@ -971,9 +997,18 @@ export class NoteCreateService implements OnApplicationShutdown {
 			await this.globalEventService.publishMainStream(u.id, 'mention', detailPackedNote);
 			await this.webhookService.enqueueUserWebhook(u.id, 'mention', { note: detailPackedNote });
 
+			if (isDirectMessage) await this.markDirectRecipientUnread(u.id, note, nm);
 			// Create notification
 			nm.push(u.id, 'mention');
 		}
+	}
+
+	private async markDirectRecipientUnread(recipientId: MiUser['id'], note: MiNote, nm: NotificationManager): Promise<void> {
+		if (recipientId === note.userId || !(note.visibleUserIds ?? []).includes(recipientId) || nm.hasDirectConversationKey(recipientId)) return;
+		const key = getDirectMessageConversationKey(note, recipientId);
+		if (!key) return;
+		await this.chatService?.markDirectMessageUnread(recipientId, key, note.id);
+		nm.markDirectConversationKey(recipientId, key);
 	}
 
 	@bindThis

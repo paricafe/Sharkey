@@ -21,6 +21,7 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
+		includeDirectMessages: { type: 'boolean', default: false },
 	},
 } as const;
 
@@ -30,7 +31,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private chatService: ChatService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			await this.chatService.readAllChatMessages(me.id);
+			await this.chatService.readAllChatMessages(me.id, ps.includeDirectMessages);
 		});
 	}
 }

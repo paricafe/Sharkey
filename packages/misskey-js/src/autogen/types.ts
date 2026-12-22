@@ -4802,6 +4802,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    '/drive/files/attached-chat-messages': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * drive/files/attached-chat-messages
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:drive*
+         */
+        post: operations['drive___files___attached-chat-messages'];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     '/drive/files/attached-notes': {
         parameters: {
             query?: never;
@@ -8117,6 +8139,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    '/notes/direct-messages': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * notes/direct-messages
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['notes___direct-messages'];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     '/notes/edit': {
         parameters: {
             query?: never;
@@ -10782,10 +10826,12 @@ export type components = {
             hasUnreadAntenna: boolean;
             hasUnreadChannel: boolean;
             hasUnreadChatMessages: boolean;
+            hasUnreadDirectMessages?: boolean;
             hasUnreadNotification: boolean;
             hasPendingReceivedFollowRequest: boolean;
             hasPendingSentFollowRequest: boolean;
             unreadNotificationsCount: number;
+            unreadNonDirectNotificationsCount?: number;
             mutedWords: string[][];
             hardMutedWords: string[][];
             mutedInstances: string[] | null;
@@ -11044,11 +11090,8 @@ export type components = {
              * @example xxxxxxxxxx
              */
             id: string;
-            /**
-             * Format: id
-             * @example xxxxxxxxxx
-             */
-            threadId: string;
+            /** Format: id */
+            threadId?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -11074,6 +11117,7 @@ export type components = {
             renoteId?: string | null;
             reply?: components['schemas']['Note'] | null;
             renote?: components['schemas']['Note'] | null;
+            threadRoot?: components['schemas']['Note'] | null;
             isHidden?: boolean;
             /** @enum {string} */
             visibility: 'public' | 'home' | 'followers' | 'specified';
@@ -24148,6 +24192,8 @@ export interface operations {
                     untilId?: string;
                     sinceDate?: number;
                     untilDate?: number;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -28919,7 +28965,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default false */
+                    includeDirectMessages?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description OK (without any results) */
             204: {
@@ -31058,6 +31111,86 @@ export interface operations {
             };
             /** @description Too many requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'drive___files___attached-chat-messages': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** Format: misskey:id */
+                    sinceId?: string;
+                    /** Format: misskey:id */
+                    untilId?: string;
+                    sinceDate?: number;
+                    untilDate?: number;
+                    /** @default 10 */
+                    limit?: number;
+                    /** Format: misskey:id */
+                    fileId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ChatMessage'][];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39295,6 +39428,8 @@ export interface operations {
                     markAsRead?: boolean;
                     includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'edited' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'importCompleted' | 'login' | 'createToken' | 'scheduledNoteFailed' | 'scheduledNotePosted' | 'app' | 'test' | 'sharedAccessGranted' | 'sharedAccessRevoked' | 'sharedAccessLogin' | 'pollVote' | 'groupInvited')[];
                     excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'edited' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'importCompleted' | 'login' | 'createToken' | 'scheduledNoteFailed' | 'scheduledNotePosted' | 'app' | 'test' | 'sharedAccessGranted' | 'sharedAccessRevoked' | 'sharedAccessLogin' | 'pollVote' | 'groupInvited')[];
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -39384,6 +39519,8 @@ export interface operations {
                     markAsRead?: boolean;
                     includeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'edited' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'importCompleted' | 'login' | 'createToken' | 'scheduledNoteFailed' | 'scheduledNotePosted' | 'app' | 'test' | 'sharedAccessGranted' | 'sharedAccessRevoked' | 'sharedAccessLogin' | 'pollVote' | 'groupInvited')[];
                     excludeTypes?: ('note' | 'follow' | 'mention' | 'reply' | 'renote' | 'quote' | 'reaction' | 'pollEnded' | 'edited' | 'receiveFollowRequest' | 'followRequestAccepted' | 'roleAssigned' | 'chatRoomInvitationReceived' | 'achievementEarned' | 'exportCompleted' | 'importCompleted' | 'login' | 'createToken' | 'scheduledNoteFailed' | 'scheduledNotePosted' | 'app' | 'test' | 'sharedAccessGranted' | 'sharedAccessRevoked' | 'sharedAccessLogin' | 'pollVote' | 'groupInvited')[];
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -43524,6 +43661,92 @@ export interface operations {
             };
         };
     };
+    'notes___direct-messages': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default 20 */
+                    limit?: number;
+                    /** Format: misskey:id */
+                    sinceId?: string;
+                    /** Format: misskey:id */
+                    untilId?: string;
+                    sinceDate?: number;
+                    untilDate?: number;
+                    /** Format: misskey:id */
+                    userId?: string;
+                    participantIds?: string[];
+                    /** @default false */
+                    history?: boolean;
+                    /** @default false */
+                    receivedOnly?: boolean;
+                    query?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Note'][];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     notes___edit: {
         parameters: {
             query?: never;
@@ -44108,6 +44331,8 @@ export interface operations {
                     withReplies?: boolean;
                     /** @default true */
                     withBots?: boolean;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -44374,6 +44599,8 @@ export interface operations {
                     untilId?: string;
                     /** @enum {string} */
                     visibility?: 'public' | 'home' | 'followers' | 'specified';
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -45450,6 +45677,8 @@ export interface operations {
                      */
                     channelId?: string | null;
                     order?: string;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -45540,6 +45769,8 @@ export interface operations {
                     withFiles?: boolean;
                     /** @default null */
                     poll?: boolean | null;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                     /** Format: misskey:id */
                     sinceId?: string;
                     /** Format: misskey:id */
@@ -45973,6 +46204,8 @@ export interface operations {
                     withRenotes?: boolean;
                     /** @default true */
                     withBots?: boolean;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -46235,6 +46468,8 @@ export interface operations {
                      * @default false
                      */
                     withFiles?: boolean;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };
@@ -52043,6 +52278,8 @@ export interface operations {
                     allowPartial?: boolean;
                     /** @default false */
                     withFiles?: boolean;
+                    /** @default false */
+                    excludeDirectMessages?: boolean;
                 };
             };
         };

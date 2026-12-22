@@ -44,6 +44,7 @@ export const paramDef = {
 			description: 'Only show notes that have attached files.',
 		},
 		poll: { type: 'boolean', nullable: true, default: null },
+		excludeDirectMessages: { type: 'boolean', default: false },
 		sinceId: { type: 'string', format: 'misskey:id' },
 		untilId: { type: 'string', format: 'misskey:id' },
 		limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },

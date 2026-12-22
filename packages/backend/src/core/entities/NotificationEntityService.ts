@@ -15,6 +15,7 @@ import type { Packed } from '@/misc/json-schema.js';
 import { bindThis } from '@/decorators.js';
 import { FilterUnionByProperty } from '@/types.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import { isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import { CacheService, type UserRelation } from '@/core/CacheService.js';
 import type { RoleEntityService } from './RoleEntityService.js';
 import type { ChatEntityService } from './ChatEntityService.js';
@@ -212,6 +213,7 @@ export class NotificationEntityService implements OnModuleInit {
 	async #packManyInternal <T extends MiNotification | MiGroupedNotification>	(
 		notifications: T[],
 		me: MiUser,
+		options?: { excludeDirectMessages?: boolean },
 	): Promise<T[]> {
 		if (notifications.length === 0) return [];
 
@@ -235,7 +237,8 @@ export class NotificationEntityService implements OnModuleInit {
 				},
 			},
 		}) : [];
-		const packedNotesArray = await this.noteEntityService.packMany(notes, me, {
+		const visibleNotes = options?.excludeDirectMessages ? notes.filter(n => !isDirectMessageNote(n)) : notes;
+		const packedNotesArray = await this.noteEntityService.packMany(visibleNotes, me, {
 			detail: true,
 		});
 		const packedNotes = new Map(packedNotesArray.map(p => [p.id, p]));
@@ -293,16 +296,18 @@ export class NotificationEntityService implements OnModuleInit {
 	public async packMany(
 		notifications: MiNotification[],
 		me: MiUser,
+		options?: { excludeDirectMessages?: boolean },
 	): Promise<MiNotification[]> {
-		return await this.#packManyInternal(notifications, me);
+		return await this.#packManyInternal(notifications, me, options);
 	}
 
 	@bindThis
 	public async packGroupedMany(
 		notifications: MiGroupedNotification[],
 		me: MiUser,
+		options?: { excludeDirectMessages?: boolean },
 	): Promise<MiGroupedNotification[]> {
-		return await this.#packManyInternal(notifications, me);
+		return await this.#packManyInternal(notifications, me, options);
 	}
 
 	/**

@@ -8,7 +8,7 @@ import { ModuleRef } from '@nestjs/core';
 import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, NoteReactionsRepository, UsersRepository, NotesRepository, MiMeta } from '@/models/_.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
-import type { MiRemoteUser, MiUser } from '@/models/User.js';
+import type { MiLocalUser, MiRemoteUser, MiUser } from '@/models/User.js';
 import { isLocalUser, isRemoteUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
 import { IdService } from '@/core/IdService.js';
@@ -28,6 +28,7 @@ import { RoleService } from '@/core/RoleService.js';
 import { FeaturedService } from '@/core/FeaturedService.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
+import { isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '@/const.js';
 import { CacheService } from '@/core/CacheService.js';
@@ -278,36 +279,47 @@ export class ReactionService implements OnModuleInit {
 			const isThreadMuted = await this.cacheService.threadMutingsCache.fetch(note.userId).then(ms => ms.has(threadId));
 
 			if (!isThreadMuted) {
-				this.notificationService.createNotification(note.userId, 'reaction', {
-					noteId: note.id,
-					reaction: reaction,
-				}, user.id);
+				if (isDirectMessageNote(note)) {
+					this.notificationService.createNotification(note.userId, 'reaction', {
+						noteId: note.id,
+						reaction: reaction,
+					}, user.id, { isDirectMessage: true });
+				} else {
+					this.notificationService.createNotification(note.userId, 'reaction', {
+						noteId: note.id,
+						reaction: reaction,
+					}, user.id);
+				}
 			}
 		}
 
 		//#region 配信
 		if (isLocalUser(user) && !note.localOnly) {
 			const content = this.apRendererService.addContext(await this.apRendererService.renderLike(record, note));
-			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
-			if (note.userHost !== null) {
-				const reactee = await this.cacheService.findRemoteUserById(note.userId);
-				dm.addDirectRecipe(reactee as MiRemoteUser);
-			}
-
-			if (['public', 'home', 'followers'].includes(note.visibility)) {
-				dm.addFollowersRecipe();
-			} else if (note.visibility === 'specified') {
-				const visibleUsers = await this.cacheService.findUsersById(note.visibleUserIds);
-				for (const u of visibleUsers.values()) {
-					if (isRemoteUser(u)) {
-						dm.addDirectRecipe(u as MiRemoteUser);
-					}
-				}
-			}
-
-			trackPromise(dm.execute());
+			await this.deliverReactionActivity(user, note, content);
 		}
 		//#endregion
+	}
+
+	private async deliverReactionActivity(user: MiLocalUser, note: MiNote, content: Parameters<ApDeliverManagerService['createDeliverManager']>[1]) {
+		const dm = this.apDeliverManagerService.createDeliverManager(user, content);
+		if (note.userHost !== null) {
+			const reactee = await this.cacheService.findRemoteUserById(note.userId);
+			dm.addDirectRecipe(reactee as MiRemoteUser);
+		}
+
+		if (['public', 'home', 'followers'].includes(note.visibility)) {
+			dm.addFollowersRecipe();
+		} else if (note.visibility === 'specified') {
+			const visibleUsers = await this.cacheService.findUsersById(note.visibleUserIds);
+			for (const u of visibleUsers.values()) {
+				if (isRemoteUser(u)) {
+					dm.addDirectRecipe(u as MiRemoteUser);
+				}
+			}
+		}
+
+		trackPromise(dm.execute());
 	}
 
 	@bindThis
@@ -357,13 +369,7 @@ export class ReactionService implements OnModuleInit {
 		//#region 配信
 		if (isLocalUser(user) && !note.localOnly) {
 			const content = this.apRendererService.addContext(this.apRendererService.renderUndo(await this.apRendererService.renderLike(exist, note), user));
-			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
-			if (note.userHost !== null) {
-				const reactee = await this.cacheService.findRemoteUserById(note.userId);
-				dm.addDirectRecipe(reactee as MiRemoteUser);
-			}
-			dm.addFollowersRecipe();
-			trackPromise(dm.execute());
+			await this.deliverReactionActivity(user, note, content);
 		}
 		//#endregion
 	}

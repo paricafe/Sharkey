@@ -15,6 +15,8 @@ import type {
 } from '@/models/_.js';
 import type { IActivity } from '@/core/activitypub/type.js';
 import { ChannelFederationService } from '@/core/ChannelFederationService.js';
+import { ChatService } from '@/core/ChatService.js';
+import { isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import { RelayService } from '@/core/RelayService.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
 import { DI } from '@/di-symbols.js';
@@ -76,6 +78,8 @@ export class NoteDeleteService {
 		private channelsRepository?: ChannelsRepository,
 		@Optional()
 		private channelFederationService?: ChannelFederationService,
+		@Optional()
+		private chatService?: ChatService,
 	) {}
 
 	/**
@@ -209,6 +213,9 @@ export class NoteDeleteService {
 			promises.push(immediate
 				? this.latestNoteService.handleDeletedNote(note)
 				: this.latestNoteService.handleDeletedNoteDeferred(note));
+			if (this.chatService && isDirectMessageNote(note)) {
+				promises.push(this.chatService.reconcileDeletedDirectMessage(note));
+			}
 		}
 
 		// Write mod log

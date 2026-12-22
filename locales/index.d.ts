@@ -5426,7 +5426,43 @@ export interface Locale extends ILocale {
      * スクロールして閉じる
      */
     "scrollToClose": string;
+    /**
+     * ダイレクトメッセージ
+     */
+    "directMessage": string;
+    /**
+     * メッセージ
+     */
+    "directMessage_short": string;
+    /**
+     * スレッドを展開
+     */
+    "expandThread": string;
+    /**
+     * スレッドを閉じる
+     */
+    "collapseThread": string;
     "_chat": {
+        /**
+         * メッセージ
+         */
+        "messages": string;
+        /**
+         * 会話を作成
+         */
+        "startConversation": string;
+        /**
+         * 外部サーバーのユーザーをローカルグループに招待することはできないため、現在のメンバーとこのユーザーで新しいクロスサーバー複数人メッセージを作成しますか？（過去のローカル履歴は引き継がれません）
+         */
+        "createGroupConfirmRemote": string;
+        /**
+         * 参加メンバー
+         */
+        "groupMembers": string;
+        /**
+         * 保留中の招待
+         */
+        "pendingInvitations": string;
         /**
          * まだメッセージはありません
          */

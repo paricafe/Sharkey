@@ -19,6 +19,7 @@ import { NotificationService } from '@/core/NotificationService.js';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@/core/IdService.js';
 import { MiGroupedNotification, MiNotification } from '@/models/Notification.js';
+import { isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 
 export const meta = {
 	tags: ['account', 'notifications'],
@@ -57,6 +58,7 @@ export const paramDef = {
 		excludeTypes: { type: 'array', items: {
 			type: 'string', enum: [...notificationTypes, ...obsoleteNotificationTypes],
 		} },
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -66,6 +68,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
+
+		@Inject(DI.notesRepository)
+		private notesRepository: NotesRepository,
 
 		private idService: IdService,
 		private notificationEntityService: NotificationEntityService,
@@ -86,15 +91,68 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const includeTypes = ps.includeTypes && ps.includeTypes.filter(type => !(obsoleteNotificationTypes).includes(type as any)) as typeof groupedNotificationTypes[number][];
 			const excludeTypes = ps.excludeTypes && ps.excludeTypes.filter(type => !(obsoleteNotificationTypes).includes(type as any)) as typeof groupedNotificationTypes[number][];
 
-			const notifications = await this.notificationService.getNotifications(me.id, {
-				sinceId: ps.sinceId,
-				untilId: ps.untilId,
-				limit: ps.limit,
-				includeTypes,
-				excludeTypes,
-			});
+			let notifications: MiNotification[];
+			if (!ps.excludeDirectMessages) {
+				notifications = await this.notificationService.getNotifications(me.id, {
+					sinceId: ps.sinceId,
+					untilId: ps.untilId,
+					limit: ps.limit,
+					includeTypes,
+					excludeTypes,
+				});
+			} else {
+				const ascending = Boolean(ps.sinceId && !ps.untilId);
+				let cursorSince = ps.sinceId;
+				let cursorUntil = ps.untilId;
+				const fallbackBatchSize = Math.max(ps.limit, 64);
+				const collected: MiNotification[] = [];
+				const maxScans = 10;
+
+				for (let scan = 0; scan < maxScans && collected.length < ps.limit; scan++) {
+					const currentLimit = scan === 0 ? ps.limit : fallbackBatchSize;
+					const batch = await this.notificationService.getNotifications(me.id, {
+						sinceId: cursorSince,
+						untilId: cursorUntil,
+						limit: currentLimit,
+						includeTypes,
+						excludeTypes,
+					});
+					if (batch.length === 0) break;
+
+					const untaggedNoteIds = [...new Set(
+						batch
+							.filter(n => (n as { isDirectMessage?: boolean }).isDirectMessage === undefined)
+							.map(n => ('noteId' in n ? n.noteId : null))
+							.filter((id): id is string => id != null),
+					)];
+					let dmNoteIds = new Set<string>();
+					if (untaggedNoteIds.length > 0) {
+						const notes = await this.notesRepository.find({
+							where: { id: In(untaggedNoteIds) },
+							select: { id: true, userId: true, visibility: true, visibleUserIds: true, channelId: true },
+						});
+						dmNoteIds = new Set(notes.filter(isDirectMessageNote).map(n => n.id));
+					}
+
+					for (const n of batch) {
+						const taggedDm = (n as { isDirectMessage?: boolean }).isDirectMessage;
+						if (taggedDm === true) continue;
+						if (taggedDm === undefined && 'noteId' in n && n.noteId != null && dmNoteIds.has(n.noteId)) continue;
+						collected.push(n);
+						if (collected.length >= ps.limit) break;
+					}
+					if (batch.length < currentLimit) break;
+					const lastId = batch[batch.length - 1].id;
+					if (ascending) cursorSince = lastId;
+					else cursorUntil = lastId;
+				}
+				notifications = collected;
+			}
 
 			if (notifications.length === 0) {
+				if (ps.markAsRead) {
+					this.notificationService.readAllNotification(me.id);
+				}
 				return [];
 			}
 
@@ -191,7 +249,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// this matches the logic in NotificationService and it's what MkPagination expects
 			if (ps.sinceId && !ps.untilId) groupedNotifications.reverse();
 
-			return await this.notificationEntityService.packGroupedMany(groupedNotifications, me);
+			return await this.notificationEntityService.packGroupedMany(groupedNotifications, me, { excludeDirectMessages: ps.excludeDirectMessages });
 		});
 	}
 }

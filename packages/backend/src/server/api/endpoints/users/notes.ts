@@ -17,6 +17,7 @@ import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointServ
 import { FanoutTimelineName } from '@/core/FanoutTimelineService.js';
 import { ApiError } from '@/server/api/error.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
+import { canTokenReadDirectMessages, excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 
 export const meta = {
 	tags: ['users', 'notes'],
@@ -76,6 +77,7 @@ export const paramDef = {
 		untilDate: { type: 'integer' },
 		allowPartial: { type: 'boolean', default: false }, // true is recommended but for compatibility false by default
 		withFiles: { type: 'boolean', default: false },
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: ['userId'],
 } as const;
@@ -95,10 +97,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private idService: IdService,
 		private fanoutTimelineEndpointService: FanoutTimelineEndpointService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token) => {
 			const untilId = ps.untilId ?? (ps.untilDate ? this.idService.gen(ps.untilDate!) : null);
 			const sinceId = ps.sinceId ?? (ps.sinceDate ? this.idService.gen(ps.sinceDate!) : null);
 			const isSelf = me && (me.id === ps.userId);
+			const shouldExcludeDirectMessages = ps.excludeDirectMessages || !canTokenReadDirectMessages(token);
 
 			if (ps.withReplies && ps.withFiles) throw new ApiError(meta.errors.bothWithRepliesAndWithFiles);
 
@@ -121,6 +124,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withBots: ps.withBots,
 					withNonPublic: ps.withNonPublic,
 					withReplies: ps.withReplies,
+					excludeDirectMessages: shouldExcludeDirectMessages,
 				}, me);
 
 				return await this.noteEntityService.packMany(timeline, me);
@@ -147,6 +151,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				excludeNoFiles: !ps.withChannelNotes && ps.withFiles, // userTimelineWithChannel may include notes without files
 				excludePureRenotes: !ps.withRenotes,
 				excludeBots: !ps.withBots,
+				excludeDirectMessages: shouldExcludeDirectMessages,
 				noteFilter: note => {
 					if (note.channel?.isSensitive && !isSelf) return false;
 					if (!ps.withQuotes && isRenote(note) && isQuote(note)) return false;
@@ -166,6 +171,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withBots: ps.withBots,
 					withNonPublic: ps.withNonPublic,
 					withReplies: ps.withReplies,
+					excludeDirectMessages: shouldExcludeDirectMessages,
 				}, me),
 			});
 
@@ -185,6 +191,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		withBots: boolean,
 		withNonPublic: boolean,
 		withReplies: boolean,
+		excludeDirectMessages: boolean,
 	}, me: MiLocalUser | null) {
 		const isSelf = me && (me.id === ps.userId);
 
@@ -236,6 +243,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			query.andWhere('note.visibility = \'public\'');
 		} else {
 			this.queryService.generateVisibilityQuery(query, me);
+			if (ps.excludeDirectMessages) excludeDirectMessages(query);
 		}
 
 		if (!ps.withBots) {

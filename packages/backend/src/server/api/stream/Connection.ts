@@ -208,6 +208,10 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 		return this.client.user;
 	}
 
+	public get token(): MiAccessToken | null {
+		return this.client.token;
+	}
+
 	/**
 	 * Returns the authenticated client user.
 	 * This value is kept up-to-date by Quantum cache integration.

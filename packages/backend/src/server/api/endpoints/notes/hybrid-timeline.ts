@@ -18,6 +18,7 @@ import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { UserService } from '@/core/UserService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { CacheService } from '@/core/CacheService.js';
 import { ApiError } from '../../error.js';
 
@@ -71,6 +72,7 @@ export const paramDef = {
 		withRenotes: { type: 'boolean', default: true },
 		withReplies: { type: 'boolean', default: false },
 		withBots: { type: 'boolean', default: true },
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -119,6 +121,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withReplies: ps.withReplies,
 					withBots: ps.withBots,
 					withRenotes: ps.withRenotes,
+					excludeDirectMessages: ps.excludeDirectMessages,
 				}, me);
 
 				return await this.noteEntityService.packMany(timeline, me);
@@ -156,6 +159,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				useDbFallback: this.serverSettings.enableFanoutTimelineDbFallback,
 				excludePureRenotes: !ps.withRenotes,
 				excludeBots: !ps.withBots,
+				excludeDirectMessages: ps.excludeDirectMessages,
 				noteFilter: (note) => note.channelId == null || followingChannels.has(note.channelId) || note.visibility === 'public',
 				dbFallback: async (untilId, sinceId, limit) => await this.getFromDb({
 					untilId,
@@ -165,6 +169,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					withReplies: ps.withReplies,
 					withBots: ps.withBots,
 					withRenotes: ps.withRenotes,
+					excludeDirectMessages: ps.excludeDirectMessages,
 				}, me),
 			});
 
@@ -180,6 +185,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		withReplies: boolean,
 		withBots: boolean,
 		withRenotes: boolean,
+		excludeDirectMessages: boolean,
 	}, me: MiLocalUser) {
 		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
 			// by a user I follow OR a public local post OR my own post OR a channel I follow
@@ -209,6 +215,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		}
 
 		this.queryService.generateVisibilityQuery(query, me);
+		if (ps.excludeDirectMessages) excludeDirectMessages(query);
 		this.queryService.generateBlockedHostQueryForNote(query);
 		this.queryService.generateSuspendedUserQueryForNote(query);
 		this.queryService.generateSilencedUserQueryForNotes(query, me);

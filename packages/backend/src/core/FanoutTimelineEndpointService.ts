@@ -18,6 +18,7 @@ import { isUserRelated } from '@/misc/is-user-related.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { CacheService } from '@/core/CacheService.js';
 import { isReply } from '@/misc/is-reply.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { isInstanceMuted } from '@/misc/is-instance-muted.js';
 import { NoteVisibilityService, type NoteVisibilityData, type PopulatedNote } from '@/core/NoteVisibilityService.js';
 
@@ -37,6 +38,7 @@ type TimelineOptions = {
 	excludeReplies?: boolean;
 	excludeBots?: boolean;
 	excludePureRenotes: boolean;
+	excludeDirectMessages?: boolean;
 	includeMutedNotes?: boolean;
 	ignoreAuthorFromUserSuspension?: boolean;
 	ignoreAuthorFromUserSilence?: boolean;
@@ -165,7 +167,7 @@ export class FanoutTimelineEndpointService {
 
 				readFromRedis += noteIds.length;
 
-				const gotFromDb = await this.getAndFilterFromDb(me, noteIds, filter, idCompare);
+				const gotFromDb = await this.getAndFilterFromDb(me, noteIds, filter, idCompare, ps.excludeDirectMessages === true);
 				redisTimeline.push(...gotFromDb);
 				lastSuccessfulRate = gotFromDb.length / noteIds.length;
 
@@ -193,7 +195,7 @@ export class FanoutTimelineEndpointService {
 		return await ps.dbFallback(ps.untilId, ps.sinceId, ps.limit);
 	}
 
-	private async getAndFilterFromDb(me: MiUser | null, noteIds: string[], noteFilter: (note: MiNote, populated: PopulatedNote, visData: NoteVisibilityData) => boolean, idCompare: (a: string, b: string) => number): Promise<MiNote[]> {
+	private async getAndFilterFromDb(me: MiUser | null, noteIds: string[], noteFilter: (note: MiNote, populated: PopulatedNote, visData: NoteVisibilityData) => boolean, idCompare: (a: string, b: string) => number, shouldExcludeDirectMessages = false): Promise<MiNote[]> {
 		const query = this.notesRepository.createQueryBuilder('note')
 			.where('note.id IN (:...noteIds)', { noteIds: noteIds })
 			.leftJoinAndSelect('note.reply', 'reply')
@@ -203,6 +205,8 @@ export class FanoutTimelineEndpointService {
 			// Needed for populated note
 			.leftJoinAndSelect('renote.reply', 'renoteReply')
 		;
+
+		if (shouldExcludeDirectMessages) excludeDirectMessages(query);
 
 		const notes = await query.getMany();
 		const { populatedNotes, visData } = await this.populateNotes(notes, me);

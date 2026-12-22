@@ -658,6 +658,9 @@ export class NoteEntityService implements OnModuleInit {
 			iAmAdmin,
 			iAmModerator,
 		};
+		const threadRootId = (opts.detail && note.replyId != null && note.threadId != null && note.threadId !== note.replyId)
+			? note.threadId
+			: null;
 
 		// noinspection ES6MissingAwait
 		const packed: Packed<'Note'> = await awaitAll({
@@ -735,6 +738,16 @@ export class NoteEntityService implements OnModuleInit {
 				// Don't silence target of self-reply, since the outer note will already be silenced.
 				bypassSilence: bypassSilence || note.userId === note.replyUserId,
 			}) : undefined,
+
+			threadRoot: threadRootId ? this.pack(opts._hint_?.notes?.get(threadRootId) ?? threadRootId, me, {
+				detail: false,
+				skipHide: opts.skipHide,
+				withReactionAndUserPairCache: opts.withReactionAndUserPairCache,
+				noteFetcher: opts.noteFetcher,
+				channelFetcher: opts.channelFetcher,
+				_hint_: subHint,
+				bypassSilence,
+			}).catch(() => null) : undefined,
 
 			// The renote target needs to be packed with the reply, but we *must not* recurse any further.
 			// Pass detail=false and recurseReply=true to make sure we only include the right data.
@@ -951,6 +964,9 @@ export class NoteEntityService implements OnModuleInit {
 
 			// Add reply
 			addNote(note.reply ?? note.replyId);
+			if (note.replyId != null && note.threadId != null && note.threadId !== note.replyId) {
+				addNote(note.threadId);
+			}
 		}
 
 		// Populate 1st-tier dependencies

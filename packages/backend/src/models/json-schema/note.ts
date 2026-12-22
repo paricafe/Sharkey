@@ -81,6 +81,11 @@ export const packedNoteSchema = {
 			optional: true, nullable: true,
 			ref: 'Note',
 		},
+		threadRoot: {
+			type: 'object',
+			optional: true, nullable: true,
+			ref: 'Note',
+		},
 		isHidden: {
 			type: 'boolean',
 			optional: true, nullable: false,

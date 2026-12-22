@@ -650,6 +650,10 @@ export const packedMeDetailedOnlySchema = {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},
+		hasUnreadDirectMessages: {
+			type: 'boolean',
+			nullable: false, optional: true,
+		},
 		hasUnreadNotification: {
 			type: 'boolean',
 			nullable: false, optional: false,
@@ -665,6 +669,10 @@ export const packedMeDetailedOnlySchema = {
 		unreadNotificationsCount: {
 			type: 'number',
 			nullable: false, optional: false,
+		},
+		unreadNonDirectNotificationsCount: {
+			type: 'number',
+			nullable: false, optional: true,
 		},
 		mutedWords: {
 			type: 'array',

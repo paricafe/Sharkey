@@ -14,6 +14,7 @@ import { IdService } from '@/core/IdService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { UserListService } from '@/core/UserListService.js';
 import { UserService } from '@/core/UserService.js';
 import { ApiError } from '../../error.js';
@@ -65,6 +66,7 @@ export const paramDef = {
 			default: false,
 			description: 'Only show notes that have attached files.',
 		},
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: ['listId'],
 } as const;
@@ -115,6 +117,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					limit: ps.limit,
 					withFiles: ps.withFiles,
 					withRenotes: ps.withRenotes,
+					excludeDirectMessages: ps.excludeDirectMessages,
 				}, me);
 
 				return await this.noteEntityService.packMany(timeline, me);
@@ -129,6 +132,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				useDbFallback: this.serverSettings.enableFanoutTimelineDbFallback,
 				redisTimelines: ps.withFiles ? [`userListTimelineWithFiles:${list.id}`] : [`userListTimeline:${list.id}`],
 				excludePureRenotes: !ps.withRenotes,
+				excludeDirectMessages: ps.excludeDirectMessages,
 				ignoreAuthorFromUserSilence: true,
 				dbFallback: async (untilId, sinceId, limit) => await this.getFromDb(list, {
 					untilId,
@@ -136,6 +140,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					limit,
 					withFiles: ps.withFiles,
 					withRenotes: ps.withRenotes,
+					excludeDirectMessages: ps.excludeDirectMessages,
 				}, me),
 			});
 
@@ -149,6 +154,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		limit: number,
 		withFiles: boolean,
 		withRenotes: boolean,
+		excludeDirectMessages: boolean,
 	}, me: MiLocalUser) {
 		//#region Construct query
 		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
@@ -165,6 +171,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		this.queryService.generateExcludedRepliesQueryForNotes(query, me, 'userListMemberships.withReplies');
 		this.queryService.generateVisibilityQuery(query, me);
+		if (ps.excludeDirectMessages) excludeDirectMessages(query);
 		this.queryService.generateBlockedHostQueryForNote(query);
 		this.queryService.generateSuspendedUserQueryForNote(query);
 		this.queryService.generateSilencedUserQueryForNotes(query, me, true);

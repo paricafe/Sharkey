@@ -9,6 +9,8 @@ import type { PushNotificationDataMap } from '@/types.js';
 import type { I18n } from 'frontend-shared/js/i18n.js';
 import type { Locale } from 'locales';
 import { createEmptyNotification, createNotification } from '@/scripts/create-notification.js';
+import { getDirectMessageChatPath, isDirectMessageNote, isDirectMessagePushNotificationData, shouldCloseNotificationOnReadAll, shouldSuppressDirectMessagePush } from '@/scripts/direct-message.js';
+import { getAccounts } from '@/scripts/get-account-from-id.js';
 import { swLang } from '@/scripts/lang.js';
 import * as swos from '@/scripts/operations.js';
 
@@ -87,7 +89,7 @@ globalThis.addEventListener('push', ev => {
 	ev.waitUntil(globalThis.clients.matchAll({
 		includeUncontrolled: true,
 		type: 'window',
-	}).then(async () => {
+	}).then(async (clients) => {
 		const data: PushNotificationDataMap[keyof PushNotificationDataMap] = ev.data?.json();
 
 		switch (data.type) {
@@ -97,11 +99,19 @@ globalThis.addEventListener('push', ev => {
 			case 'newChatMessage':
 				// 1日以上経過している場合は無視
 				if (Date.now() - data.dateTime > 1000 * 60 * 60 * 24) break;
+				if (data.type === 'notification' && 'note' in data.body && isDirectMessageNote(data.body.note)) {
+					const accounts = await getAccounts().catch(() => []);
+					if (shouldSuppressDirectMessagePush(data.body.note, data.userId, clients, accounts.map(a => a.id))) {
+						return;
+					}
+				}
 
 				return createNotification(data);
 			case 'readAllNotifications':
 				await globalThis.registration.getNotifications()
-					.then(notifications => notifications.forEach(n => n.tag !== 'read_notification' && n.close()));
+					.then(notifications => notifications.forEach(n => {
+						if (shouldCloseNotificationOnReadAll(n, data.userId)) n.close();
+					}));
 				break;
 		}
 
@@ -131,7 +141,12 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 						if ('user' in data.body) client = await swos.openUser(Misskey.acct.toString(data.body.user), loginId);
 						break;
 					case 'reply':
-						if ('note' in data.body) client = await swos.openPost({ reply: data.body.note }, loginId);
+						if ('note' in data.body) {
+							const dmChatPath = getDirectMessageChatPath(data.body.note, loginId);
+							client = dmChatPath
+								? await swos.openClient('push', dmChatPath, loginId)
+								: await swos.openPost({ reply: data.body.note }, loginId);
+						}
 						break;
 					case 'renote':
 						if ('note' in data.body) await swos.api('notes/create', loginId, { renoteId: data.body.note.id });
@@ -161,12 +176,19 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 							case 'receiveFollowRequest':
 								client = await swos.openClient('push', '/my/follow-requests', loginId);
 								break;
-							case 'reaction':
-								client = await swos.openNote(data.body.note.id, loginId);
+							case 'reaction': {
+								const dmChatPath = getDirectMessageChatPath(data.body.note, loginId);
+								client = dmChatPath
+									? await swos.openClient('push', dmChatPath, loginId)
+									: await swos.openNote(data.body.note.id, loginId);
 								break;
+							}
 							default:
 								if ('note' in data.body) {
-									client = await swos.openNote(data.body.note.id, loginId);
+									const dmChatPath = getDirectMessageChatPath(data.body.note, loginId);
+									client = dmChatPath
+										? await swos.openClient('push', dmChatPath, loginId)
+										: await swos.openNote(data.body.note.id, loginId);
 								} else if ('user' in data.body) {
 									client = await swos.openUser(Misskey.acct.toString(data.body.user), loginId);
 								}
@@ -200,7 +222,7 @@ globalThis.addEventListener('notificationclick', (ev: ServiceWorkerGlobalScopeEv
 		if (client) {
 			client.focus();
 		}
-		if (data.type === 'notification') {
+		if (data.type === 'notification' && !isDirectMessagePushNotificationData(data)) {
 			await swos.sendMarkAllAsRead(loginId);
 		}
 
@@ -212,7 +234,7 @@ globalThis.addEventListener('notificationclose', (ev: ServiceWorkerGlobalScopeEv
 	const data: PushNotificationDataMap[keyof PushNotificationDataMap] = ev.notification.data;
 
 	ev.waitUntil((async (): Promise<void> => {
-		if (data.type === 'notification') {
+		if (data?.type === 'notification' && !isDirectMessagePushNotificationData(data)) {
 			await swos.sendMarkAllAsRead(data.userId);
 		}
 		return;

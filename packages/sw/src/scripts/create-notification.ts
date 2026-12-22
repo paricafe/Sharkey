@@ -13,6 +13,7 @@ import { cli } from '@/scripts/operations.js';
 import { getAccountFromId } from '@/scripts/get-account-from-id.js';
 import { swLang } from '@/scripts/lang.js';
 import { getUserName } from '@/scripts/get-user-name.js';
+import { getDirectMessageChatPath, getDirectMessageNotificationTag, isDirectMessageNote } from '@/scripts/direct-message.js';
 
 const closeNotificationsByTags = async (tags: string[]): Promise<void> => {
 	for (const n of (await Promise.all(tags.map(tag => globalThis.registration.getNotifications({ tag })))).flat()) {
@@ -51,7 +52,20 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 				data
 			}];
 		*/
-		case 'notification':
+		case 'notification': {
+			const isDirectNote = 'note' in data.body && isDirectMessageNote(data.body.note);
+			const dmChatPath = isDirectNote && 'note' in data.body ? getDirectMessageChatPath(data.body.note, data.userId) : null;
+			const dmTag = getDirectMessageNotificationTag(data.userId, dmChatPath);
+			const composeDirectMessageNotification = (user: { name?: string | null; username: string; avatarUrl?: string | null }): [string, NotificationOptions] => [
+				getUserName(user),
+				{
+					body: i18n.ts.directMessage,
+					icon: user.avatarUrl ?? undefined,
+					badge: iconUrl('messages'),
+					...(dmTag ? { tag: dmTag, renotify: true } : {}),
+					data,
+				},
+			];
 			switch (data.body.type) {
 				case 'follow': {
 					// users/showの型定義をswos.apiへ当てはめるのが困難なのでapiFetch.requestを直接使用
@@ -73,6 +87,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 				}
 
 				case 'mention':
+					if (isDirectNote) return composeDirectMessageNotification(data.body.user);
 					return [i18n.tsx._notification.youGotMention({ name: getUserName(data.body.user) }), {
 						body: data.body.note.text ?? '',
 						icon: data.body.user.avatarUrl ?? undefined,
@@ -87,6 +102,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 					}];
 
 				case 'reply':
+					if (isDirectNote) return composeDirectMessageNotification(data.body.user);
 					return [i18n.tsx._notification.youGotReply({ name: getUserName(data.body.user) }), {
 						body: data.body.note.text ?? '',
 						icon: data.body.user.avatarUrl ?? undefined,
@@ -102,7 +118,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 
 				case 'renote':
 					return [i18n.tsx._notification.youRenoted({ name: getUserName(data.body.user) }), {
-						body: data.body.note.text ?? '',
+						body: isDirectNote ? i18n.ts.directMessage : (data.body.note.text ?? ''),
 						icon: data.body.user.avatarUrl ?? undefined,
 						badge: iconUrl('repeat'),
 						data,
@@ -115,6 +131,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 					}];
 
 				case 'quote':
+					if (isDirectNote) return composeDirectMessageNotification(data.body.user);
 					return [i18n.tsx._notification.youGotQuote({ name: getUserName(data.body.user) }), {
 						body: data.body.note.text ?? '',
 						icon: data.body.user.avatarUrl ?? undefined,
@@ -163,7 +180,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 
 					const tag = `reaction:${data.body.note.id}`;
 					return [`${reaction} ${getUserName(data.body.user)}`, {
-						body: data.body.note.text ?? '',
+						body: isDirectNote ? i18n.ts.directMessage : (data.body.note.text ?? ''),
 						icon: data.body.user.avatarUrl ?? undefined,
 						tag,
 						badge,
@@ -252,7 +269,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 
 				case 'edited':
 					return [i18n.ts._notification.edited, {
-						body: data.body.note.text ?? '',
+						body: isDirectNote ? i18n.ts.directMessage : (data.body.note.text ?? ''),
 						icon: data.body.user.avatarUrl ?? undefined,
 						badge: iconUrl('messages'),
 						data,
@@ -276,6 +293,7 @@ async function composeNotification(data: PushNotificationDataMap[keyof PushNotif
 				default:
 					return null;
 			}
+		}
 		case 'unreadAntennaNote':
 			return [i18n.tsx._notification.unreadAntennaNote({ name: data.body.antenna.name }), {
 				body: `${getUserName(data.body.note.user)}: ${data.body.note.text ?? ''}`,

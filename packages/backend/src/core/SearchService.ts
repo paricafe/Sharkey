@@ -13,6 +13,7 @@ import { MiNote } from '@/models/Note.js';
 import type { NotesRepository } from '@/models/_.js';
 import { MiUser } from '@/models/_.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { CacheService } from '@/core/CacheService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { IdService } from '@/core/IdService.js';
@@ -103,6 +104,7 @@ export type SearchOpts = {
 	rangeStartAt?: number | null;
 	rangeEndAt?: number | null;
 	disableMeili?: boolean | null;
+	excludeDirectMessages?: boolean;
 };
 
 export type SearchPagination = {
@@ -341,6 +343,7 @@ export class SearchService {
 
 		this.joinNoteRelations(query);
 		this.queryService.generateVisibilityQuery(query, me);
+		if (opts.excludeDirectMessages) excludeDirectMessages(query);
 		this.queryService.generateBlockedHostQueryForNote(query);
 		this.queryService.generateSuspendedUserQueryForNote(query);
 		this.queryService.generateSilencedUserQueryForNotes(query, me);

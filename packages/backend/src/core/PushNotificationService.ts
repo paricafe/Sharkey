@@ -10,6 +10,7 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { getNoteSummary } from '@/misc/get-note-summary.js';
+import { isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import type { MiMeta, MiSwSubscription, SwSubscriptionsRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { CacheManagementService, type ManagedQuantumKVCache } from '@/global/CacheManagementService.js';
@@ -27,7 +28,7 @@ type PushNotificationsTypes = {
 };
 
 // Reduce length because push message servers have character limits
-function truncateBody<T extends keyof PushNotificationsTypes>(type: T, body: PushNotificationsTypes[T]): PushNotificationsTypes[T] {
+export function truncateBody<T extends keyof PushNotificationsTypes>(type: T, body: PushNotificationsTypes[T]): PushNotificationsTypes[T] {
 	if (typeof body !== 'object') return body;
 
 	return {
@@ -36,11 +37,14 @@ function truncateBody<T extends keyof PushNotificationsTypes>(type: T, body: Pus
 			note: {
 				...body.note,
 				// textをgetNoteSummaryしたものに置き換える
-				text: getNoteSummary(('type' in body && body.type === 'renote') ? body.note.renote as Packed<'Note'> : body.note),
+				text: isDirectMessageNote(body.note)
+					? ''
+					: getNoteSummary(('type' in body && body.type === 'renote' && body.note.renote) ? body.note.renote : body.note),
 
 				cw: undefined,
 				reply: undefined,
 				renote: undefined,
+				threadRoot: undefined,
 				user: type === 'notification' ? undefined as any : body.note.user,
 			},
 		} : {}),

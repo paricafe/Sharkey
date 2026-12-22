@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { NotesRepository, AntennasRepository } from '@/models/_.js';
+import type { MiNote, NotesRepository, AntennasRepository } from '@/models/_.js';
 import { QueryService } from '@/core/QueryService.js';
 import { DI } from '@/di-symbols.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
@@ -14,6 +14,7 @@ import { TimeService } from '@/global/TimeService.js';
 import { InternalEventService } from '@/global/InternalEventService.js';
 import { FanoutTimelineService } from '@/core/FanoutTimelineService.js';
 import { UserService } from '@/core/UserService.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { CollapsedQueueService } from '@/core/CollapsedQueueService.js';
 import { ApiError } from '../../error.js';
 
@@ -58,6 +59,7 @@ export const paramDef = {
 		untilId: { type: 'string', format: 'misskey:id' },
 		sinceDate: { type: 'integer' },
 		untilDate: { type: 'integer' },
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: ['antennaId'],
 } as const;
@@ -107,33 +109,44 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				await this.internalEventService.emit('antennaUpdated', antenna);
 			}
 
-			let noteIds = await this.fanoutTimelineService.get(`antennaTimeline:${antenna.id}`, untilId, sinceId);
-			noteIds = noteIds.slice(0, ps.limit);
-			if (noteIds.length === 0) {
+			const allNoteIds = await this.fanoutTimelineService.get(`antennaTimeline:${antenna.id}`, untilId, sinceId);
+			if (allNoteIds.length === 0) {
 				return [];
 			}
 
-			const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'),
-				ps.sinceId, ps.untilId)
-				.where('note.id IN (:...noteIds)', { noteIds: noteIds })
-				.innerJoinAndSelect('note.user', 'user')
-				.leftJoinAndSelect('note.reply', 'reply')
-				.leftJoinAndSelect('note.renote', 'renote')
-				.leftJoinAndSelect('reply.user', 'replyUser')
-				.leftJoinAndSelect('renote.user', 'renoteUser');
+			const ascending = sinceId != null && untilId == null;
+			const batchSize = Math.max(ps.limit, 32);
+			const collected: MiNote[] = [];
 
-			// NOTE: センシティブ除外の設定はこのエンドポイントでは無視する。
-			// https://github.com/misskey-dev/misskey/pull/15346#discussion_r1929950255
+			for (let offset = 0; offset < allNoteIds.length && collected.length < ps.limit; offset += batchSize) {
+				const batchIds = allNoteIds.slice(offset, offset + batchSize);
+				const query = this.queryService.makePaginationQuery(
+					this.notesRepository.createQueryBuilder('note'),
+					ps.sinceId,
+					ps.untilId,
+				)
+					.where('note.id IN (:...noteIds)', { noteIds: batchIds })
+					.innerJoinAndSelect('note.user', 'user')
+					.leftJoinAndSelect('note.reply', 'reply')
+					.leftJoinAndSelect('note.renote', 'renote')
+					.leftJoinAndSelect('reply.user', 'replyUser')
+					.leftJoinAndSelect('renote.user', 'renoteUser');
 
-			this.queryService.generateBlockedHostQueryForNote(query);
-			this.queryService.generateSuspendedUserQueryForNote(query);
-			this.queryService.generateSilencedUserQueryForNotes(query, me);
-			this.queryService.generateVisibilityQuery(query, me);
-			this.queryService.generateMutedUserQueryForNotes(query, me);
-			this.queryService.generateBlockedUserQueryForNotes(query, me);
-			this.queryService.generateMutedUserRenotesQueryForNotes(query, me);
+				this.queryService.generateBlockedHostQueryForNote(query);
+				this.queryService.generateSuspendedUserQueryForNote(query);
+				this.queryService.generateSilencedUserQueryForNotes(query, me);
+				this.queryService.generateVisibilityQuery(query, me);
+				if (ps.excludeDirectMessages) excludeDirectMessages(query);
+				this.queryService.generateMutedUserQueryForNotes(query, me);
+				this.queryService.generateBlockedUserQueryForNotes(query, me);
+				this.queryService.generateMutedUserRenotesQueryForNotes(query, me);
 
-			const notes = await query.getMany();
+				const batchNotes = await query.getMany();
+				batchNotes.sort((a, b) => ascending ? (a.id < b.id ? -1 : 1) : (a.id > b.id ? -1 : 1));
+				collected.push(...batchNotes);
+			}
+
+			const notes = collected.slice(0, ps.limit);
 			return await this.noteEntityService.packMany(notes, me);
 		});
 	}

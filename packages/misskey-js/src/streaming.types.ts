@@ -46,6 +46,7 @@ export type Channels = {
 			pageEvent: (payload: PageEvent) => void;
 			urlUploadFinished: (payload: { marker: string; file: DriveFile; }) => void;
 			readAllChatMessages: () => void;
+			readAllDirectMessages: () => void;
 			readAllNotifications: () => void;
 			unreadNotification: (payload: Notification) => void;
 			notificationFlushed: () => void;

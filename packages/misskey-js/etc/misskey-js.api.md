@@ -779,6 +779,7 @@ export type Channels = {
                 file: DriveFile;
             }) => void;
             readAllChatMessages: () => void;
+            readAllDirectMessages: () => void;
             readAllNotifications: () => void;
             unreadNotification: (payload: Notification) => void;
             notificationFlushed: () => void;
@@ -1337,6 +1338,9 @@ type ChatMessagesUserTimelineRequest = operations['chat___messages___user-timeli
 type ChatMessagesUserTimelineResponse = operations['chat___messages___user-timeline']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type ChatReadAllRequest = operations['chat___read-all']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type ChatRoom = components['schemas']['ChatRoom'];
 
 // @public (undocumented)
@@ -1467,6 +1471,12 @@ type DateString = string;
 
 // @public (undocumented)
 type DriveFile = components['schemas']['DriveFile'];
+
+// @public (undocumented)
+type DriveFilesAttachedChatMessagesRequest = operations['drive___files___attached-chat-messages']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type DriveFilesAttachedChatMessagesResponse = operations['drive___files___attached-chat-messages']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type DriveFilesAttachedNotesRequest = operations['drive___files___attached-notes']['requestBody']['content']['application/json'];
@@ -1983,6 +1993,7 @@ declare namespace entities {
         ChatMessagesUnreactRequest,
         ChatMessagesUserTimelineRequest,
         ChatMessagesUserTimelineResponse,
+        ChatReadAllRequest,
         ChatRoomsCreateRequest,
         ChatRoomsCreateResponse,
         ChatRoomsDeleteRequest,
@@ -2024,6 +2035,8 @@ declare namespace entities {
         DriveResponse,
         DriveFilesRequest,
         DriveFilesResponse,
+        DriveFilesAttachedChatMessagesRequest,
+        DriveFilesAttachedChatMessagesResponse,
         DriveFilesAttachedNotesRequest,
         DriveFilesAttachedNotesResponse,
         DriveFilesCheckExistenceRequest,
@@ -2247,6 +2260,8 @@ declare namespace entities {
         NotesCreateRequest,
         NotesCreateResponse,
         NotesDeleteRequest,
+        NotesDirectMessagesRequest,
+        NotesDirectMessagesResponse,
         NotesEditRequest,
         NotesEditResponse,
         NotesFavoritesCreateRequest,
@@ -3475,6 +3490,12 @@ type NotesCreateResponse = operations['notes___create']['responses']['200']['con
 type NotesDeleteRequest = operations['notes___delete']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type NotesDirectMessagesRequest = operations['notes___direct-messages']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesDirectMessagesResponse = operations['notes___direct-messages']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type NotesEditRequest = operations['notes___edit']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -4340,8 +4361,8 @@ type V2AdminEmojiListResponse = operations['v2___admin___emoji___list']['respons
 // Warnings were encountered during analysis:
 //
 // built/entities.d.ts:32:5 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
-// built/streaming.types.d.ts:232:13 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// built/streaming.types.d.ts:246:13 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// built/streaming.types.d.ts:233:13 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// built/streaming.types.d.ts:247:13 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

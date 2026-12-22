@@ -21,6 +21,7 @@ import { UserWebhookService } from '@/core/UserWebhookService.js';
 import { bindThis } from '@/decorators.js';
 import { CacheService } from '@/core/CacheService.js';
 import type { UserFollowingService } from '@/core/UserFollowingService.js';
+import type { ChatService } from '@/core/ChatService.js';
 import { UserListService } from '@/core/UserListService.js';
 import { InternalEventService } from '@/global/InternalEventService.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
@@ -29,6 +30,7 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 export class UserBlockingService implements OnModuleInit {
 	private logger: Logger;
 	private userFollowingService: UserFollowingService;
+	private chatService?: ChatService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -68,11 +70,12 @@ export class UserBlockingService implements OnModuleInit {
 	@bindThis
 	public onModuleInit() {
 		this.userFollowingService = this.moduleRef.get('UserFollowingService');
+		this.chatService = this.moduleRef.get('ChatService', { strict: false });
 	}
 
 	@bindThis
 	public async block(blocker: MiUser, blockee: MiUser, silent = false) {
-		await Promise.all([
+		const [, , , , , removedInvitesForBlockee, removedInvitesForBlocker] = await Promise.all([
 			this.cancelRequest(blocker, blockee, silent),
 			this.cancelRequest(blockee, blocker, silent),
 			this.userFollowingService.unfollow(blocker, blockee, silent),
@@ -91,10 +94,15 @@ export class UserBlockingService implements OnModuleInit {
 		});
 
 		await this.blockingsRepository.insert(blocking);
-		await this.internalEventService.emit('blockingCreated', {
-			blockerId: blocker.id,
-			blockeeId: blockee.id,
-		});
+		await Promise.all([
+			this.internalEventService.emit('blockingCreated', {
+				blockerId: blocker.id,
+				blockeeId: blockee.id,
+			}),
+			this.chatService?.clearUserRelationshipUnread(blocker.id, blockee.id),
+			removedInvitesForBlockee.length > 0 ? this.chatService?.clearRoomInvitationUnread(blockee.id, removedInvitesForBlockee) : undefined,
+			removedInvitesForBlocker.length > 0 ? this.chatService?.clearRoomInvitationUnread(blocker.id, removedInvitesForBlocker) : undefined,
+		]);
 
 		if (this.userEntityService.isLocalUser(blocker) && this.userEntityService.isRemoteUser(blockee)) {
 			const content = this.apRendererService.addContext(this.apRendererService.renderBlock(blocking));
@@ -157,20 +165,29 @@ export class UserBlockingService implements OnModuleInit {
 	}
 
 	@bindThis
-	private async removeRoomInvitations(roomOwner: MiUser, user: MiUser) {
+	private async removeRoomInvitations(roomOwner: MiUser, user: MiUser): Promise<string[]> {
 		const rooms = await this.chatRoomsRepository.find({
 			select: { id: true },
 			where: { ownerId: roomOwner.id },
 		});
 
 		if (rooms.length === 0) {
-			return;
+			return [];
+		}
+
+		const roomIds = rooms.map(room => room.id);
+		const invitations = await this.chatRoomInvitationsRepository.find({
+			select: { id: true, roomId: true },
+			where: { roomId: In(roomIds), userId: user.id },
+		});
+		if (invitations.length === 0) {
+			return [];
 		}
 
 		await this.chatRoomInvitationsRepository.delete({
-			roomId: In(rooms.map(room => room.id)),
-			userId: user.id,
+			id: In(invitations.map(inv => inv.id)),
 		});
+		return invitations.map(inv => inv.roomId);
 	}
 
 	@bindThis

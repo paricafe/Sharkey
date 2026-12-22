@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { In } from 'typeorm';
 import type { MutingsRepository, MiMuting } from '@/models/_.js';
 import { IdService } from '@/core/IdService.js';
@@ -11,6 +11,7 @@ import type { MiUser } from '@/models/User.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { CacheService } from '@/core/CacheService.js';
+import { ChatService } from '@/core/ChatService.js';
 import { InternalEventService } from '@/global/InternalEventService.js';
 
 @Injectable()
@@ -22,6 +23,8 @@ export class UserMutingService {
 		private idService: IdService,
 		private cacheService: CacheService,
 		private readonly internalEventService: InternalEventService,
+		@Optional()
+		private readonly chatService?: ChatService,
 	) {
 	}
 
@@ -48,7 +51,10 @@ export class UserMutingService {
 			muteeId: target.id,
 		});
 
-		await this.internalEventService.emit('mute', { muterId: user.id, muteeId: target.id });
+		await Promise.all([
+			this.internalEventService.emit('mute', { muterId: user.id, muteeId: target.id }),
+			this.chatService?.clearUserRelationshipUnread(user.id, target.id),
+		]);
 	}
 
 	@bindThis

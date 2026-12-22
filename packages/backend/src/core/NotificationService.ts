@@ -24,6 +24,11 @@ import { FilterUnionByProperty, groupedNotificationTypes, obsoleteNotificationTy
 import { trackPromise } from '@/misc/promise-tracker.js';
 import { TimeService } from '@/global/TimeService.js';
 
+export type CreateNotificationOptions = {
+	isDirectMessage?: boolean;
+	directConversationKey?: string | null;
+};
+
 @Injectable()
 export class NotificationService implements OnApplicationShutdown {
 	#shutdownController = new AbortController();
@@ -86,6 +91,8 @@ export class NotificationService implements OnApplicationShutdown {
 			notifieeProfile?: MiUserProfile,
 			notifieeUser?: MiUser,
 			notifieeRelation?: UserRelation,
+			isDirectMessage?: boolean,
+			directConversationKey?: string | null,
 		},
 	) {
 		trackPromise(
@@ -103,6 +110,8 @@ export class NotificationService implements OnApplicationShutdown {
 			notifieeProfile?: MiUserProfile,
 			notifieeUser?: MiUser,
 			notifieeRelation?: UserRelation,
+			isDirectMessage?: boolean,
+			directConversationKey?: string | null,
 		},
 	): Promise<MiNotification | null> {
 		// noinspection ES6MissingAwait
@@ -155,6 +164,8 @@ export class NotificationService implements OnApplicationShutdown {
 			}
 		}
 
+		const isDirectMessage = hint?.isDirectMessage === true;
+		const directConversationKey = isDirectMessage ? (hint?.directConversationKey ?? null) : null;
 		const createdAt = this.timeService.date;
 		let notification: FilterUnionByProperty<MiNotification, 'type', T>;
 		let redisId: string;
@@ -169,6 +180,9 @@ export class NotificationService implements OnApplicationShutdown {
 				} : {}),
 				...data,
 			} as unknown as FilterUnionByProperty<MiNotification, 'type', T>;
+			const storedPayload = isDirectMessage
+				? { ...notification, isDirectMessage: true }
+				: ('noteId' in notification ? { ...notification, isDirectMessage: false } : notification);
 
 			try {
 				// TODO this needs type safety
@@ -176,7 +190,7 @@ export class NotificationService implements OnApplicationShutdown {
 					`notificationTimeline:${notifieeId}`,
 					'MAXLEN', '~', this.config.perUserNotificationsMaxCount.toString(),
 					this.toXListId(notification.id, 0),
-					'data', JSON.stringify(notification)))!;
+					'data', JSON.stringify(storedPayload)))!;
 			} catch (e) {
 				// The ID specified in XADD is equal or smaller than the target stream top item で失敗することがあるのでリトライ
 				if (e instanceof ReplyError) continue;
@@ -199,11 +213,34 @@ export class NotificationService implements OnApplicationShutdown {
 		// テスト通知の場合は即時発行
 		const interval = notification.type === 'test' ? 0 : 2000;
 		this.timeService.startPromiseTimer(interval, 'unread notification', { signal: this.#shutdownController.signal }).then(async () => {
-			const latestReadNotificationId = await this.redisClient.get(`latestReadNotification:${notifieeId}`);
-			if (latestReadNotificationId && (latestReadNotificationId >= redisId)) return;
+			if (directConversationKey && typeof this.redisClient.sismember === 'function') {
+				const stillUnread = await this.redisClient.sismember(`newDirectMessagesExists:${notifieeId}`, directConversationKey);
+				if (stillUnread !== 1) return;
+			} else {
+				const latestReadNotificationId = await this.redisClient.get(`latestReadNotification:${notifieeId}`);
+				if (latestReadNotificationId && (latestReadNotificationId >= redisId)) return;
+			}
 
 			await this.globalEventService.publishMainStream(notifieeId, 'unreadNotification', packed);
-			await this.pushNotificationService.pushNotification(notifieeId, 'notification', packed);
+			const pushPayload = isDirectMessage && 'note' in packed && packed.note
+				? {
+					...packed,
+					note: {
+						...packed.note,
+						text: null,
+						cw: null,
+						files: [],
+						fileIds: [],
+						poll: undefined,
+						replyId: null,
+						reply: undefined,
+						renoteId: null,
+						renote: undefined,
+						threadRoot: undefined,
+					},
+				}
+				: packed;
+			await this.pushNotificationService.pushNotification(notifieeId, 'notification', pushPayload);
 
 			// TODO uncomment if the emailWhatever methods ever get implemented
 			// if (type === 'follow') await this.emailNotificationFollow(notifieeId, await this.cacheService.findUserById(notifierId!));

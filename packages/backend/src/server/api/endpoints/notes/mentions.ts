@@ -10,6 +10,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { UserService } from '@/core/UserService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
+import { excludeDirectMessages } from '@/misc/is-direct-message-note.js';
 import { DI } from '@/di-symbols.js';
 
 export const meta = {
@@ -43,6 +44,7 @@ export const paramDef = {
 		sinceId: { type: 'string', format: 'misskey:id' },
 		untilId: { type: 'string', format: 'misskey:id' },
 		visibility: { type: 'string', enum: ['public', 'home', 'followers', 'specified'] },
+		excludeDirectMessages: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -77,6 +79,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			this.queryService.generateSilencedUserQueryForNotes(query, me);
 			this.queryService.generateMutedUserQueryForNotes(query, me);
 			this.queryService.generateMutedNoteThreadQuery(query, me);
+			if (ps.excludeDirectMessages) excludeDirectMessages(query);
 			// Blocked check is conditionally-applied below.
 			// this.queryService.generateBlockedUserQueryForNotes(query, me);
 			// A renote can't mention a user, so it will never appear here anyway.

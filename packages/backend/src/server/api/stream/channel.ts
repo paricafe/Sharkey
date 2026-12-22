@@ -26,6 +26,10 @@ export abstract class Channel {
 		return this.connection.wsUser;
 	}
 
+	protected get token() {
+		return this.connection.token;
+	}
+
 	protected get userProfile() {
 		return this.connection.userProfile;
 	}
