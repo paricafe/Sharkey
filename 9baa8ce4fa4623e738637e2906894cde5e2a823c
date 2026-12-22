@@ -1,0 +1,51 @@
+packages/backend/test/unit/PariRecapAggregator.ts
+  581e1653980a5fb0 35-43
+packages/frontend-shared/js/recap/recap-stage.ts
+  581e1653980a5fb0 16,1051,1583,1629
+packages/backend/src/core/recap/recap-keywords.ts
+  581e1653980a5fb0 124
+packages/frontend-shared/js/recap/types.ts
+  581e1653980a5fb0 14-17,19
+packages/frontend-shared/js/recap/recap-poster-canvas.ts
+  581e1653980a5fb0 7,803
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "9baa8ce4fa4623e738637e2906894cde5e2a823c",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 27,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/tsconfig.json": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/recap/types.ts": {
+          "accepted_lines": 5
+        },
+        "packages/backend/test/unit/PariRecapAggregator.ts": {
+          "accepted_lines": 9
+        },
+        "packages/frontend-shared/js/recap/recap-poster-canvas.ts": {
+          "accepted_lines": 2
+        },
+        "packages/frontend-shared/js/recap/recap-stage.ts": {
+          "accepted_lines": 8
+        },
+        "packages/backend/src/core/recap/recap-keywords.ts": {
+          "accepted_lines": 1
+        }
+      }
+    }
+  }
+}
