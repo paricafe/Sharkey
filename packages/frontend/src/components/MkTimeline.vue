@@ -90,6 +90,7 @@ const panelVisible = inject(DI.timelinePanelVisible, null);
 const GLOBAL_OFFSCREEN_DISCONNECT_MS = 5000;
 let globalOffscreenTimer: number | null = null;
 let pausedByOffscreen = false;
+let hasActivatedOnce = panelVisible == null || panelVisible.value;
 
 let tlNotesCount = 0;
 
@@ -296,7 +297,7 @@ function updatePaginationQuery() {
 	if (endpoint && query) {
 		paginationQuery.value = {
 			endpoint: endpoint,
-			limit: 10,
+			limit: 20,
 			params: query,
 		};
 	} else {
@@ -329,6 +330,11 @@ function syncGlobalOffscreenGate() {
 function refreshEndpointAndChannel() {
 	clearGlobalOffscreenTimer();
 	pausedByOffscreen = false;
+	if (!hasActivatedOnce) {
+		disconnectChannel();
+		paginationQuery.value = null;
+		return;
+	}
 	if (!prefer.s.disableStreamingTimeline) {
 		disconnectChannel();
 		if (panelVisible != null && !panelVisible.value && props.src === 'global') {
@@ -342,17 +348,26 @@ function refreshEndpointAndChannel() {
 }
 
 if (panelVisible != null) {
-	watch(panelVisible, () => {
+	watch(panelVisible, (visible) => {
+		if (visible && !hasActivatedOnce) {
+			hasActivatedOnce = true;
+			refreshEndpointAndChannel();
+			return;
+		}
 		syncGlobalOffscreenGate();
 	});
 }
 
 // デッキのリストカラムでwithRenotesを変更した場合に自動的に更新されるようにさせる
 // IDが切り替わったら切り替え先のTLを表示させたい
-watch(() => [props.list, props.antenna, props.channel, props.role, props.withRenotes], refreshEndpointAndChannel);
+watch(() => [props.list, props.antenna, props.channel, props.role, props.withRenotes, props.withReplies, props.onlyFiles, props.withBots], refreshEndpointAndChannel);
 
 // withSensitiveはクライアントで完結する処理のため、単にリロードするだけでOK
-watch(() => props.withSensitive, reloadTimeline);
+watch(() => props.withSensitive, () => {
+	if (hasActivatedOnce) {
+		void reloadTimeline();
+	}
+});
 
 // 初回表示用
 refreshEndpointAndChannel();

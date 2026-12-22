@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:leaveActiveClass="prefer.s.animation ? $style.transition_fade_leaveActive : ''"
 	:enterFromClass="prefer.s.animation ? $style.transition_fade_enterFrom : ''"
 	:leaveToClass="prefer.s.animation ? $style.transition_fade_leaveTo : ''"
-	mode="out-in"
+	:mode="prefer.s.animation && visibility === 'visible' ? 'out-in' : undefined"
 >
 	<MkLoading v-if="fetching"/>
 
@@ -20,37 +20,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div v-else ref="rootEl" class="_gaps">
-		<div v-show="pagination.reversed && more" key="_more_">
-			<MkButton v-if="!moreFetching" v-appear="(enableInfiniteScroll && !props.disableAutoLoad) ? appearFetchMoreAhead : null" :class="$style.more" :wait="moreFetching" primary rounded @click="fetchMoreAhead">
-				{{ i18n.ts.loadMore }}
+		<div v-if="pagination.reversed" v-show="more" key="_more_ahead_" :class="$style.moreWrap">
+			<div
+				v-if="canAutoFetch"
+				:key="newestCursorKey"
+				v-appear="appearFetchMoreAhead"
+				:class="$style.sentinel"
+				aria-hidden="true"
+			/>
+			<MkButton :class="$style.more" :wait="moreFetching" primary rounded @click="onManualFetchMoreAhead">
+				<span :class="{ [$style.moreLabelHidden]: moreFetching }">{{ fetchMoreFailed ? i18n.ts.retry : i18n.ts.loadMore }}</span>
+				<span v-if="moreFetching" :class="$style.moreSpinner"><MkLoading :em="true" :colored="false"/></span>
 			</MkButton>
-			<MkLoading v-else/>
 		</div>
 		<slot :items="Array.from(items.values()) as PageItem[]" :fetching="fetching || moreFetching"></slot>
-		<div v-show="!pagination.reversed && more" key="_more_">
-			<MkButton v-if="!moreFetching" v-appear="(enableInfiniteScroll && !props.disableAutoLoad) ? appearFetchMore : null" :class="$style.more" :wait="moreFetching" primary rounded @click="fetchMore">
-				{{ i18n.ts.loadMore }}
+		<div v-if="!pagination.reversed" v-show="more" key="_more_" :class="$style.moreWrap">
+			<div
+				v-if="canAutoFetch"
+				:key="oldestCursorKey"
+				v-appear="appearFetchMore"
+				:class="$style.sentinel"
+				aria-hidden="true"
+			/>
+			<MkButton :class="$style.more" :wait="moreFetching" primary rounded @click="onManualFetchMore">
+				<span :class="{ [$style.moreLabelHidden]: moreFetching }">{{ fetchMoreFailed ? i18n.ts.retry : i18n.ts.loadMore }}</span>
+				<span v-if="moreFetching" :class="$style.moreSpinner"><MkLoading :em="true" :colored="false"/></span>
 			</MkButton>
-			<MkLoading v-else/>
 		</div>
 	</div>
 </Transition>
 </template>
 
 <script lang="ts">
-import { computed, isRef, nextTick, onActivated, onBeforeMount, onBeforeUnmount, onDeactivated, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, isRef, nextTick, onActivated, onBeforeMount, onBeforeUnmount, onDeactivated, ref, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
 import { onScrollTop, isHeadVisible, getBodyScrollHeight, getScrollContainer, onScrollBottom, scrollToBottom, scrollInContainer, isTailVisible } from '@@/js/scroll.js';
 import type { ComputedRef, Ref } from 'vue';
 import type { MisskeyEntity } from '@/types/date-separated-list.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { deepEqual } from '@/utility/deep-equal.js';
+import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 
 const SECOND_FETCH_LIMIT = 30;
 const TOLERANCE = 16;
-const APPEAR_MINIMUM_INTERVAL = 600;
+const APPEAR_MINIMUM_INTERVAL = 400;
 
 export type Paging<E extends keyof Misskey.Endpoints = keyof Misskey.Endpoints> = {
 	endpoint: E;
@@ -72,6 +88,7 @@ export type Paging<E extends keyof Misskey.Endpoints = keyof Misskey.Endpoints> 
 };
 
 type MisskeyEntityMap = Map<string, MisskeyEntity>;
+type SignatureValue = string | number | boolean | null | SignatureValue[] | { [key: string]: SignatureValue };
 
 function arrayToEntries(entities: MisskeyEntity[]): [string, MisskeyEntity][] {
 	return entities.map(en => [en.id, en]);
@@ -79,6 +96,30 @@ function arrayToEntries(entities: MisskeyEntity[]): [string, MisskeyEntity][] {
 
 function concatMapWithArray(map: MisskeyEntityMap, entities: MisskeyEntity[]): MisskeyEntityMap {
 	return new Map([...map, ...arrayToEntries(entities)]);
+}
+
+function normalizeSignatureValue(value: unknown): SignatureValue {
+	if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+		return value;
+	}
+	if (Array.isArray(value)) {
+		return value.map(item => (item === undefined ? null : normalizeSignatureValue(item)));
+	}
+	if (value instanceof Map) {
+		const out: { [key: string]: SignatureValue } = {};
+		for (const [k, v] of value.entries()) {
+			if (v !== undefined) out[String(k)] = normalizeSignatureValue(v);
+		}
+		return out;
+	}
+	if (typeof value === 'object') {
+		const out: { [key: string]: SignatureValue } = {};
+		for (const [k, v] of Object.entries(value)) {
+			if (v !== undefined) out[k] = normalizeSignatureValue(v);
+		}
+		return out;
+	}
+	return String(value);
 }
 
 </script>
@@ -90,7 +131,7 @@ const props = withDefaults(defineProps<{
 	disableAutoLoad?: boolean;
 	displayLimit?: number;
 }>(), {
-	displayLimit: 20,
+	displayLimit: 60,
 });
 
 type PageItem = Misskey.Endpoints[E]['res'] extends (infer T)[] ? T : MisskeyEntity;
@@ -106,41 +147,67 @@ const emit = defineEmits<{
 }>();
 
 const rootEl = useTemplateRef('rootEl');
+const panelVisible = inject(DI.timelinePanelVisible, null);
+const isPanelVisible = computed(() => panelVisible == null || panelVisible.value);
 
-// 遡り中かどうか
 const backed = ref(false);
-
 const scrollRemove = ref<(() => void) | null>(null);
-
-/**
- * 表示するアイテムのソース
- * 最新が0番目
- */
 const items = ref<MisskeyEntityMap>(new Map());
-
-/**
- * タブが非アクティブなどの場合に更新を貯めておく
- * 最新が0番目
- */
 const queue = ref<MisskeyEntityMap>(new Map());
-
-/**
- * 初期化中かどうか（trueならMkLoadingで全て隠す）
- */
 const fetching = ref(true);
-
 const moreFetching = ref(false);
+const fetchMoreFailed = ref(false);
 const more = ref(false);
 const preventAppearFetchMore = ref(false);
 const preventAppearFetchMoreTimer = ref<number | null>(null);
+const reversedAutoHold = ref(false);
+let reversedToBottomTimer: number | null = null;
+let reversedHoldTimer: number | null = null;
 const isBackTop = ref(false);
+let lastKnownAtHead = true;
+let detachHeadScrollTracker: (() => void) | null = null;
 const empty = computed(() => items.value.size === 0);
 const error = ref(false);
 const {
 	enableInfiniteScroll,
 } = prefer.r;
 
-const scrollableElement = computed(() => rootEl.value ? getScrollContainer(rootEl.value) : window.document.body);
+let requestGeneration = 0;
+let requestController: AbortController | null = null;
+let pendingInitItems: MisskeyEntity[] = [];
+let lastPaginationSignature: SignatureValue | null = null;
+
+const scrollableElement = computed(() => rootEl.value ? getScrollContainer(rootEl.value) : null);
+
+function getOldestId(): string | undefined {
+	let oldest: string | undefined;
+	for (const id of items.value.keys()) {
+		if (oldest === undefined || id < oldest) oldest = id;
+	}
+	return oldest;
+}
+
+function getNewestId(): string | undefined {
+	let newest: string | undefined;
+	for (const id of items.value.keys()) {
+		if (newest === undefined || id > newest) newest = id;
+	}
+	return newest;
+}
+
+const oldestCursorKey = computed(() => `${getOldestId() ?? ''}:${items.value.size}`);
+const newestCursorKey = computed(() => `${getNewestId() ?? ''}:${items.value.size}`);
+const canAutoFetch = computed(() => (
+	enableInfiniteScroll.value
+	&& !props.disableAutoLoad
+	&& isPanelVisible.value
+	&& more.value
+	&& !fetching.value
+	&& !moreFetching.value
+	&& !fetchMoreFailed.value
+	&& !preventAppearFetchMore.value
+	&& !(props.pagination.reversed && reversedAutoHold.value)
+));
 
 const visibility = useDocumentVisibility();
 
@@ -148,15 +215,14 @@ let isPausingUpdate = false;
 let timerForSetPause: number | null = null;
 const BACKGROUND_PAUSE_WAIT_SEC = 10;
 
-// 先頭が表示されているかどうかを検出
-// https://qiita.com/mkataigi/items/0154aefd2223ce23398e
 const scrollObserver = ref<IntersectionObserver>();
 
 watch([() => props.pagination.reversed, scrollableElement], () => {
 	if (scrollObserver.value) scrollObserver.value.disconnect();
+	if (typeof IntersectionObserver !== 'function') return;
 
 	scrollObserver.value = new IntersectionObserver(entries => {
-		backed.value = entries[0].isIntersecting;
+		if (entries.length > 0) backed.value = entries[0].isIntersecting;
 	}, {
 		root: scrollableElement.value,
 		rootMargin: props.pagination.reversed ? '-100% 0px 100% 0px' : '100% 0px -100% 0px',
@@ -164,10 +230,33 @@ watch([() => props.pagination.reversed, scrollableElement], () => {
 	});
 }, { immediate: true });
 
-watch(rootEl, () => {
+function updateLastKnownHead(): void {
+	if (!rootEl.value || !rootEl.value.isConnected) return;
+	lastKnownAtHead = (props.pagination.reversed ? isTailVisible : isHeadVisible)(rootEl.value, TOLERANCE);
+}
+
+function bindHeadScrollTracker(): void {
+	detachHeadScrollTracker?.();
+	detachHeadScrollTracker = null;
+	if (!rootEl.value || !rootEl.value.isConnected) return;
+	updateLastKnownHead();
+	const target = getScrollContainer(rootEl.value) ?? window;
+	target.addEventListener('scroll', updateLastKnownHead, { passive: true });
+	detachHeadScrollTracker = () => {
+		target.removeEventListener('scroll', updateLastKnownHead);
+	};
+}
+
+watch([rootEl, () => props.pagination.reversed], () => {
 	scrollObserver.value?.disconnect();
 	nextTick(() => {
-		if (rootEl.value) scrollObserver.value?.observe(rootEl.value);
+		if (rootEl.value) {
+			scrollObserver.value?.observe(rootEl.value);
+			bindHeadScrollTracker();
+		} else {
+			detachHeadScrollTracker?.();
+			detachHeadScrollTracker = null;
+		}
 	});
 });
 
@@ -184,8 +273,26 @@ watch([backed, rootEl], () => {
 	}
 });
 
-// パラメータに何らかの変更があった際、再読込したい（チャンネル等のIDが変わったなど）
-watch(() => [props.pagination.endpoint, props.pagination.params], init, { deep: true });
+function getActualValue<T>(input: T | Ref<T> | undefined, defaultValue: T) : T {
+	if (!input) return defaultValue;
+	if (isRef(input)) return input.value;
+	return input;
+}
+
+function buildPaginationSignature(): SignatureValue {
+	return normalizeSignatureValue({
+		endpoint: props.pagination.endpoint,
+		params: getActualValue<Paging['params']>(props.pagination.params, {}) ?? {},
+	});
+}
+
+watch(() => [props.pagination.endpoint, props.pagination.params], () => {
+	const nextSignature = buildPaginationSignature();
+	if (lastPaginationSignature !== null && deepEqual(nextSignature, lastPaginationSignature)) {
+		return;
+	}
+	void init();
+}, { deep: true });
 
 watch(queue, (a, b) => {
 	if (a.size === 0 && b.size === 0) return;
@@ -197,41 +304,95 @@ watch(error, (n, o) => {
 	emit('status', n);
 });
 
-function getActualValue<T>(input: T | Ref<T> | undefined, defaultValue: T) : T {
-	if (!input) return defaultValue;
-	if (isRef(input)) return input.value;
-	return input;
+function clearAppearCooldown(): void {
+	if (preventAppearFetchMoreTimer.value != null) {
+		window.clearTimeout(preventAppearFetchMoreTimer.value);
+		preventAppearFetchMoreTimer.value = null;
+	}
+	preventAppearFetchMore.value = false;
+}
+
+function clearReversedHoldTimers(): void {
+	if (reversedToBottomTimer != null) {
+		window.clearTimeout(reversedToBottomTimer);
+		reversedToBottomTimer = null;
+	}
+	if (reversedHoldTimer != null) {
+		window.clearTimeout(reversedHoldTimer);
+		reversedHoldTimer = null;
+	}
 }
 
 async function init(): Promise<void> {
+	lastPaginationSignature = buildPaginationSignature();
+	const generation = ++requestGeneration;
+	requestController?.abort();
+	const controller = new AbortController();
+	requestController = controller;
+
+	clearAppearCooldown();
+	clearReversedHoldTimers();
+	reversedAutoHold.value = Boolean(props.pagination.reversed);
+	pendingInitItems = [];
 	items.value = new Map();
 	queue.value = new Map();
+	moreFetching.value = false;
+	fetchMoreFailed.value = false;
+	more.value = false;
+	error.value = false;
+	lastKnownAtHead = true;
 	fetching.value = true;
+
 	const params = getActualValue<Paging['params']>(props.pagination.params, {});
 	await misskeyApi<MisskeyEntity[]>(props.pagination.endpoint, {
 		...params,
-		limit: props.pagination.limit ?? 10,
+		limit: props.pagination.limit || 10,
 		allowPartial: true,
-	}).then(res => {
+	}, undefined, controller.signal).then(res => {
+		if (generation !== requestGeneration) return;
+
 		for (let i = 0; i < res.length; i++) {
 			const item = res[i];
 			if (i === 3) item._shouldInsertAd_ = true;
 		}
 
-		if (res.length === 0 || props.pagination.noPaging) {
-			concatItems(res);
-			more.value = false;
-		} else {
-			if (props.pagination.reversed) moreFetching.value = true;
-			concatItems(res);
-			more.value = true;
+		const fetchedIds = new Set(res.map(item => item.id));
+		let oldestFetchedId: string | undefined;
+		for (const item of res) {
+			if (oldestFetchedId === undefined || item.id < oldestFetchedId) {
+				oldestFetchedId = item.id;
+			}
 		}
+		const liveBuffered = pendingInitItems.filter(item => (
+			!fetchedIds.has(item.id)
+			&& (props.pagination.reversed || oldestFetchedId === undefined || item.id > oldestFetchedId)
+		));
+		pendingInitItems = [];
 
+		items.value = new Map([...arrayToEntries(liveBuffered), ...arrayToEntries(res)]);
+		more.value = !(res.length === 0 || props.pagination.noPaging);
 		error.value = false;
 		fetching.value = false;
 
 		emit('init');
-	}, err => {
+
+		if (props.pagination.reversed) {
+			nextTick(() => {
+				if (generation !== requestGeneration) return;
+				reversedToBottomTimer = window.setTimeout(() => {
+					reversedToBottomTimer = null;
+					if (generation === requestGeneration && rootEl.value) toBottom();
+				}, 800);
+				reversedHoldTimer = window.setTimeout(() => {
+					reversedHoldTimer = null;
+					if (generation === requestGeneration) reversedAutoHold.value = false;
+				}, 2000);
+			});
+		}
+	}, () => {
+		if (generation !== requestGeneration) return;
+		pendingInitItems = [];
+		reversedAutoHold.value = false;
 		error.value = true;
 		fetching.value = false;
 	});
@@ -243,19 +404,26 @@ const reload = (): Promise<void> => {
 
 const fetchMore = async (): Promise<void> => {
 	if (!more.value || fetching.value || moreFetching.value || items.value.size === 0) return;
+	const generation = requestGeneration;
+	const controller = requestController ?? (requestController = new AbortController());
+	const params = getActualValue<Paging['params']>(props.pagination.params, {});
+	const offsetMode = getActualValue(props.pagination.offsetMode, false);
+	const prevSize = items.value.size;
+	const untilId = offsetMode ? undefined : getOldestId();
+	if (!offsetMode && untilId === undefined) return;
+
 	moreFetching.value = true;
-	try {
-		const params = getActualValue<Paging['params']>(props.pagination.params, {});
-		const offsetMode = getActualValue(props.pagination.offsetMode, false);
-		const res = await misskeyApi<MisskeyEntity[]>(props.pagination.endpoint, {
-			...params,
-			limit: SECOND_FETCH_LIMIT,
-			...(offsetMode ? {
-				offset: items.value.size,
-			} : {
-				untilId: Array.from(items.value.keys()).at(-1),
-			}),
-		});
+	await misskeyApi<MisskeyEntity[]>(props.pagination.endpoint, {
+		...params,
+		limit: SECOND_FETCH_LIMIT,
+		...(offsetMode ? {
+			offset: prevSize,
+		} : {
+			untilId,
+		}),
+	}, undefined, controller.signal).then(async res => {
+		if (generation !== requestGeneration) return;
+
 		for (let i = 0; i < res.length; i++) {
 			const item = res[i];
 			if (i === 10) item._shouldInsertAd_ = true;
@@ -278,81 +446,99 @@ const fetchMore = async (): Promise<void> => {
 			});
 		};
 
-		if (res.length === 0) {
-			if (props.pagination.reversed) {
-				await reverseConcat(res);
-				more.value = false;
-			} else {
-				items.value = concatMapWithArray(items.value, res);
-				more.value = false;
-			}
+		if (props.pagination.reversed) {
+			await reverseConcat(res);
 		} else {
-			if (props.pagination.reversed) {
-				await reverseConcat(res);
-				more.value = true;
-			} else {
-				items.value = concatMapWithArray(items.value, res);
-				more.value = true;
-			}
+			items.value = concatMapWithArray(items.value, res);
 		}
-	} finally {
-		moreFetching.value = false;
-	}
-};
 
-const fetchMoreAhead = async (): Promise<void> => {
-	if (!more.value || fetching.value || moreFetching.value || items.value.size === 0) return;
-	moreFetching.value = true;
-	const params = getActualValue<Paging['params']>(props.pagination.params, {});
-	const offsetMode = getActualValue(props.pagination.offsetMode, false);
-	await misskeyApi<MisskeyEntity[]>(props.pagination.endpoint, {
-		...params,
-		limit: SECOND_FETCH_LIMIT,
-		...(offsetMode ? {
-			offset: items.value.size,
-		} : {
-			sinceId: Array.from(items.value.keys()).at(-1),
-		}),
-	}).then(res => {
-		if (res.length === 0) {
-			items.value = concatMapWithArray(items.value, res);
-			more.value = false;
-		} else {
-			items.value = concatMapWithArray(items.value, res);
-			more.value = true;
-		}
+		if (generation !== requestGeneration) return;
+
+		const advanced = offsetMode || untilId == null
+			? items.value.size > prevSize
+			: res.some(item => item.id < untilId);
+		fetchMoreFailed.value = res.length > 0 && !advanced;
+		more.value = res.length > 0 && !props.pagination.noPaging;
 		moreFetching.value = false;
-	}, err => {
+		fetchMoreAppearTimeout();
+	}, () => {
+		if (generation !== requestGeneration) return;
+		fetchMoreFailed.value = true;
 		moreFetching.value = false;
 	});
 };
 
-/**
- * Appear（IntersectionObserver）によってfetchMoreが呼ばれる場合、
- * APPEAR_MINIMUM_INTERVALミリ秒以内に2回fetchMoreが呼ばれるのを防ぐ
- */
+const fetchMoreAhead = async (): Promise<void> => {
+	if (!more.value || fetching.value || moreFetching.value || items.value.size === 0) return;
+	const generation = requestGeneration;
+	const controller = requestController ?? (requestController = new AbortController());
+	const params = getActualValue<Paging['params']>(props.pagination.params, {});
+	const offsetMode = getActualValue(props.pagination.offsetMode, false);
+	const prevSize = items.value.size;
+	const sinceId = offsetMode ? undefined : getNewestId();
+	if (!offsetMode && sinceId === undefined) return;
+
+	moreFetching.value = true;
+	await misskeyApi<MisskeyEntity[]>(props.pagination.endpoint, {
+		...params,
+		limit: SECOND_FETCH_LIMIT,
+		...(offsetMode ? {
+			offset: prevSize,
+		} : {
+			sinceId,
+		}),
+	}, undefined, controller.signal).then(res => {
+		if (generation !== requestGeneration) return;
+		items.value = concatMapWithArray(items.value, res);
+		const advanced = offsetMode || sinceId == null
+			? items.value.size > prevSize
+			: res.some(item => item.id > sinceId);
+		fetchMoreFailed.value = res.length > 0 && !advanced;
+		more.value = res.length > 0 && !props.pagination.noPaging;
+		moreFetching.value = false;
+		fetchMoreAppearTimeout();
+	}, () => {
+		if (generation !== requestGeneration) return;
+		fetchMoreFailed.value = true;
+		moreFetching.value = false;
+	});
+};
+
+function onManualFetchMore(): Promise<void> {
+	fetchMoreFailed.value = false;
+	return fetchMore();
+}
+
+function onManualFetchMoreAhead(): Promise<void> {
+	fetchMoreFailed.value = false;
+	return fetchMoreAhead();
+}
+
 const fetchMoreApperTimeoutFn = (): void => {
 	preventAppearFetchMore.value = false;
 	preventAppearFetchMoreTimer.value = null;
 };
 const fetchMoreAppearTimeout = (): void => {
+	clearAppearCooldown();
 	preventAppearFetchMore.value = true;
 	preventAppearFetchMoreTimer.value = window.setTimeout(fetchMoreApperTimeoutFn, APPEAR_MINIMUM_INTERVAL);
 };
 
 const appearFetchMore = async (): Promise<void> => {
-	if (preventAppearFetchMore.value) return;
+	if (!canAutoFetch.value) return;
 	await fetchMore();
-	fetchMoreAppearTimeout();
 };
 
 const appearFetchMoreAhead = async (): Promise<void> => {
-	if (preventAppearFetchMore.value) return;
+	if (!canAutoFetch.value) return;
 	await fetchMoreAhead();
-	fetchMoreAppearTimeout();
 };
 
-const isHead = (): boolean => isBackTop.value || (props.pagination.reversed ? isTailVisible : isHeadVisible)(rootEl.value!, TOLERANCE);
+const isHead = (): boolean => {
+	if (isBackTop.value) return true;
+	if (!rootEl.value || !rootEl.value.isConnected) return lastKnownAtHead;
+	return (props.pagination.reversed ? isTailVisible : isHeadVisible)(rootEl.value, TOLERANCE);
+};
 
 watch(visibility, () => {
 	if (visibility.value === 'hidden') {
@@ -374,15 +560,18 @@ watch(visibility, () => {
 	}
 });
 
-/**
- * 最新のものとして1つだけアイテムを追加する
- * ストリーミングから降ってきたアイテムはこれで追加する
- * @param item アイテム
- */
 function prepend(item: MisskeyEntity): void {
+	if (fetching.value) {
+		if (!pendingInitItems.some(existing => existing.id === item.id)) {
+			pendingInitItems = [item, ...pendingInitItems];
+		}
+		return;
+	}
+	if (error.value) return;
+	if (items.value.has(item.id) || queue.value.has(item.id)) return;
+
 	if (items.value.size === 0) {
-		items.value.set(item.id, item);
-		fetching.value = false;
+		items.value = new Map([[item.id, item]]);
 		return;
 	}
 
@@ -392,29 +581,16 @@ function prepend(item: MisskeyEntity): void {
 	else prependQueue(item);
 }
 
-/**
- * 新着アイテムをitemsの先頭に追加し、displayLimitを適用する
- * @param newItems 新しいアイテムの配列
- */
 function unshiftItems(newItems: MisskeyEntity[]) {
+	if (newItems.length === 0) return;
 	const prevLength = items.value.size;
-	items.value = new Map([...arrayToEntries(newItems), ...items.value].slice(0, newItems.length + props.displayLimit));
-	// if we truncated, mark that there are more values to fetch
-	if (items.value.size < prevLength) more.value = true;
-}
-
-/**
- * 古いアイテムをitemsの末尾に追加し、displayLimitを適用する
- * @param oldItems 古いアイテムの配列
- */
-function concatItems(oldItems: MisskeyEntity[]) {
-	const prevLength = items.value.size;
-	items.value = new Map([...items.value, ...arrayToEntries(oldItems)].slice(0, oldItems.length + props.displayLimit));
-	// if we truncated, mark that there are more values to fetch
-	if (items.value.size < prevLength) more.value = true;
+	const cap = Math.max(props.displayLimit, newItems.length);
+	items.value = new Map([...arrayToEntries(newItems), ...items.value].slice(0, newItems.length + cap));
+	if (items.value.size < prevLength && !props.pagination.noPaging) more.value = true;
 }
 
 function executeQueue() {
+	if (queue.value.size === 0) return;
 	unshiftItems(Array.from(queue.value.values()));
 	queue.value = new Map();
 }
@@ -423,9 +599,6 @@ function prependQueue(newItem: MisskeyEntity) {
 	queue.value = new Map([[newItem.id, newItem], ...queue.value] as [string, MisskeyEntity][]);
 }
 
-/*
- * アイテムを末尾に追加する（使うの？）
- */
 const appendItem = (item: MisskeyEntity): void => {
 	items.value.set(item.id, item);
 };
@@ -445,40 +618,41 @@ const updateItem = (id: MisskeyEntity['id'], replacer: (old: MisskeyEntity) => M
 
 onActivated(() => {
 	isBackTop.value = false;
-});
-
-onDeactivated(() => {
-	isBackTop.value = props.pagination.reversed ? window.scrollY >= (rootEl.value ? rootEl.value.scrollHeight - window.innerHeight : 0) : window.scrollY === 0;
-});
-
-function toBottom() {
-	scrollToBottom(rootEl.value!);
-}
-
-onBeforeMount(() => {
-	init().then(() => {
-		if (props.pagination.reversed) {
-			nextTick(() => {
-				window.setTimeout(toBottom, 800);
-
-				// scrollToBottomでmoreFetchingボタンが画面外まで出るまで
-				// more = trueを遅らせる
-				window.setTimeout(() => {
-					moreFetching.value = false;
-				}, 2000);
-			});
-		}
+	nextTick(() => {
+		bindHeadScrollTracker();
 	});
 });
 
+onDeactivated(() => {
+	updateLastKnownHead();
+	detachHeadScrollTracker?.();
+	detachHeadScrollTracker = null;
+	isBackTop.value = lastKnownAtHead;
+});
+
+function toBottom() {
+	if (rootEl.value) scrollToBottom(rootEl.value);
+}
+
+onBeforeMount(() => {
+	void init();
+});
+
 onBeforeUnmount(() => {
+	requestGeneration += 1;
+	requestController?.abort();
+	requestController = null;
 	if (timerForSetPause) {
 		window.clearTimeout(timerForSetPause);
 		timerForSetPause = null;
 	}
-	if (preventAppearFetchMoreTimer.value) {
-		window.clearTimeout(preventAppearFetchMoreTimer.value);
-		preventAppearFetchMoreTimer.value = null;
+	clearAppearCooldown();
+	clearReversedHoldTimers();
+	detachHeadScrollTracker?.();
+	detachHeadScrollTracker = null;
+	if (scrollRemove.value) {
+		scrollRemove.value();
+		scrollRemove.value = null;
 	}
 	scrollObserver.value?.disconnect();
 });
@@ -506,8 +680,33 @@ defineExpose({
 	opacity: 0;
 }
 
+.moreWrap {
+	position: relative;
+}
+
+.sentinel {
+	width: 100%;
+	height: 0;
+	pointer-events: none;
+	overflow-anchor: none;
+}
+
 .more {
+	position: relative;
 	margin-left: auto;
 	margin-right: auto;
+}
+
+.moreLabelHidden {
+	visibility: hidden;
+}
+
+.moreSpinner {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
 }
 </style>

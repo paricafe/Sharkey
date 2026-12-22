@@ -154,8 +154,10 @@ export class FanoutTimelineEndpointService {
 				};
 			}
 
+			const MAX_PARTIAL_REDIS_BATCHES = 3;
 			const redisTimeline: MiNote[] = [];
 			let readFromRedis = 0;
+			let redisBatches = 0;
 			let lastSuccessfulRate = 1; // rateをキャッシュする？
 
 			while ((redisResultIds.length - readFromRedis) !== 0) {
@@ -166,15 +168,20 @@ export class FanoutTimelineEndpointService {
 				noteIds = redisResultIds.slice(readFromRedis, readFromRedis + countToGet);
 
 				readFromRedis += noteIds.length;
+				redisBatches += 1;
 
 				const gotFromDb = await this.getAndFilterFromDb(me, noteIds, filter, idCompare, ps.excludeDirectMessages === true);
 				redisTimeline.push(...gotFromDb);
 				lastSuccessfulRate = gotFromDb.length / noteIds.length;
 
-				if (ps.allowPartial ? redisTimeline.length !== 0 : redisTimeline.length >= ps.limit) {
+				if (redisTimeline.length >= ps.limit || (ps.allowPartial && redisTimeline.length !== 0 && redisBatches >= MAX_PARTIAL_REDIS_BATCHES)) {
 					// 十分Redisからとれた
 					return redisTimeline.slice(0, ps.limit);
 				}
+			}
+
+			if (ps.allowPartial && redisTimeline.length !== 0) {
+				return redisTimeline.slice(0, ps.limit);
 			}
 
 			// まだ足りない分はDBにフォールバック
