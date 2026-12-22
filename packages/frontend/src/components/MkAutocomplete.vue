@@ -166,7 +166,7 @@ type PropsType<T extends keyof CompleteInfo> = {
 	type: T;
 	q: CompleteInfo[T]['query'];
 	// なぜかわからないけど HTMLTextAreaElement | HTMLInputElement だと addEventListener/removeEventListenerがエラー
-	textarea: (HTMLTextAreaElement | HTMLInputElement) & HTMLElement;
+	textarea: HTMLElement;
 	close: () => void;
 	x: number;
 	y: number;

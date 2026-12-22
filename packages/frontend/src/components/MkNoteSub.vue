@@ -81,6 +81,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { submitNoteReaction } from '@/utility/note-reactions.js';
 import { computed, inject, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import * as config from '@@/js/config.js';
@@ -194,7 +195,6 @@ async function reply(viaKeyboard = false): Promise<void> {
 	await os.post({
 		reply: appearNote.value,
 		channel: appearNote.value.channel ?? undefined,
-		animation: !viaKeyboard,
 	});
 	focus();
 }
@@ -202,7 +202,7 @@ async function reply(viaKeyboard = false): Promise<void> {
 function react(): void {
 	pleaseLogin({ openOnRemote: pleaseLoginContext.value });
 	showMovedDialog();
-	if (appearNote.value.reactionAcceptance === 'likeOnly') {
+	if ((prefer.s.disableReactionsViewer || appearNote.value.reactionAcceptance === 'likeOnly')) {
 		sound.playMisskeySfx('reaction');
 
 		misskeyApi('notes/like', {
@@ -232,10 +232,7 @@ function react(): void {
 
 			sound.playMisskeySfx('reaction');
 
-			misskeyApi('notes/reactions/create', {
-				noteId: appearNote.value.id,
-				reaction: reaction,
-			});
+			submitNoteReaction(appearNote.value, reaction);
 			if (appearNote.value.text && appearNote.value.text.length > 100 && (Date.now() - new Date(appearNote.value.createdAt).getTime() < 1000 * 3)) {
 				claimAchievement('reactWithoutRead');
 			}
@@ -267,9 +264,7 @@ function like(): void {
 function undoReact(targetNote: Misskey.entities.Note): void {
 	const oldReaction = targetNote.myReaction;
 	if (!oldReaction) return;
-	misskeyApi('notes/reactions/delete', {
-		noteId: targetNote.id,
-	});
+	submitNoteReaction(targetNote, null);
 }
 
 function undoRenote() : void {

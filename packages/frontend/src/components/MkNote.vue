@@ -111,7 +111,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
 				</bdi>
 			</div>
-			<MkReactionsViewer v-if="appearNote.reactionAcceptance !== 'likeOnly'" style="margin-top: 6px;" :note="appearNote" :maxNumber="16" @click.stop @mockUpdateMyReaction="emitUpdReaction">
+			<MkReactionsViewer v-if="!prefer.s.disableReactionsViewer && appearNote.reactionAcceptance !== 'likeOnly'" style="margin-top: 6px;" :note="appearNote" :maxNumber="16" @click.stop @mockUpdateMyReaction="emitUpdReaction">
 				<template #more>
 					<MkA :to="`/notes/${appearNote.id}/reactions`" :class="[$style.reactionOmitted]">{{ i18n.ts.more }}</MkA>
 				</template>
@@ -147,15 +147,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>
 					<i class="ph-quotes ph-bold ph-lg"></i>
 				</button>
-				<button v-if="appearNote.myReaction == null && appearNote.reactionAcceptance !== 'likeOnly'" ref="likeButton" :class="$style.footerButton" class="_button" @click.stop @click="like()">
+				<button v-if="prefer.s.enableFallbackReactButton && appearNote.myReaction == null && !prefer.s.disableReactionsViewer && appearNote.reactionAcceptance !== 'likeOnly'" ref="likeButton" :class="$style.footerButton" class="_button" @click.stop @click="like()">
 					<i class="ph-heart ph-bold ph-lg"></i>
 				</button>
 				<button ref="reactButton" :class="$style.footerButton" class="_button" @click="toggleReact()" @click.stop>
-					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
+					<i v-if="(prefer.s.disableReactionsViewer || appearNote.reactionAcceptance === 'likeOnly') && appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
 					<i v-else-if="appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
-					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
+					<i v-else-if="(prefer.s.disableReactionsViewer || appearNote.reactionAcceptance === 'likeOnly')" class="ti ti-heart"></i>
 					<i v-else class="ph-smiley ph-bold ph-lg"></i>
-					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.reactionCount) }}</p>
+					<p v-if="((prefer.s.disableReactionsViewer || appearNote.reactionAcceptance === 'likeOnly') || prefer.s.showReactionsCount) && appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.reactionCount) }}</p>
 				</button>
 				<button v-if="prefer.s.showClipButtonInNoteFooter" ref="clipButton" :class="$style.footerButton" class="_button" @click.stop="clip()">
 					<i class="ti ti-paperclip"></i>
@@ -173,6 +173,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { submitNoteReaction } from '@/utility/note-reactions.js';
 import { computed, inject, ref, useTemplateRef, watch, provide } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
@@ -250,7 +251,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 
-const inChannel = inject('inChannel', null);
+const inChannel = inject<Readonly<import('vue').Ref<boolean>> | null>('inChannel', null);
 const currentClip = inject<Ref<Misskey.entities.Clip> | null>('currentClip', null);
 
 const note = ref(deepClone(props.note));
@@ -289,7 +290,7 @@ const translating = ref(false);
 const showTicker = (prefer.s.instanceTicker === 'always') || (prefer.s.instanceTicker === 'remote' && appearNote.value.user.instance);
 const canRenote = computed(() => ['public', 'home'].includes(appearNote.value.visibility) || (appearNote.value.visibility === 'followers' && appearNote.value.userId === $i?.id));
 const renoteCollapsed = ref(
-	prefer.s.collapseRenotes && isRenote && (
+	prefer.s.collapseEverything || (prefer.s.alwaysCollapseRenotes && isRenote) || prefer.s.collapseRenotes && isRenote && (
 		($i && ($i.id === note.value.userId || $i.id === appearNote.value.userId)) || // `||` must be `||`! See https://github.com/misskey-dev/misskey/issues/13131
 		(appearNote.value.myReaction != null) ||
 		(appearNote.value.isFavorited) ||
@@ -368,10 +369,7 @@ setupNoteViewInterruptors(note, isDeleted);
 
 provide(DI.mfmEmojiReactCallback, (reaction) => {
 	sound.playMisskeySfx('reaction');
-	misskeyApi('notes/reactions/create', {
-		noteId: appearNote.value.id,
-		reaction: reaction,
-	});
+	submitNoteReaction(appearNote.value, reaction);
 });
 
 if (props.mock) {
@@ -433,7 +431,7 @@ if (!props.mock) {
 		});
 	});
 
-	if (appearNote.value.reactionAcceptance === 'likeOnly') {
+	if ((prefer.s.disableReactionsViewer || appearNote.value.reactionAcceptance === 'likeOnly')) {
 		useTooltip(reactButton, async (showing) => {
 			const reactions = await misskeyApiGet('notes/reactions', {
 				noteId: appearNote.value.id,
@@ -494,7 +492,7 @@ function renote(visibility: Visibility, localOnly: boolean = false) {
 				appearNote.value.isRenoted = true;
 			}).finally(() => { renoting = false; });
 		}
-	} else if (!appearNote.value.channel || appearNote.value.channel.allowRenoteToExternal) {
+	} else {
 		const el = renoteButton.value as HTMLElement | null | undefined;
 		if (el) {
 			const rect = el.getBoundingClientRect();
@@ -617,7 +615,7 @@ function like(): void {
 function react(viaKeyboard = false): void {
 	pleaseLogin({ openOnRemote: pleaseLoginContext.value });
 	showMovedDialog();
-	if (appearNote.value.reactionAcceptance === 'likeOnly') {
+	if ((prefer.s.disableReactionsViewer || appearNote.value.reactionAcceptance === 'likeOnly')) {
 		sound.playMisskeySfx('reaction');
 
 		if (props.mock) {
@@ -656,10 +654,7 @@ function react(viaKeyboard = false): void {
 				return;
 			}
 
-			misskeyApi('notes/reactions/create', {
-				noteId: appearNote.value.id,
-				reaction: reaction,
-			});
+			submitNoteReaction(appearNote.value, reaction);
 			if (appearNote.value.text && appearNote.value.text.length > 100 && (Date.now() - new Date(appearNote.value.createdAt).getTime() < 1000 * 3)) {
 				claimAchievement('reactWithoutRead');
 			}
@@ -678,9 +673,7 @@ function undoReact(targetNote: Misskey.entities.Note): void {
 		return;
 	}
 
-	misskeyApi('notes/reactions/delete', {
-		noteId: targetNote.id,
-	});
+	submitNoteReaction(targetNote, null);
 }
 
 function undoRenote(note) : void {

@@ -6,7 +6,7 @@ Small label that displays the name and icon of an instance.
 -->
 
 <template>
-<div :class="$style.root" :style="themeColorStyle">
+<div :class="$style.root" :style="themeColorStyle" @click.stop="onClick">
 	<img v-if="faviconUrl" :class="$style.icon" :src="faviconUrl"/>
 	<div :class="$style.name">{{ instanceName }}</div>
 </div>
@@ -15,6 +15,8 @@ Small label that displays the name and icon of an instance.
 <script lang="ts" setup>
 import { instanceName as localInstanceName } from '@@/js/config.js';
 import { computed } from 'vue';
+import { prefer } from '@/preferences.js';
+import { pageWindow } from '@/os.js';
 import type { CSSProperties } from 'vue';
 import { instance as localInstance } from '@/instance.js';
 import { getProxiedImageUrlNullable } from '@/utility/media-proxy.js';
@@ -28,6 +30,16 @@ const props = defineProps<{
 	}
 }>();
 
+const emit = defineEmits<{ click: [event: MouseEvent] }>();
+
+function onClick(event: MouseEvent) {
+	if (prefer.s.clickToShowInstanceTickerWindow) {
+		pageWindow(props.host ? `/instance-info/${props.host}` : '/about');
+	} else {
+		emit('click', event);
+	}
+}
+
 // if no instance data is given, this is for the local instance
 const instanceName = computed(() => props.host == null ? localInstanceName : props.instance?.name ?? props.host);
 
@@ -35,7 +47,7 @@ const faviconUrl = computed(() => {
 	let imageSrc: string | null = null;
 	if (props.host == null) {
 		if (localInstance.iconUrl == null) {
-			return '/favicon.ico';
+			return '/static-assets/icons/shweet.png';
 		} else {
 			imageSrc = localInstance.iconUrl;
 		}

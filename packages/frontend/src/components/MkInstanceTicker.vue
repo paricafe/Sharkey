@@ -4,13 +4,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root" :style="themeColorStyle">
+<div :class="$style.root" :style="[themeColorStyle, { cursor: prefer.s.clickToShowInstanceTickerWindow ? 'pointer' : undefined }]" @click="openInstance">
 	<img v-if="faviconUrl" :class="$style.icon" :src="faviconUrl"/>
 	<div :class="$style.name">{{ instanceName }}</div>
 </div>
 </template>
 
 <script lang="ts" setup>
+import { prefer } from '@/preferences.js';
+import { pageWindow } from '@/os.js';
 import { computed } from 'vue';
 import { instanceName as localInstanceName } from '@@/js/config.js';
 import type { CSSProperties } from 'vue';
@@ -33,7 +35,7 @@ const faviconUrl = computed(() => {
 	let imageSrc: string | null = null;
 	if (props.host == null) {
 		if (localInstance.iconUrl == null) {
-			return '/favicon.ico';
+			return '/static-assets/icons/shweet.png';
 		} else {
 			imageSrc = localInstance.iconUrl;
 		}
@@ -49,6 +51,11 @@ const themeColorStyle = computed<CSSProperties>(() => {
 		background: `linear-gradient(90deg, ${themeColor}, ${themeColor}00)`,
 	};
 });
+function openInstance(event: MouseEvent) {
+	if (!prefer.s.clickToShowInstanceTickerWindow) return;
+	event.stopPropagation();
+	pageWindow(props.host ? `/instance-info/${props.host}` : '/about');
+}
 </script>
 
 <style lang="scss" module>

@@ -34,7 +34,6 @@ import MkPostForm from '@/components/MkPostForm.vue';
 const props = withDefaults(defineProps<PostFormProps & {
 	fixed?: boolean;
 	autofocus?: boolean;
-	editId?: Misskey.entities.Note['id'];
 }>(), {
 	initialLocalOnly: undefined,
 	editId: undefined,

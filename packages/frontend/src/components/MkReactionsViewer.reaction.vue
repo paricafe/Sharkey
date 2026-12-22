@@ -18,6 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { submitNoteReaction } from '@/utility/note-reactions.js';
 import { computed, inject, onMounted, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { getUnicodeEmoji } from '@@/js/emojilist.js';
@@ -80,16 +81,7 @@ async function toggleReaction() {
 			return;
 		}
 
-		misskeyApi('notes/reactions/delete', {
-			noteId: props.note.id,
-		}).then(() => {
-			if (oldReaction !== props.reaction) {
-				misskeyApi('notes/reactions/create', {
-					noteId: props.note.id,
-					reaction: props.reaction,
-				});
-			}
-		});
+		submitNoteReaction(props.note, oldReaction === props.reaction ? null : props.reaction);
 	} else {
 		if (prefer.s.confirmOnReact) {
 			const confirm = await os.confirm({
@@ -107,10 +99,7 @@ async function toggleReaction() {
 			return;
 		}
 
-		misskeyApi('notes/reactions/create', {
-			noteId: props.note.id,
-			reaction: props.reaction,
-		});
+		submitNoteReaction(props.note, props.reaction);
 		if (props.note.text && props.note.text.length > 100 && (Date.now() - new Date(props.note.createdAt).getTime() < 1000 * 3)) {
 			claimAchievement('reactWithoutRead');
 		}
@@ -170,7 +159,7 @@ if (!mock) {
 			reaction: props.reaction,
 			users,
 			count: props.count,
-			targetElement: buttonEl.value,
+			targetElement: buttonEl.value!,
 		}, {
 			closed: () => dispose(),
 		});

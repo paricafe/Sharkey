@@ -18,10 +18,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div :class="$style.info">
 		<div v-if="mock">
-			<MkTime :time="note.createdAt" colored/>
+			<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 		</div>
 		<MkA v-else :to="notePage(note)">
-			<MkTime :time="note.createdAt" colored/>
+			<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 		</MkA>
 		<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="i18n.ts._visibility[note.visibility]">
 			<i v-if="note.visibility === 'home'" class="ti ti-home"></i>
@@ -36,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { prefer } from '@/preferences.js';
 import { inject, shallowRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
@@ -45,6 +46,7 @@ import { getNoteVersionsMenu } from '@/utility/get-note-versions-menu.js';
 import { popupMenu } from '@/os.js';
 import { DI } from '@/di.js';
 
+const hoverTime = shallowRef(false);
 const props = defineProps<{
 	note: Misskey.entities.Note & {
 		isSchedule?: boolean

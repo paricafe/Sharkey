@@ -72,7 +72,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<div :class="[$style.textOuter, { [$style.withCw]: useCw }]">
 		<div v-if="channel" :class="$style.colorBar" :style="{ background: channel.color }"></div>
-		<textarea ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-cy-post-form-text dir="auto" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"/>
+		<MkPostFormEmojiEditor
+			v-if="renderEmojiInPostForm"
+			ref="emojiEditorEl"
+			v-model="text"
+			:class="[$style.text]"
+			:disabled="posting || posted"
+			:readonly="textAreaReadOnly"
+			:placeholder="placeholder"
+			data-cy-post-form-text dir="auto"
+			@keydown="onKeydown"
+			@keyup="onKeyup"
+			@paste="onPaste"
+			@compositionupdate="onCompositionUpdate"
+			@compositionend="onCompositionEnd"
+		/>
+		<textarea v-else ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-cy-post-form-text dir="auto" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"/>
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
@@ -95,7 +110,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div :class="$style.footerRight">
 			<button v-tooltip="i18n.ts.previewNoteText" class="_button" :class="[$style.footerButton, { [$style.previewButtonActive]: showPreview }]" @click="showPreview = !showPreview"><i class="ti ti-eye"></i></button>
-			<button v-tooltip="'MFM Cheatsheet'" class="_button" :class="$style.footerButton" @click="MFMWindow"><i class="ph-notebook ph-bold ph-lg"></i></button>
+			<button v-if="prefer.s.enableUndoClearPostForm && (text || clearedText)" v-tooltip="text ? i18n.ts.clearPostForm : i18n.ts.undoPostForm" class="_button" :class="$style.footerButton" @click="toggleClearedText"><i :class="text ? 'ti ti-eraser' : 'ti ti-arrow-back-up'"></i></button>
+			<button v-if="prefer.s.enableMFMCheatsheet" v-tooltip="'MFM Cheatsheet'" class="_button" :class="$style.footerButton" @click="MFMWindow"><i class="ph-notebook ph-bold ph-lg"></i></button>
 			<!--<button v-tooltip="i18n.ts.more" class="_button" :class="$style.footerButton" @click="showingOptions = !showingOptions"><i class="ti ti-dots"></i></button>-->
 		</div>
 	</footer>
@@ -106,9 +122,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { inject, watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, toRaw } from 'vue';
+import { onBeforeUnmount, inject, watch, nextTick, onMounted, defineAsyncComponent, provide, shallowRef, ref, computed, useTemplateRef, toRaw } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
+import MkPostFormEmojiEditor, { type PostFormEmojiEditorHandle } from '@/components/MkPostFormEmojiEditor.vue';
 import insertTextAtCursor from 'insert-text-at-cursor';
 import { toASCII } from 'punycode.js';
 import { url } from '@@/js/config.js';
@@ -127,6 +144,7 @@ import { erase, unique } from '@/utility/array.js';
 import { extractMentions, type MfmMention } from '@/utility/extract-mentions.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
+import { createSubmissionIdempotencyTracker, isIdempotencyKeyTerminalError } from '@@/js/network.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { selectFiles } from '@/utility/select-file.js';
 import { store } from '@/store.js';
@@ -147,6 +165,7 @@ import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { DI } from '@/di.js';
 
+const submissionIdempotency = createSubmissionIdempotencyTracker();
 const $i = ensureSignin();
 
 const modal = inject(DI.inModal, false);
@@ -155,7 +174,6 @@ const props = withDefaults(defineProps<PostFormProps & {
 	fixed?: boolean;
 	autofocus?: boolean;
 	freezeAfterPosted?: boolean;
-	editId?: Misskey.entities.Note['id'];
 	mock?: boolean;
 }>(), {
 	initialVisibleUsers: () => [],
@@ -453,15 +471,90 @@ function togglePoll() {
 	}
 }
 
+const renderEmojiInPostForm = prefer.r.renderEmojiInPostForm;
+const emojiEditorEl = useTemplateRef<PostFormEmojiEditorHandle>('emojiEditorEl');
+const clearedText = ref('');
+
+function toggleClearedText() {
+	[clearedText.value, text.value] = [text.value, clearedText.value];
+	nextTick(focus);
+}
+
+watch(text, value => {
+	if (value) clearedText.value = '';
+});
+
+let textAutocomplete: Autocomplete | null = null;
+let cwAutocomplete: Autocomplete | null = null;
+let hashtagAutocomplete: Autocomplete | null = null;
+
+function getTextInputTarget() {
+	return renderEmojiInPostForm.value ? emojiEditorEl.value : textareaEl.value;
+}
+
+function getTextSelection(): { start: number; end: number } {
+	if (renderEmojiInPostForm.value) {
+		return {
+			start: emojiEditorEl.value?.selectionStart ?? 0,
+			end: emojiEditorEl.value?.selectionEnd ?? text.value.length,
+		};
+	}
+	return {
+		start: textareaEl.value?.selectionStart ?? 0,
+		end: textareaEl.value?.selectionEnd ?? text.value.length,
+	};
+}
+
+function insertIntoTextEditor(inserted: string): void {
+	if (renderEmojiInPostForm.value) {
+		emojiEditorEl.value?.insertText(inserted);
+	} else if (textareaEl.value) {
+		insertTextAtCursor(textareaEl.value, inserted);
+	}
+}
+
+function focusTextEditor(start?: number, end?: number): void {
+	const target = getTextInputTarget();
+	if (!target) return;
+	target.focus();
+	if (start != null && end != null) {
+		target.setSelectionRange(start, end);
+	}
+}
+
+function attachTextEditorIntegrations(): void {
+	if (textAutocomplete) {
+		textAutocomplete.detach();
+		textAutocomplete = null;
+	}
+	if (renderEmojiInPostForm.value) {
+		const editor = emojiEditorEl.value;
+		const element = editor?.element;
+		if (editor && element) {
+			textAutocomplete = new Autocomplete({
+				element,
+				get value() {
+					return editor.value;
+				},
+				get selectionStart() {
+					return editor.selectionStart;
+				},
+				focus: () => editor.focus(),
+				setSelectionRange: (start: number, end: number) => editor.setSelectionRange(start, end),
+				getCaretClientRect: () => editor.getCaretClientRect(),
+			}, text);
+		}
+	} else if (textareaEl.value) {
+		textAutocomplete = new Autocomplete(textareaEl.value, text);
+	}
+}
+
 function addTag(tag: string) {
-	insertTextAtCursor(textareaEl.value, ` #${tag} `);
+	insertIntoTextEditor(` #${tag} `);
 }
 
 function focus() {
-	if (textareaEl.value) {
-		textareaEl.value.focus();
-		textareaEl.value.setSelectionRange(textareaEl.value.value.length, textareaEl.value.value.length);
-	}
+	focusTextEditor(text.value.length, text.value.length);
 }
 
 function chooseFileFrom(ev) {
@@ -560,7 +653,7 @@ async function toggleLocalOnly() {
 		if (confirm.result === 'no') return;
 
 		if (confirm.result === 'neverShow') {
-			prefer.commit('neverShowLocalOnlyInfo', 'true');
+			prefer.commit('neverShowLocalOnlyInfo', true);
 			miLocalStorage.setItem('neverShowLocalOnlyInfo', 'true');
 		}
 	}
@@ -597,7 +690,7 @@ function showOtherSettings() {
 		reactionAcceptanceIcon = 'ti ti-heart-plus';
 	}
 
-	const menuItems = [{
+	const menuItems: MenuItem[] = [{
 		type: 'component',
 		component: XTextCounter,
 		props: {
@@ -666,6 +759,7 @@ function removeVisibleUser(user: Misskey.entities.UserDetailed) {
 }
 
 function clear() {
+	clearedText.value = '';
 	text.value = '';
 	files.value = [];
 	poll.value = null;
@@ -724,7 +818,7 @@ async function onPaste(ev: ClipboardEvent) {
 			text: i18n.ts.quoteQuestion,
 		}).then(({ canceled }) => {
 			if (canceled) {
-				insertTextAtCursor(textareaEl.value, paste);
+				insertIntoTextEditor(paste);
 				return;
 			}
 
@@ -750,7 +844,7 @@ async function onPaste(ev: ClipboardEvent) {
 			],
 		}).then(({ result }) => {
 			if (result !== 'yes') {
-				insertTextAtCursor(textareaEl.value, paste);
+				insertIntoTextEditor(paste);
 				return;
 			}
 
@@ -967,11 +1061,15 @@ async function post(ev?: MouseEvent) {
 		}
 	}
 
-	let token: string | null | undefined = undefined;
-
-	if (postAccount.value) {
+	const authorId = postAccount.value?.id ?? $i.id;
+	let token: string | null | undefined;
+	if (authorId !== $i.id) {
 		const storedAccounts = await getAccounts();
-		token = storedAccounts.find(x => x.id === postAccount.value?.id)?.token;
+		token = storedAccounts.find(x => x.id === authorId)?.token;
+		if (!token) {
+			await os.alert({ type: 'error', text: i18n.ts.signinRequired });
+			return;
+		}
 	}
 
 	if (postData.editId && postData.poll !== initialPoll.value) {
@@ -984,7 +1082,10 @@ async function post(ev?: MouseEvent) {
 	}
 
 	posting.value = true;
-	misskeyApi(postData.editId ? 'notes/edit' : (postData.scheduleNote ? 'notes/schedule/create' : 'notes/create'), postData, token).then(() => {
+	const endpoint = postData.editId ? 'notes/edit' : postData.scheduleNote ? 'notes/schedule/create' : 'notes/create';
+	const idempotencyKey = endpoint === 'notes/create' ? submissionIdempotency.resolveKey(endpoint, postData, authorId) : undefined;
+	misskeyApi(endpoint, postData, token, undefined, { idempotencyKey }).then(() => {
+		submissionIdempotency.reset();
 		if (props.freezeAfterPosted) {
 			posted.value = true;
 		} else {
@@ -1045,6 +1146,7 @@ async function post(ev?: MouseEvent) {
 		});
 	}).catch(err => {
 		posting.value = false;
+		if (isIdempotencyKeyTerminalError(err)) submissionIdempotency.reset();
 		os.alert({
 			type: 'error',
 			text: err.message + '\n' + (err as any).id,
@@ -1080,9 +1182,8 @@ function pushMention(user: { id?: string; username: string; host: string | null 
 	const mention = `@${acct}`;
 
 	// Cursor mode is easy - skip checks and inject with spacer.
-	if (at === 'cursor' && textareaEl.value) {
-		insertTextAtCursor(textareaEl.value, mention + ' ');
-		text.value = textareaEl.value.value;
+	if (at === 'cursor' && getTextInputTarget()) {
+		insertIntoTextEditor(mention + ' ');
 		return;
 	}
 
@@ -1113,30 +1214,47 @@ async function insertEmoji(ev: MouseEvent) {
 	// See: https://github.com/misskey-dev/misskey/pull/14282
 	//      https://github.com/misskey-dev/misskey/issues/14274
 
-	let pos = textareaEl.value?.selectionStart ?? 0;
-	let posEnd = textareaEl.value?.selectionEnd ?? text.value.length;
+	let { start: pos, end: posEnd } = getTextSelection();
 	emojiPicker.show(
 		target as HTMLElement,
 		emoji => {
 			const textBefore = text.value.substring(0, pos);
 			const textAfter = text.value.substring(posEnd);
-			text.value = textBefore + emoji + textAfter;
-			pos += emoji.length;
-			posEnd += emoji.length;
+			const before = prefer.s.emojiAutoSpacing && /\S$/.test(textBefore) ? ' ' : '';
+			const after = prefer.s.emojiAutoSpacing && !/^\s/.test(textAfter) ? ' ' : '';
+			const insertion = before + emoji + after;
+			text.value = textBefore + insertion + textAfter;
+			pos += insertion.length;
+			posEnd = pos;
 		},
 		() => {
 			textAreaReadOnly.value = false;
-			nextTick(() => focus());
+			nextTick(() => focusTextEditor(pos, posEnd));
 		},
 	);
 }
 
 async function insertMfmFunction(ev: MouseEvent) {
-	if (textareaEl.value == null) return;
+	if (getTextInputTarget() == null) return;
+	let { start: pos, end: posEnd } = getTextSelection();
 	mfmFunctionPicker(
 		ev.currentTarget ?? ev.target,
-		textareaEl.value,
-		text,
+		(tag) => {
+			if (pos === posEnd) {
+				text.value = `${text.value.substring(0, pos)}$[${tag} ]${text.value.substring(pos)}`;
+				pos += tag.length + 3;
+				posEnd = pos;
+			} else {
+				text.value = `${text.value.substring(0, pos)}$[${tag} ${text.value.substring(pos, posEnd)}]${text.value.substring(posEnd)}`;
+				pos += tag.length + 3;
+				posEnd = pos;
+			}
+		},
+		() => {
+			nextTick(() => {
+				focusTextEditor(pos, posEnd);
+			});
+		},
 	);
 }
 
@@ -1156,7 +1274,7 @@ function showActions(ev: MouseEvent) {
 	})), ev.currentTarget ?? ev.target);
 }
 
-const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
+const postAccount = ref<Misskey.entities.User | null>(null);
 
 function openAccountMenu(ev: MouseEvent) {
 	if (props.mock) return;
@@ -1185,6 +1303,13 @@ function toggleScheduleNote() {
 	}
 }
 
+watch(renderEmojiInPostForm, attachTextEditorIntegrations, { flush: 'post' });
+onBeforeUnmount(() => {
+	textAutocomplete?.detach();
+	cwAutocomplete?.detach();
+	hashtagAutocomplete?.detach();
+});
+
 onMounted(() => {
 	if (props.autofocus) {
 		focus();
@@ -1194,10 +1319,9 @@ onMounted(() => {
 		});
 	}
 
-	// TODO: detach when unmount
-	if (textareaEl.value) new Autocomplete(textareaEl.value, text);
-	if (cwInputEl.value) new Autocomplete(cwInputEl.value, cw);
-	if (hashtagsInputEl.value) new Autocomplete(hashtagsInputEl.value, hashtags);
+	attachTextEditorIntegrations();
+	if (cwInputEl.value) cwAutocomplete = new Autocomplete(cwInputEl.value, cw);
+	if (hashtagsInputEl.value) hashtagAutocomplete = new Autocomplete(hashtagsInputEl.value, hashtags);
 
 	nextTick(() => {
 		// 書きかけの投稿を復元

@@ -3,10 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { assert, describe, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
+import { tokenizePostFormText } from '@/utility/post-form-emoji-editor.js';
 import { searchEmoji } from '@/utility/search-emoji.js';
 
 describe('emoji autocomplete', () => {
+	test('preserves raw Sharkey emoji names and looks up normalized Unicode', () => {
+		const input = ':咖啡: :Cafe\u0301: `:咖啡:`';
+		const tokens = tokenizePostFormText(input, name => name === '咖啡' || name === 'Café');
+		expect(tokens.filter(t => t.type === 'emoji').map(t => t.name)).toEqual(['咖啡', 'Café']);
+		expect(tokens.map(t => t.type === 'emoji' ? t.raw : t.value).join('')).toBe(input);
+	});
+
 	test('名前の完全一致は名前の前方一致より優先される', async () => {
 		const result = searchEmoji('foooo', [{ emoji: ':foooo:', name: 'foooo' }, { emoji: ':foooobaaar:', name: 'foooobaaar' }]);
 		assert.equal(result[0].emoji, ':foooo:');

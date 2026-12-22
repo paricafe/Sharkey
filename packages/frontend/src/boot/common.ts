@@ -24,11 +24,17 @@ import { getUrlWithoutLoginId } from '@/utility/login-id.js';
 import { getAccountFromId } from '@/utility/get-account-from-id.js';
 import { deckStore } from '@/ui/deck/deck-store.js';
 import { miLocalStorage } from '@/local-storage.js';
-import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { initExperienceTelemetry, markBootPhase, recordUiBoundaryCrash } from '@@/js/telemetry/index.js';
+import { loadFontStyle } from '@/utility/load-font.js';
+import { customEmojisReady, fetchCustomEmojisForBoot } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 
 export async function common(createVue: () => Promise<App<Element>>) {
+	markBootPhase('start');
+	const fontId = miLocalStorage.getItem('defaultFontFace')?.split('_')[0];
+	if (fontId) void loadFontStyle(fontId);
+
 	console.info(`Sharkey v${version}`);
 
 	if (_DEV_) {
@@ -250,10 +256,21 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	}
 	//#endregion
 
-	try {
-		await fetchCustomEmojis();
-	} catch (err) { /* empty */ }
-
+	initExperienceTelemetry({
+		ui: 'classic',
+		version,
+		apiUrl,
+		sampleRate: instance.clientTelemetrySampleRate ?? 1,
+		isDev: _DEV_,
+		getRoutePath: () => window.location.pathname,
+	});
+	watch(prefer.r.autoSpacing, enabled => {
+		document.documentElement.style.setProperty('text-autospace', enabled ? 'normal' : 'no-autospace');
+	}, { immediate: true });
+	await customEmojisReady;
+	if ($i) void import('@/utility/note-reactions.js').then(({ outbox }) => outbox.flushNow());
+	void fetchCustomEmojisForBoot();
+	markBootPhase('css_ready');
 	const app = await createVue();
 
 	if (_DEV_) {
@@ -317,7 +334,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		});
 	}
 
+	const previousErrorHandler = app.config.errorHandler;
+	app.config.errorHandler = (err, vm, info) => {
+		recordUiBoundaryCrash(err, vm?.$options.name);
+		if (previousErrorHandler) previousErrorHandler(err, vm, info);
+		else console.error(err);
+	};
 	app.mount(rootEl);
+	markBootPhase('app_mount');
 
 	// boot.jsのやつを解除
 	window.onerror = null;
@@ -356,6 +380,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 }
 
 function removeSplash() {
+	markBootPhase('splash_dismiss');
 	const splash = window.document.getElementById('splash');
 	if (splash) {
 		splash.style.opacity = '0';

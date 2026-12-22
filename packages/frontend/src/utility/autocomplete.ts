@@ -9,46 +9,67 @@ import { toASCII } from 'punycode.js';
 import type { Ref } from 'vue';
 import type { CompleteInfo } from '@/components/MkAutocomplete.vue';
 import { popup } from '@/os.js';
+import { prefer } from '@/preferences.js';
+
+/** 末尾が `$[タグ名.引数` の形になっているかを判定する。1: タグ名, 2: 引数部分 */
+const MFM_PARAM_QUERY_REGEX = /\$\[([a-zA-Z0-9]+)\.([^\s\]]*)$/;
 
 export type SuggestionType = 'user' | 'hashtag' | 'emoji' | 'mfmTag' | 'mfmParam';
+
+export type EditableAutocompleteTarget = {
+	readonly element: HTMLElement;
+	readonly value: string;
+	readonly selectionStart: number | null;
+	focus: () => void;
+	setSelectionRange: (start: number, end: number) => void;
+	getCaretClientRect?: () => { x: number; y: number } | null;
+};
+
+export type AutocompleteTarget = HTMLInputElement | HTMLTextAreaElement | EditableAutocompleteTarget;
+
+function isNativeTextInput(target: AutocompleteTarget): target is HTMLInputElement | HTMLTextAreaElement {
+	return 'tagName' in target;
+}
+
+type CompleteProps<T extends keyof CompleteInfo> = {
+	type: T;
+	value: CompleteInfo[T]['payload'];
+};
+
+function isCompleteType<T extends keyof CompleteInfo>(expectedType: T, props: CompleteProps<keyof CompleteInfo>): props is CompleteProps<T> {
+	return props.type === expectedType;
+}
 
 export class Autocomplete {
 	private suggestion: {
 		x: Ref<number>;
 		y: Ref<number>;
-		q: Ref<any>;
+		q: Ref<unknown>;
 		close: () => void;
 	} | null;
-	private textarea: HTMLInputElement | HTMLTextAreaElement;
+	private textarea: AutocompleteTarget;
+	private readonly hostElement: HTMLElement;
 	private currentType: keyof CompleteInfo | undefined;
 	private textRef: Ref<string | number | null>;
 	private opening: boolean;
 	private onlyType: SuggestionType[];
 
 	private get text(): string {
-		// Use raw .value to get the latest value
-		// (Because v-model does not update while composition)
 		return this.textarea.value;
 	}
 
 	private set text(text: string) {
-		// Use ref value to notify other watchers
-		// (Because .value setter never fires input/change events)
 		this.textRef.value = text;
 	}
 
-	/**
-	 * 対象のテキストエリアを与えてインスタンスを初期化します。
-	 */
-	constructor(textarea: HTMLInputElement | HTMLTextAreaElement, textRef: Ref<string | number | null>, onlyType?: SuggestionType[]) {
-		//#region BIND
+	constructor(textarea: AutocompleteTarget, textRef: Ref<string | number | null>, onlyType?: SuggestionType[]) {
 		this.onInput = this.onInput.bind(this);
 		this.complete = this.complete.bind(this);
 		this.close = this.close.bind(this);
-		//#endregion
 
 		this.suggestion = null;
 		this.textarea = textarea;
+		this.hostElement = isNativeTextInput(textarea) ? textarea : textarea.element;
 		this.textRef = textRef;
 		this.opening = false;
 		this.onlyType = onlyType ?? ['user', 'hashtag', 'emoji', 'mfmTag', 'mfmParam'];
@@ -56,33 +77,25 @@ export class Autocomplete {
 		this.attach();
 	}
 
-	/**
-	 * このインスタンスにあるテキストエリアの入力のキャプチャを開始します。
-	 */
 	public attach() {
-		this.textarea.addEventListener('input', this.onInput);
+		this.hostElement.addEventListener('input', this.onInput);
 	}
 
-	/**
-	 * このインスタンスにあるテキストエリアの入力のキャプチャを解除します。
-	 */
 	public detach() {
-		this.textarea.removeEventListener('input', this.onInput);
+		this.hostElement.removeEventListener('input', this.onInput);
 		this.close();
 	}
 
-	/**
-	 * テキスト入力時
-	 */
 	private onInput() {
 		const caretPos = Number(this.textarea.selectionStart);
 		const text = this.text.substring(0, caretPos).split('\n').pop()!;
 
-		const mentionIndex = text.lastIndexOf('@');
+		const mentionCandidate = text.split(/[^a-zA-Z0-9_@.\-]+/).pop()!;
+
+		const mentionIndex = mentionCandidate.lastIndexOf('@');
 		const hashtagIndex = text.lastIndexOf('#');
 		const emojiIndex = text.lastIndexOf(':');
 		const mfmTagIndex = text.lastIndexOf('$');
-		const mfmParamIndex = text.lastIndexOf('.');
 
 		const max = Math.max(
 			mentionIndex,
@@ -95,32 +108,34 @@ export class Autocomplete {
 			return;
 		}
 
-		const afterLastMfmParam = text.split(/\$\[[a-zA-Z]+/).pop();
+		// キャレットが `$[タグ名.引数` の引数部分にある場合のみ引数補完の対象とする
+		const mfmParamMatch = MFM_PARAM_QUERY_REGEX.exec(text);
 
-		const isMention = mentionIndex !== -1;
+		const maybeMention = mentionIndex !== -1;
 		const isHashtag = hashtagIndex !== -1;
-		const isMfmParam = mfmParamIndex !== -1 && afterLastMfmParam?.includes('.') && !afterLastMfmParam.includes(' ');
+		const isMfmParam = mfmParamMatch != null;
 		const isMfmTag = mfmTagIndex !== -1 && !isMfmParam;
 		const isEmoji = emojiIndex !== -1 && text.split(/:[\p{Letter}\p{Number}\p{Mark}_+-]+:/u).pop()!.includes(':');
-		// :ok:などを🆗にするたいおぷ
 		const isEmojiCompleteToUnicode = !isEmoji && emojiIndex === text.length - 1;
 
 		let opened = false;
 
-		if (isMention && this.onlyType.includes('user')) {
-			// ユーザのサジェスト中に@を入力すると、その位置から新たにユーザ名を取りなおそうとしてしまう
-			// この動きはリモートユーザのサジェストを阻害するので、@を検知したらその位置よりも前の@を探し、
-			// ホスト名を含むリモートのユーザ名を全て拾えるようにする
-			const mentionIndexAlt = text.lastIndexOf('@', mentionIndex - 1);
-			const username = mentionIndexAlt === -1
-				? text.substring(mentionIndex + 1)
-				: text.substring(mentionIndexAlt + 1);
-			if (username !== '' && username.match(/^[a-zA-Z0-9_@.]+$/)) {
-				this.open('user', username);
-				opened = true;
-			} else if (username === '') {
-				this.open('user', null);
-				opened = true;
+		if (maybeMention && this.onlyType.includes('user')) {
+			const mentionIndexAlt = mentionCandidate.lastIndexOf('@', mentionIndex - 1);
+
+			const mentionIndexLeft = (mentionIndexAlt !== -1 && mentionIndexAlt !== mentionIndex - 1) ? mentionIndexAlt : mentionIndex;
+
+			const isMention = mentionIndexLeft === 0 || '_@.-'.includes(mentionCandidate[mentionIndexLeft - 1]);
+
+			if (isMention) {
+				const username = mentionCandidate.substring(mentionIndexLeft + 1);
+				if (username !== '' && username.match(/^[a-zA-Z0-9_@.\-]+$/)) {
+					this.open('user', username);
+					opened = true;
+				} else if (username === '') {
+					this.open('user', null);
+					opened = true;
+				}
 			}
 		}
 
@@ -156,15 +171,12 @@ export class Autocomplete {
 			}
 		}
 
-		if (isMfmParam && !opened && this.onlyType.includes('mfmParam')) {
-			const mfmParam = text.substring(mfmParamIndex + 1);
-			if (!mfmParam.includes(' ')) {
-				this.open('mfmParam', {
-					tag: text.substring(mfmTagIndex + 2, mfmParamIndex),
-					params: mfmParam.split(','),
-				});
-				opened = true;
-			}
+		if (mfmParamMatch != null && !opened && this.onlyType.includes('mfmParam')) {
+			this.open('mfmParam', {
+				tag: mfmParamMatch[1],
+				params: mfmParamMatch[2].split(','),
+			});
+			opened = true;
 		}
 
 		if (!opened) {
@@ -172,9 +184,6 @@ export class Autocomplete {
 		}
 	}
 
-	/**
-	 * サジェストを提示します。
-	 */
 	private async open<T extends keyof CompleteInfo>(type: T, q: CompleteInfo[T]['query']) {
 		if (type !== this.currentType) {
 			this.close();
@@ -183,14 +192,24 @@ export class Autocomplete {
 		this.opening = true;
 		this.currentType = type;
 
-		//#region サジェストを表示すべき位置を計算
-		const caretPosition = getCaretCoordinates(this.textarea, this.textarea.selectionStart);
-
-		const rect = this.textarea.getBoundingClientRect();
-
-		const x = rect.left + caretPosition.left - this.textarea.scrollLeft;
-		const y = rect.top + caretPosition.top - this.textarea.scrollTop;
-		//#endregion
+		let x: number;
+		let y: number;
+		if (isNativeTextInput(this.textarea)) {
+			const caretPosition = getCaretCoordinates(this.textarea, this.textarea.selectionStart ?? 0);
+			const rect = this.textarea.getBoundingClientRect();
+			x = rect.left + caretPosition.left - this.textarea.scrollLeft;
+			y = rect.top + caretPosition.top - this.textarea.scrollTop;
+		} else {
+			const caretRect = this.textarea.getCaretClientRect?.();
+			if (caretRect) {
+				x = caretRect.x;
+				y = caretRect.y;
+			} else {
+				const rect = this.hostElement.getBoundingClientRect();
+				x = rect.left;
+				y = rect.top;
+			}
+		}
 
 		if (this.suggestion) {
 			this.suggestion.x.value = x;
@@ -203,8 +222,8 @@ export class Autocomplete {
 			const _y = ref(y);
 			const _q = ref(q);
 
-			const { dispose } = await popup(defineAsyncComponent(() => import('@/components/MkAutocomplete.vue')), {
-				textarea: this.textarea,
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkAutocomplete.vue')), {
+				textarea: this.hostElement,
 				close: this.close,
 				type: type,
 				q: _q,
@@ -227,9 +246,6 @@ export class Autocomplete {
 		}
 	}
 
-	/**
-	 * サジェストを閉じます。
-	 */
 	private close() {
 		if (this.suggestion == null) return;
 
@@ -239,110 +255,118 @@ export class Autocomplete {
 		this.textarea.focus();
 	}
 
-	/**
-	 * オートコンプリートする
-	 */
-	private complete<T extends keyof CompleteInfo>({ type, value }: { type: T; value: CompleteInfo[T]['payload'] }) {
+	private complete<T extends keyof CompleteInfo>(props: CompleteProps<T>) {
 		this.close();
 
 		const caret = Number(this.textarea.selectionStart);
 
-		if (type === 'user') {
+		if (isCompleteType('user', props)) {
 			const source = this.text;
 
-			const before = source.substring(0, caret);
+			const before = source.substring(0, caret ?? 0);
 			const trimmedBefore = before.substring(0, before.lastIndexOf('@'));
-			const after = source.substring(caret);
+			const after = source.substring(caret ?? 0);
 
-			const acct = value.host === null ? value.username : `${value.username}@${toASCII(value.host)}`;
+			const acct = props.value.host === null ? props.value.username : `${props.value.username}@${toASCII(props.value.host)}`;
 
-			// 挿入
 			this.text = `${trimmedBefore}@${acct} ${after}`;
 
-			// キャレットを戻す
 			nextTick(() => {
 				this.textarea.focus();
 				const pos = trimmedBefore.length + (acct.length + 2);
 				this.textarea.setSelectionRange(pos, pos);
 			});
-		} else if (type === 'hashtag') {
+		} else if (isCompleteType('hashtag', props)) {
 			const source = this.text;
 
-			const before = source.substring(0, caret);
+			const before = source.substring(0, caret ?? 0);
 			const trimmedBefore = before.substring(0, before.lastIndexOf('#'));
-			const after = source.substring(caret);
+			const after = source.substring(caret ?? 0);
 
-			// 挿入
-			this.text = `${trimmedBefore}#${value} ${after}`;
+			this.text = `${trimmedBefore}#${props.value} ${after}`;
 
-			// キャレットを戻す
 			nextTick(() => {
 				this.textarea.focus();
-				const pos = trimmedBefore.length + (value.length + 2);
+				const pos = trimmedBefore.length + (props.value.length + 2);
 				this.textarea.setSelectionRange(pos, pos);
 			});
-		} else if (type === 'emoji') {
+		} else if (isCompleteType('emoji', props)) {
 			const source = this.text;
-
-			const before = source.substring(0, caret);
+			const before = source.substring(0, caret ?? 0);
 			const trimmedBefore = before.substring(0, before.lastIndexOf(':'));
-			const after = source.substring(caret);
+			const after = source.substring(caret ?? 0);
 
-			// 挿入
-			this.text = trimmedBefore + value + after;
+			if (prefer.s.emojiAutoSpacing) {
+				const needSpaceBefore = trimmedBefore.length > 0 && !trimmedBefore.endsWith(' ');
+				const needSpaceAfter = !after.startsWith(' ');
 
-			// キャレットを戻す
-			nextTick(() => {
-				this.textarea.focus();
-				const pos = trimmedBefore.length + value.length;
-				this.textarea.setSelectionRange(pos, pos);
-			});
-		} else if (type === 'emojiComplete') {
+				this.text = trimmedBefore +
+					(needSpaceBefore ? ' ' : '') +
+					props.value +
+					(needSpaceAfter ? ' ' : '') +
+					after;
+
+				nextTick(() => {
+					this.textarea.focus();
+					const pos = trimmedBefore.length +
+						(needSpaceBefore ? 1 : 0) +
+						props.value.length +
+						(needSpaceAfter ? 1 : 0);
+					this.textarea.setSelectionRange(pos, pos);
+				});
+			} else {
+				this.text = trimmedBefore + props.value + after;
+
+				nextTick(() => {
+					this.textarea.focus();
+					const pos = trimmedBefore.length + props.value.length;
+					this.textarea.setSelectionRange(pos, pos);
+				});
+			}
+		} else if (isCompleteType('emojiComplete', props)) {
 			const source = this.text;
 
 			const before = source.substring(0, caret);
 			const trimmedBefore = before.substring(0, before.lastIndexOf(':', before.length - 2));
 			const after = source.substring(caret);
 
-			// 挿入
-			this.text = trimmedBefore + value + after;
+			this.text = trimmedBefore + props.value + after;
 
-			// キャレットを戻す
 			nextTick(() => {
 				this.textarea.focus();
-				const pos = trimmedBefore.length + value.length;
+				const pos = trimmedBefore.length + props.value.length;
 				this.textarea.setSelectionRange(pos, pos);
 			});
-		} else if (type === 'mfmTag') {
+		} else if (isCompleteType('mfmTag', props)) {
 			const source = this.text;
 
-			const before = source.substring(0, caret);
+			const before = source.substring(0, caret ?? 0);
 			const trimmedBefore = before.substring(0, before.lastIndexOf('$'));
-			const after = source.substring(caret);
+			const after = source.substring(caret ?? 0);
 
-			// 挿入
-			this.text = `${trimmedBefore}$[${value} ]${after}`;
+			this.text = `${trimmedBefore}$[${props.value} ]${after}`;
 
-			// キャレットを戻す
 			nextTick(() => {
 				this.textarea.focus();
-				const pos = trimmedBefore.length + (value.length + 3);
+				const pos = trimmedBefore.length + (props.value.length + 3);
 				this.textarea.setSelectionRange(pos, pos);
 			});
-		} else if (type === 'mfmParam') {
+		} else if (isCompleteType('mfmParam', props)) {
 			const source = this.text;
 
 			const before = source.substring(0, caret);
-			const trimmedBefore = before.substring(0, before.lastIndexOf('.'));
+			const mfmParamMatch = MFM_PARAM_QUERY_REGEX.exec(before);
+			// 引数部分 (`$[タグ名.` より後ろ) を置き換える
+			const trimmedBefore = mfmParamMatch != null
+				? before.substring(0, before.length - mfmParamMatch[2].length)
+				: before;
 			const after = source.substring(caret);
 
-			// 挿入
-			this.text = `${trimmedBefore}.${value}${after}`;
+			this.text = `${trimmedBefore}${props.value}${after}`;
 
-			// キャレットを戻す
 			nextTick(() => {
 				this.textarea.focus();
-				const pos = trimmedBefore.length + (value.length + 1);
+				const pos = trimmedBefore.length + props.value.length;
 				this.textarea.setSelectionRange(pos, pos);
 			});
 		}

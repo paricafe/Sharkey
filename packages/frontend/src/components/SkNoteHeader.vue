@@ -25,10 +25,10 @@ Header for a note in the Sharkey style, displaying info such as username and cre
 	<div :class="$style.section">
 		<div :class="$style.info">
 			<div v-if="mock">
-				<MkTime :time="note.createdAt" colored/>
+				<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 			</div>
 			<MkA v-else :class="$style.time" :to="notePage(note)">
-				<MkTime :time="note.createdAt" colored/>
+				<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 			</MkA>
 			<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="i18n.ts._visibility[note.visibility]">
 				<i v-if="note.visibility === 'home'" class="ph-house ph-bold ph-lg"></i>
@@ -59,10 +59,10 @@ Header for a note in the Sharkey style, displaying info such as username and cre
 	<SkInstanceTicker v-if="showTicker && !isMobile && prefer.s.showTickerOnReplies" style="cursor: pointer; max-height: 5px; top: 3px; position: relative; margin-top: 0 !important;" :instance="note.user.instance" :host="note.user.host" @click.stop="showNoteOnOriginalInstance(note)"/>
 	<div :class="$style.classicInfo">
 		<div v-if="mock">
-			<MkTime :time="note.createdAt" colored/>
+			<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 		</div>
 		<MkA v-else :to="notePage(note)">
-			<MkTime :time="note.createdAt" colored/>
+			<MkTime :time="note.createdAt" :mode="prefer.s.showDetailTimeWhenHover && hoverTime ? 'detail' : undefined" colored @mouseenter="hoverTime = true" @mouseleave="hoverTime = false"/>
 		</MkA>
 		<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="i18n.ts._visibility[note.visibility]">
 			<i v-if="note.visibility === 'home'" class="ti ti-home"></i>
@@ -91,6 +91,7 @@ import { deviceKind } from '@/utility/device-kind';
 import SkInstanceTicker from '@/components/SkInstanceTicker.vue';
 import { showNoteOnOriginalInstance } from '@/utility/show-note-on-original-instance.js';
 
+const hoverTime = shallowRef(false);
 const props = defineProps<{
 	note: Misskey.entities.Note;
 	classic?: boolean;
