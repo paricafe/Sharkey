@@ -1,0 +1,94 @@
+packages/misskey-js/src/autogen/types.ts
+  3792469ba9b3e411 46015-46016,46032-46033
+packages/backend/src/core/NoteEditService.ts
+  3792469ba9b3e411 266-270
+packages/misskey-js/etc/misskey-js.api.md
+  3792469ba9b3e411 38-39,41-43,95-96,98-100,114-115,117-119,121-122,124-126,137-138,140-148,150-151,153-156,248-249,251-253,318-320,322,579-580,582,777-778,780-782,1387-1388,1390-1392,1751-1767,3231-3232,3234-3237,3242-3247,3570-3573,3833,3935,3946-3947,3961-3962,3968-3969,4069-4070,4210,4221,4239,4491-4492,4502
+packages/backend/src/server/api/endpoints/notes/schedule/create.ts
+  3792469ba9b3e411 8,17,22,29,133,140,224-230,293-300,349-357,359,362,372
+packages/pakki/test/pakki-local-drafts-adapter.test.ts
+  3792469ba9b3e411 38,138,140-142,149-164,174-176,187,194-195,207-208,214-218,227,233-237,239,253-332
+packages/backend/src/server/api/endpoints/notes/update.ts
+  3792469ba9b3e411 214,230-231,253
+packages/backend/src/server/api/endpoints/notes/schedule/list.ts
+  3792469ba9b3e411 7,10,14,96-102,111-120,140-141,151,162-163
+packages/pakki/src/runtime/local-drafts-adapter.ts
+  3792469ba9b3e411 12,14,67-68,134-144,164-171,221,224-226,229-236,264-265,271-293,411-413,436,448-455,463-469,471,479-481,484-500,519-523,529,533,550-551,554,558-565,569-571,581,592-593,605-607,650
+packages/backend/test/unit/PakkiCompatEndpoints.ts
+  3792469ba9b3e411 8-9,91-214
+packages/backend/test/unit/ChannelFederationPhase3.ts
+  3792469ba9b3e411 13,330-447
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "cd24c907092484ffa36f8afdcbac1f02b9aef867",
+  "prompts": {
+    "3792469ba9b3e411": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29eb1-cce9-7dc0-bd61-a744d418efbd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 694,
+      "total_deletions": 93,
+      "accepted_lines": 691,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/core/NoteEditService.ts": {
+          "additions": 5,
+          "deletions": 12,
+          "accepted_lines": 5
+        },
+        "packages/misskey-js/src/autogen/types.ts": {
+          "additions": 4,
+          "accepted_lines": 4
+        },
+        "packages/misskey-js/etc/misskey-js.api.md": {
+          "additions": 115,
+          "deletions": 28,
+          "accepted_lines": 115
+        },
+        "packages/backend/test/unit/ChannelFederationPhase3.ts": {
+          "additions": 121,
+          "accepted_lines": 121
+        },
+        "packages/pakki/test/pakki-local-drafts-adapter.test.ts": {
+          "additions": 122,
+          "deletions": 10,
+          "accepted_lines": 122
+        },
+        "packages/backend/src/server/api/endpoints/notes/schedule/list.ts": {
+          "additions": 25,
+          "deletions": 2,
+          "accepted_lines": 25
+        },
+        "packages/backend/src/server/api/endpoints/notes/update.ts": {
+          "additions": 4,
+          "deletions": 2,
+          "accepted_lines": 4
+        },
+        "packages/pakki/src/runtime/local-drafts-adapter.ts": {
+          "additions": 135,
+          "deletions": 37,
+          "accepted_lines": 132
+        },
+        "packages/backend/src/server/api/endpoints/notes/schedule/create.ts": {
+          "additions": 35,
+          "deletions": 2,
+          "accepted_lines": 35
+        },
+        "packages/frontend/assets/misskey.svg": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/backend/test/unit/PakkiCompatEndpoints.ts": {
+          "additions": 127,
+          "accepted_lines": 127
+        }
+      }
+    }
+  }
+}
