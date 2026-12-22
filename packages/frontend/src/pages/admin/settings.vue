@@ -7,6 +7,44 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :tabs="headerTabs">
 	<div class="_spacer" style="--MI_SPACER-w: 700px; --MI_SPACER-min: 16px; --MI_SPACER-max: 32px;">
 		<div class="_gaps_m">
+			<MkFolder>
+				<template #icon><i class="ti ti-sparkles"></i></template>
+				<template #label>{{ i18n.ts._eventTab.sectionTitle }}</template>
+				<template #suffix>{{ eventTabForm.savedState.enabled ? eventTabForm.savedState.id : i18n.ts.none }}</template>
+				<template v-if="eventTabForm.modified.value" #footer>
+					<MkFormFooter :form="eventTabForm"/>
+				</template>
+
+				<div class="_gaps">
+					<MkInfo>{{ i18n.ts._eventTab.sectionDescription }}</MkInfo>
+
+					<MkSwitch v-model="eventTabForm.state.enabled">
+						<template #label>{{ i18n.ts._eventTab.enabled }}<span v-if="eventTabForm.modifiedStates.enabled" class="_modified">{{ i18n.ts.modified }}</span></template>
+					</MkSwitch>
+
+					<MkInput v-model="eventTabForm.state.id" type="text">
+						<template #label>{{ i18n.ts._eventTab.eventId }}<span v-if="eventTabForm.modifiedStates.id" class="_modified">{{ i18n.ts.modified }}</span></template>
+						<template #caption>{{ i18n.ts._eventTab.presetRecap2026 }}</template>
+					</MkInput>
+
+					<MkRadios v-model="eventTabForm.state.icon">
+						<template #label>{{ i18n.ts._eventTab.eventIcon }}<span v-if="eventTabForm.modifiedStates.icon" class="_modified">{{ i18n.ts.modified }}</span></template>
+						<option value="sparkle">{{ i18n.ts._eventTab.iconSparkle }}</option>
+						<option value="cake">{{ i18n.ts._eventTab.iconCake }}</option>
+						<option value="gift">{{ i18n.ts._eventTab.iconGift }}</option>
+						<option value="confetti">{{ i18n.ts._eventTab.iconConfetti }}</option>
+					</MkRadios>
+
+					<MkInput v-model="eventTabForm.state.title" type="text">
+						<template #label>{{ i18n.ts._eventTab.eventTitle }}<span v-if="eventTabForm.modifiedStates.title" class="_modified">{{ i18n.ts.modified }}</span></template>
+					</MkInput>
+
+					<MkSwitch v-model="eventTabForm.state.localOnly">
+						<template #label>{{ i18n.ts._eventTab.localOnly }}<span v-if="eventTabForm.modifiedStates.localOnly" class="_modified">{{ i18n.ts.modified }}</span></template>
+					</MkSwitch>
+				</div>
+			</MkFolder>
+
 			<MkFolder :defaultOpen="true">
 				<template #icon><i class="ti ti-info-circle"></i></template>
 				<template #label>{{ i18n.ts.info }}</template>
@@ -323,6 +361,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import MkSelect from '@/components/MkSelect.vue';
+import { createDefaultEventTabConfig, type EventTabIcon } from '@@/js/events/event-tab.js';
 import { ref, computed, reactive } from 'vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -344,6 +384,28 @@ import MkRadios from '@/components/MkRadios.vue';
 const meta = await misskeyApi('admin/meta');
 
 const proxyAccount = await misskeyApi('users/show', { userId: meta.proxyAccountId });
+
+const initialEventTab = meta.activeEventTab ?? createDefaultEventTabConfig();
+const eventTabForm = useForm({
+	enabled: initialEventTab.enabled,
+	id: initialEventTab.id,
+	icon: initialEventTab.icon as EventTabIcon,
+	title: initialEventTab.title,
+	localOnly: initialEventTab.localOnly,
+}, async (state) => {
+	const trimmedId = state.id.trim();
+	const trimmedTitle = state.title.trim() || trimmedId || 'shweet.icu';
+	await os.apiWithDialog('admin/update-meta', {
+		activeEventTab: trimmedId ? {
+			id: trimmedId,
+			enabled: state.enabled,
+			icon: state.icon,
+			title: trimmedTitle,
+			localOnly: state.localOnly,
+		} : null,
+	});
+	fetchInstance(true);
+});
 
 const infoForm = useForm({
 	name: meta.name ?? '',

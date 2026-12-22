@@ -3,16 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { retryDynamicImport } from '@@/js/network.js';
 import { defineAsyncComponent } from 'vue';
 import type { AsyncComponentLoader } from 'vue';
 import type { RouteDef } from '@/lib/nirax.js';
-import { $i, iAmModerator } from '@/i.js';
+import { $i, iAmAdmin, iAmModerator } from '@/i.js';
 import MkLoading from '@/pages/_loading_.vue';
 import MkError from '@/pages/_error_.vue';
 import PageTimeline from '@/pages/timeline.vue';
 
 export const page = (loader: AsyncComponentLoader) => defineAsyncComponent({
-	loader: loader,
+	loader: () => retryDynamicImport(loader),
 	loadingComponent: MkLoading,
 	errorComponent: MkError,
 });
@@ -112,6 +113,10 @@ export const ROUTE_DEF = [{
 		path: '/security',
 		name: 'security',
 		component: page(() => import('@/pages/settings/security.vue')),
+	}, {
+		path: '/pari',
+		name: 'pari',
+		component: page(() => import('@/pages/settings/pari.vue')),
 	}, {
 		path: '/preferences',
 		name: 'preferences',
@@ -403,6 +408,10 @@ export const ROUTE_DEF = [{
 	path: '/admin',
 	component: iAmModerator ? page(() => import('@/pages/admin/index.vue')) : page(() => import('@/pages/not-found.vue')),
 	children: [{
+		path: '/telemetry',
+		name: 'telemetry',
+		component: iAmAdmin ? page(() => import('@/pages/admin/telemetry.vue')) : page(() => import('@/pages/not-found.vue')),
+	}, {
 		path: '/overview',
 		name: 'overview',
 		component: page(() => import('@/pages/admin/overview.vue')),
@@ -601,6 +610,14 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/games',
 	component: page(() => import('@/pages/games.vue')),
+	loginRequired: false,
+}, {
+	path: '/pari-dash',
+	component: page(() => import('@/pages/pari-dash.vue')),
+	loginRequired: true,
+}, {
+	path: '/event',
+	component: page(() => import('@/pages/event.vue')),
 	loginRequired: false,
 }, {
 	path: '/bubble-game',

@@ -108,6 +108,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/settings/preferences',
 		active: currentPage.value?.route.name === 'preferences',
 	}, {
+		icon: 'ti ti-plus',
+		text: 'Shweet Plus',
+		to: '/settings/pari',
+		active: currentPage.value?.route.name === 'pari',
+	}, {
 		icon: 'ti ti-palette',
 		text: i18n.ts.theme,
 		to: '/settings/theme',
@@ -188,6 +193,7 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 }]);
 
 onMounted(() => {
+	if (!el.value) return;
 	ro.observe(el.value);
 
 	narrow.value = el.value.offsetWidth < NARROW_THRESHOLD;
@@ -198,6 +204,7 @@ onMounted(() => {
 });
 
 onActivated(() => {
+	if (!el.value) return;
 	narrow.value = el.value.offsetWidth < NARROW_THRESHOLD;
 
 	if (!narrow.value && currentPage.value?.route.name == null) {
@@ -215,7 +222,7 @@ watch(router.currentRef, (to) => {
 	}
 });
 
-const emailNotConfigured = computed(() => instance.enableEmail && ($i.email == null || !$i.emailVerified));
+const emailNotConfigured = computed(() => instance.enableEmail && !!$i && ($i.email == null || !$i.emailVerified));
 
 provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();

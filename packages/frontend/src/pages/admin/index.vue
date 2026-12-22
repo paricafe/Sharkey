@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div class="_spacer" style="--MI_SPACER-w: 700px; --MI_SPACER-min: 16px;">
 			<div class="lxpfedzu _gaps">
 				<div class="banner">
-					<img :src="instance.iconUrl || '/favicon.ico'" alt="" class="icon"/>
+					<img :src="instance.iconUrl || '/static-assets/icons/shweet.png'" alt="" class="icon"/>
 				</div>
 
 				<div class="_gaps_s">
@@ -33,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { iAmAdmin } from '@/i.js';
 import { onActivated, onMounted, onUnmounted, provide, watch, ref, computed } from 'vue';
 import type { SuperMenuDef } from '@/components/MkSuperMenu.vue';
 import type { PageMetadata } from '@/page.js';
@@ -120,7 +121,12 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.dashboard,
 		to: '/admin/overview',
 		active: currentPage.value?.route.name === 'overview',
-	}, {
+	}, ...(iAmAdmin ? [{
+		icon: 'ti ti-activity',
+		text: i18n.ts._telemetry.title,
+		to: '/admin/telemetry',
+		active: currentPage.value?.route.name === 'telemetry',
+	}] : []), {
 		icon: 'ti ti-users',
 		text: i18n.ts.users,
 		to: '/admin/users',
