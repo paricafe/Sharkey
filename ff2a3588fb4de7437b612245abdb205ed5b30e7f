@@ -1,0 +1,41 @@
+packages/backend/test/unit/FrontendEntry.ts
+  581e1653980a5fb0 1-39
+packages/backend/src/config.ts
+  581e1653980a5fb0 231-255,336,338,529,531
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "ff2a3588fb4de7437b612245abdb205ed5b30e7f",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 80,
+      "total_deletions": 16,
+      "accepted_lines": 70,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/tsconfig.json": {
+          "additions": 11,
+          "deletions": 11,
+          "accepted_lines": 2
+        },
+        "packages/backend/test/unit/FrontendEntry.ts": {
+          "additions": 39,
+          "accepted_lines": 39
+        },
+        "packages/backend/src/config.ts": {
+          "additions": 30,
+          "deletions": 5,
+          "accepted_lines": 29
+        }
+      }
+    }
+  }
+}
