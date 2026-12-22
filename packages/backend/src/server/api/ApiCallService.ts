@@ -28,6 +28,7 @@ import { renderFullError } from '@/misc/render-full-error.js';
 import { ApiError } from './error.js';
 import { ApiIdempotencyService, computeIdempotencyDigest, parseIdempotencyKeyHeader } from './ApiIdempotencyService.js';
 import { ChatPermissionError } from '@/core/ChatService.js';
+import { ClientUsageStatsService } from '@/core/ClientUsageStatsService.js';
 import { ApiLoggerService } from './ApiLoggerService.js';
 import { AuthenticateService, AuthenticationError } from './AuthenticateService.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
@@ -68,6 +69,7 @@ export class ApiCallService {
 
 		cacheManagementService: CacheManagementService,
 		private readonly idempotency: ApiIdempotencyService,
+		private readonly clientUsage: ClientUsageStatsService,
 	) {
 		this.logger = this.apiLoggerService.logger;
 		this.userIpHistories = cacheManagementService.createMemoryKVCache('userIpHistories', 1000 * 60 * 60); // 1 hour
@@ -195,6 +197,7 @@ export class ApiCallService {
 			});
 
 			if (user) {
+				if (this.meta.clientTelemetrySampleRate > 0) this.clientUsage.recordRequest(user, app != null, request.headers['x-pari-client']);
 				// logIp records errors directly
 				this.logIp(request, user).catch(() => null);
 			}

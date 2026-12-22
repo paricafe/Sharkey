@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { ClientTelemetryService } from '@/core/telemetry/ClientTelemetryService.js';
+import { ServerErrorTelemetryService } from '@/core/telemetry/ServerErrorTelemetryService.js';
 import { NestFactory } from '@nestjs/core';
 import { QueueProcessorService } from '@/queue/QueueProcessorService.js';
 import { NestLogger } from '@/NestLogger.js';
@@ -16,6 +18,7 @@ export async function server() {
 
 	const serverService = app.get(ServerService);
 	await serverService.launch();
+	app.get(ClientTelemetryService).start();
 
 	return app;
 }
@@ -36,6 +39,7 @@ async function createContext(rootModule: IEntryNestModule): Promise<INestApplica
 
 	// Call startup hooks
 	await app.init();
+	app.get(ServerErrorTelemetryService).start();
 
 	// Register shutdown hooks, but only after successful init.
 	app.enableShutdownHooks();

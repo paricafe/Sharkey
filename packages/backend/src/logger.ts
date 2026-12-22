@@ -11,6 +11,20 @@ import { bindThis } from '@/decorators.js';
 import { TimeService, NativeTimeService } from '@/global/TimeService.js';
 import { EnvService } from '@/global/EnvService.js';
 
+export type LogRecord = {
+	level: 'error' | 'fatal';
+	loggerName: string;
+	timestamp: string;
+	message: string;
+	error?: { type: string; message: string; stack?: string };
+};
+
+const listeners = new Set<(record: LogRecord) => void>();
+export function addLogRecordListener(listener: (record: LogRecord) => void): () => void {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+
 export type KEYWORD = keyof typeof colors;
 
 type Context = {
@@ -120,6 +134,15 @@ export class Logger {
 
 	@bindThis
 	public error(x: string | Error, data?: Data, important = false): void { // 実行を継続できない状況で使う
+		for (const listener of listeners) {
+			listener({
+				level: 'error',
+				loggerName: this.context.name,
+				timestamp: new Date().toISOString(),
+				message: x instanceof Error ? x.message : String(x),
+				error: x instanceof Error ? { type: x.name, message: x.message, stack: x.stack } : undefined,
+			});
+		}
 		if (x instanceof Error) {
 			data = data ? (Array.isArray(data) ? data : [data]) : [];
 			data.unshift({ e: x });

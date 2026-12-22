@@ -15,6 +15,7 @@ import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { InternalEventService } from '@/global/InternalEventService.js';
 import { bindThis } from '@/decorators.js';
 import endpoints from './endpoints.js';
+import { ClientTelemetryService } from '@/core/telemetry/ClientTelemetryService.js';
 import { ApiCallService } from './ApiCallService.js';
 import { SignupApiService } from './SignupApiService.js';
 import { SigninApiService } from './SigninApiService.js';
@@ -39,6 +40,7 @@ export class ApiServerService {
 		private userProfilesRepository: UserProfilesRepository,
 
 		private userEntityService: UserEntityService,
+		private clientTelemetryService: ClientTelemetryService,
 		private apiCallService: ApiCallService,
 		private signupApiService: SignupApiService,
 		private signinApiService: SigninApiService,
@@ -50,6 +52,29 @@ export class ApiServerService {
 
 	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
+		fastify.post('/telemetry/ingest', {
+			bodyLimit: 16 * 1024,
+		}, async (request, reply) => {
+			let body: unknown = request.body;
+			if (typeof body === 'string') {
+				try {
+					body = JSON.parse(body);
+				} catch {
+					reply.code(204).send();
+					return reply;
+				}
+			}
+			const origin = typeof request.headers.origin === 'string' ? request.headers.origin : undefined;
+			const referer = typeof request.headers.referer === 'string' ? request.headers.referer : undefined;
+			await this.clientTelemetryService.ingest(body, {
+				ip: request.ip,
+				origin,
+				referer,
+			});
+			reply.code(204).send();
+			return reply;
+		});
+
 		fastify.register(cors, {
 			origin: '*',
 			methods: '*',

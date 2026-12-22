@@ -87,8 +87,12 @@ import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
+import { ClientUsageStatsService } from './ClientUsageStatsService.js';
 import { PariGamesService } from './PariGamesService.js';
 import { RecapService } from './RecapService.js';
+import { ClientTelemetryService } from './telemetry/ClientTelemetryService.js';
+import { ServerErrorTelemetryService } from './telemetry/ServerErrorTelemetryService.js';
+import { FrontendErrorTelemetryService } from './telemetry/FrontendErrorTelemetryService.js';
 import { ReversiService } from './ReversiService.js';
 
 import { ChartLoggerService } from './chart/ChartLoggerService.js';
@@ -401,8 +405,12 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		ClientUsageStatsService,
 		PariGamesService,
 		RecapService,
+		ClientTelemetryService,
+		ServerErrorTelemetryService,
+		FrontendErrorTelemetryService,
 		ReversiService,
 		InstanceStatsService,
 		NoteVisibilityService,
@@ -718,8 +726,12 @@ const $Imports = [
 		ChannelFollowingService,
 		ChatService,
 		RegistryApiService,
+		ClientUsageStatsService,
 		PariGamesService,
 		RecapService,
+		ClientTelemetryService,
+		ServerErrorTelemetryService,
+		FrontendErrorTelemetryService,
 		ReversiService,
 		InstanceStatsService,
 		NoteVisibilityService,
