@@ -1,0 +1,178 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+.stageWrap {
+	position: relative;
+
+	&[data-pakki-morph-active='true'] {
+		.threadDots {
+			opacity: 0;
+		}
+
+		[data-pakki-morph-mask='true'] [data-pakki-thread-avatar='true'] {
+			opacity: 0;
+		}
+
+		.threadFoldSpine {
+			will-change: transform, opacity;
+		}
+	}
+}
+
+.foldRow {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding-inline: calc(var(--pakki-thread-px, 22px) + var(--pakki-thread-avatar-col, 40px) + var(--pakki-thread-avatar-gap, 14px)) var(--pakki-thread-edge-px, 22px);
+}
+
+.threadDots {
+	position: absolute;
+	left: var(--pakki-thread-px, 22px);
+	width: var(--pakki-thread-avatar-col, 40px);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	pointer-events: none;
+
+	> span {
+		width: 3.5px;
+		height: 3.5px;
+		border-radius: 999px;
+		background: var(--pakki-fg-muted);
+		opacity: 0.72;
+	}
+}
+
+.threadDotsHidden {
+	opacity: 0;
+}
+
+.threadFoldSpine {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--pakki-thread-px, 22px) + var(--pakki-thread-avatar-col, 40px) / 2 - 1px);
+	width: 2px;
+	border-radius: 999px;
+	background: var(--pakki-thread-line);
+	transform: scaleY(0);
+	opacity: 0;
+	transform-origin: top center;
+	pointer-events: none;
+}
+
+.threadFoldSpineSettled {
+	transform: scaleY(1);
+	opacity: 1;
+}
+
+@keyframes threadWaiting {
+	0%, 100% { opacity: 0.32; }
+	45% { opacity: 1; }
+}
+
+.foldRow[data-pakki-thread-loading] .threadDots > span {
+	animation: threadWaiting 780ms ease-in-out infinite;
+	&:nth-child(2) { animation-delay: 100ms; }
+	&:nth-child(3) { animation-delay: 200ms; }
+}
+
+.morphLayer {
+	display: none;
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 3;
+	overflow: visible;
+}
+
+.morphAvatarItem {
+	corner-shape: var(--pakki-corner);
+	display: none;
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: center center;
+	overflow: hidden;
+	will-change: transform, opacity;
+}
+
+.morphDotCore {
+	position: absolute;
+	inset: 0;
+	border-radius: 999px;
+	background: var(--pakki-fg-muted);
+}
+
+.morphAvatarImg {
+	corner-shape: inherit;
+	position: relative;
+	display: none;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.morphLineItem {
+	display: none;
+	position: absolute;
+	top: 0;
+	border-radius: 999px;
+	background: var(--pakki-thread-line);
+	transform-origin: top center;
+	will-change: transform, opacity;
+}
+
+.threadMiddleWrap {
+	display: block;
+	height: 0;
+	overflow-anchor: none;
+	overflow: clip;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.threadMiddleAnimating {
+	mask-image: linear-gradient(to bottom, #000 calc(100% - var(--reveal-fade, 0px)), transparent);
+	opacity: 1;
+	pointer-events: none;
+	overflow: clip;
+}
+
+.threadMiddleExpanded {
+	height: auto;
+	overflow: visible;
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.threadMiddleInner {
+	min-height: 0;
+}
+
+.replyTo {
+	opacity: 1 !important;
+	margin-bottom: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	padding: 18px var(--pakki-thread-edge-px, 22px) 0 var(--pakki-thread-px, 22px) !important;
+}
+
+.replyToNested {
+	padding-top: 4px !important;
+}
+
+@container (max-width: 450px) {
+	.replyTo {
+		padding: 14px var(--pakki-thread-edge-px, 16px) 0 var(--pakki-thread-px, 16px) !important;
+	}
+
+	.replyToNested {
+		padding-top: 4px !important;
+	}
+}

@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { loadOptionalYaml, merge } from './util.js';
+import { customLocales } from './custom-locales.js';
 
 /** @typedef {import('./index.d.ts').ILocale} ILocale */
 
@@ -64,7 +65,7 @@ export default function generateDTS() {
 	const sharkeyLocale = loadOptionalYaml('../sharkey-locales/en-US.yml');
 	/** @type {ILocale} */
 	const misskeyLocale = loadOptionalYaml('ja-JP.yml');
-	const locale = merge(misskeyLocale, sharkeyLocale);
+	const locale = merge(misskeyLocale, customLocales['ja-JP'] ?? {}, customLocales['en-US'] ?? {}, sharkeyLocale);
 
 	const members = createMembers(locale);
 	const elements = [

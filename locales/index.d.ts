@@ -5642,6 +5642,14 @@ export interface Locale extends ILocale {
              */
             "none": string;
         };
+        /**
+         * You are not a participant in this room, but you have received an invitation. Please accept the invitation to join.
+         */
+        "youAreNotAMemberOfThisRoomButInvited": string;
+        /**
+         * Do you accept the invitation?
+         */
+        "doYouAcceptInvitation": string;
     };
     "_emojiPalette": {
         /**
@@ -5776,6 +5784,70 @@ export interface Locale extends ILocale {
              */
             "sendOnEnter": string;
         };
+        /**
+         * Display placeholders for high quality images
+         */
+        "enableHighQualityImagePlaceholders": string;
+        /**
+         * UI Animations
+         */
+        "uiAnimations": string;
+        /**
+         * Establishes a connection with the server and updates content in real time. This may increase traffic and memory consumption.
+         */
+        "realtimeMode_description": string;
+        /**
+         * Frequency of content retrieval
+         */
+        "contentsUpdateFrequency": string;
+        /**
+         * The higher the value the more the content updates but it lowers the performance and increases the traffic and memory consumption.
+         */
+        "contentsUpdateFrequency_description": string;
+        /**
+         * When real-time mode is on, content is updated in real time regardless of this setting.
+         */
+        "contentsUpdateFrequency_description2": string;
+        /**
+         * Show URL preview
+         */
+        "showUrlPreview": string;
+        /**
+         * Show available reactions at the top.
+         */
+        "showAvailableReactionsFirstInNote": string;
+        /**
+         * Show page tab bar at the bottom
+         */
+        "showPageTabBarBottom": string;
+        /**
+         * You can register presets as palettes to display prominently in the emoji picker or customize the appearance of the picker.
+         */
+        "emojiPaletteBanner": string;
+        /**
+         * Enable animated images
+         */
+        "enableAnimatedImages": string;
+        /**
+         * Persistence of Settings
+         */
+        "settingsPersistence_title": string;
+        /**
+         * Enabling setting persistence prevents configuration information from being lost.
+         */
+        "settingsPersistence_description1": string;
+        /**
+         * It may not be possible to enable this depending on the environment.
+         */
+        "settingsPersistence_description2": string;
+        /**
+         * Automatically play embedded players in URL previews
+         */
+        "autoplayEmbededPlayerOfUrlPreview": string;
+        /**
+         * Automatically expand URL previews
+         */
+        "expandUrlPreviewAutomatically": string;
     };
     "_preferencesProfile": {
         /**
@@ -5791,9 +5863,17 @@ export interface Locale extends ILocale {
          */
         "profileNameDescription2": string;
         /**
-         * プロファイルの管理
+         * Manage Profiles
          */
         "manageProfiles": string;
+        /**
+         * We do not recommend sharing the same profile across multiple devices.
+         */
+        "shareSameProfileBetweenDevicesIsNotRecommended": string;
+        /**
+         * If there are settings you wish to synchronize across multiple devices, enable the “Synchronize across multiple devices” option individually for each device.
+         */
+        "useSyncBetweenDevicesOptionIfYouWantToSyncSetting": string;
     };
     "_preferencesBackup": {
         /**
@@ -5828,6 +5908,10 @@ export interface Locale extends ILocale {
          * 設定のバックアップが見つかりました
          */
         "backupFound": string;
+        /**
+         * Force a backup of settings
+         */
+        "forceBackup": string;
     };
     "_accountSettings": {
         /**
@@ -6057,6 +6141,18 @@ export interface Locale extends ILocale {
          * オンにすると、このお知らせは通知されず、既読にする必要もなくなります。
          */
         "silenceDescription": string;
+        /**
+         * Date for automatic archiving
+         */
+        "autoArchiveAt": string;
+        /**
+         * This announcement will be automatically archived after the specified date and time. If left blank, it will not be automatically archived.
+         */
+        "autoArchiveAtDescription": string;
+        /**
+         * The date must be set to a point in the future.
+         */
+        "autoArchiveAtMustBeInFuture": string;
         /**
          * New
          */
@@ -6481,6 +6577,100 @@ export interface Locale extends ILocale {
          * You can specify a range of names and versions of the server's software to stop delivery for vulnerability or other reasons. This version information is provided by the server and is not guaranteed to be reliable. A semver range specification can be used to specify the version, but specifying >= 2024.3.1 will not include custom versions such as 2024.3.1-custom.0, so it is recommended that a prerelease specification be used, such as >= 2024.3.1-0. Specifying * will match any name or version, even when the server doesn't provide one. You can also provide a regular expression like /^sharkey-/i or /^1-/
          */
         "deliverSuspendedSoftwareDescription": string;
+        /**
+         * Automatic cleanup of remote notes
+         */
+        "remoteNotesCleaning": string;
+        /**
+         * When enabled, unused and outdated remote notes will be periodically cleaned up to prevent database bloat.
+         */
+        "remoteNotesCleaning_description": string;
+        /**
+         * Maximum cleanup processing time
+         */
+        "remoteNotesCleaningMaxProcessingDuration": string;
+        /**
+         * Minimum days to retain notes
+         */
+        "remoteNotesCleaningExpiryDaysForEachNotes": string;
+        /**
+         * Single user mode
+         */
+        "singleUserMode": string;
+        /**
+         * If you are the only user of this server, enabling this mode will optimize its performance.
+         */
+        "singleUserMode_description": string;
+        /**
+         * Sign ActivityPub GET requests
+         */
+        "signToActivityPubGet": string;
+        /**
+         * Normally, this should be enabled. Disabling it may improve issues related to federation, but on the other hand it could disable federation towards some other servers.
+         */
+        "signToActivityPubGet_description": string;
+        /**
+         * Proxy remote files
+         */
+        "proxyRemoteFiles": string;
+        /**
+         * When enabled, the server will proxy and serve remote files. This is useful for generating image thumbnails and protecting user privacy.
+         */
+        "proxyRemoteFiles_description": string;
+        /**
+         * Allow redirects for queries via ActivityPub
+         */
+        "allowExternalApRedirect": string;
+        /**
+         * If enabled, other servers can query third-party content through this server but this may result in content spoofing.
+         */
+        "allowExternalApRedirect_description": string;
+        /**
+         * Visibility of user-generated content to guests
+         */
+        "userGeneratedContentsVisibilityForVisitor": string;
+        /**
+         * This is useful for preventing problems caused by inappropriate remote content that is not well moderated from being unintentionally published on the Internet via your own server.
+         */
+        "userGeneratedContentsVisibilityForVisitor_description": string;
+        /**
+         * Unconditionally publishing all content on the server to the Internet, including remote content received by the server is risky. This is especially important for guests who are unaware of the distributed nature of the content, as they may mistakenly believe that even remote content is content created by users on the server.
+         */
+        "userGeneratedContentsVisibilityForVisitor_description2": string;
+        /**
+         * Restart server setup wizard?
+         */
+        "restartServerSetupWizardConfirm_title": string;
+        /**
+         * Some current settings will be reset.
+         */
+        "restartServerSetupWizardConfirm_text": string;
+        /**
+         * Entrance page style
+         */
+        "entrancePageStyle": string;
+        /**
+         * Show timeline
+         */
+        "showTimelineForVisitor": string;
+        /**
+         * Show activities
+         */
+        "showActivitiesForVisitor": string;
+        "_userGeneratedContentsVisibilityForVisitor": {
+            /**
+             * Everything is public
+             */
+            "all": string;
+            /**
+             * Only local content is published, remote content is kept private
+             */
+            "localOnly": string;
+            /**
+             * Everything is private
+             */
+            "none": string;
+        };
         /**
          * Logo URL
          */
@@ -7708,13 +7898,57 @@ export interface Locale extends ILocale {
              */
             "chatAvailability": string;
             /**
-             * Can view the bubble timeline
+             * Edit notes
              */
-            "btlAvailable": string;
+            "canEditNote": string;
+            /**
+             * Reverse proxies, CDNs, and other front-end components may have their own configuration settings.
+             */
+            "maxFileSize_caption": string;
+            /**
+             * The maximum file size setting for the entire server is {max}. To allow uploading files larger than this, please adjust this setting in the Misskey configuration file.
+             */
+            "maxFileSize_caption2": ParameterizedString<"max">;
+            /**
+             * User search
+             */
+            "canSearchUsers": string;
+            /**
+             * Allow creating channels
+             */
+            "canCreateChannel": string;
+            /**
+             * Uploadable file types
+             */
+            "uploadableFileTypes": string;
+            /**
+             * Specifies the allowed MIME/file types. Multiple MIME types can be specified by separating them with a new line, and wildcards can be specified with an asterisk (*). (e.g., image/*)
+             */
+            "uploadableFileTypes_caption": string;
+            /**
+             * Some files types might fail to be detected. To allow such files, add {x} to the specification.
+             */
+            "uploadableFileTypes_caption2": ParameterizedString<"x">;
+            /**
+             * Number of possible drafts of server notes
+             */
+            "noteDraftLimit": string;
+            /**
+             * Maximum number of simultaneous scheduled notes
+             */
+            "scheduledNoteLimit": string;
+            /**
+             * Watermark function
+             */
+            "watermarkAvailable": string;
             /**
              * Can import notes
              */
             "canImportNotes": string;
+            /**
+             * Can view the bubble timeline
+             */
+            "btlAvailable": string;
             /**
              * Maximum number of scheduled notes
              */
@@ -7896,6 +8130,42 @@ export interface Locale extends ILocale {
          * 静止画に加えて動画も解析するようにします。サーバーの負荷が少し増えます。
          */
         "analyzeVideosDescription": string;
+        /**
+         * The detection of sensitive media has been offloaded to an external service (sensitive-detector). To use this feature, you must set up a separate service and configure the connection details provided below. If no connection details are configured, no detection will be performed (it will be treated as non-sensitive).
+         */
+        "externalServiceInfo": string;
+        /**
+         * Detection service endpoint URL
+         */
+        "apiUrl": string;
+        /**
+         * The base URL for the sensitive-detector service (e.g., http://localhost:3009). If you are connecting to a service on a private network, please allow the target network in the allowedPrivateNetworks setting in the configuration file. If you are using a proxy, please also configure proxyBypassHosts. If left blank, sensitive media detection will not be performed.
+         */
+        "apiUrlDescription": string;
+        /**
+         * API key
+         */
+        "apiKey": string;
+        /**
+         * Enter this if authentication (Bearer token) is configured on the detector service. If it is not configured, please leave it blank.
+         */
+        "apiKeyDescription": string;
+        /**
+         * Timeout (Milliseconds)
+         */
+        "timeout": string;
+        /**
+         * Timeout duration for each judgment request.
+         */
+        "timeoutDescription": string;
+        /**
+         * Max images per request
+         */
+        "maxImagesPerRequest": string;
+        /**
+         * Maximum number of images that can be sent in a single request when processing multi-frame at once, such as videos. Any images exceeding this limit will be split and sent sequentially. Please ensure this is set to not exceed the maxParts setting (default: 10) on the detector service. If it exceeds this limit, all items in that chunk will be treated as non-sensitive.
+         */
+        "maxImagesPerRequestDescription": string;
     };
     "_emailUnavailable": {
         /**
@@ -7947,9 +8217,145 @@ export interface Locale extends ILocale {
          */
         "emailAddressInfo": string;
         /**
-         * 入力されたメールアドレス({email})宛に確認のメールが送信されました。メールに記載されたリンクにアクセスすると、アカウントの作成が完了します。メールに記載されているリンクの有効期限は30分です。
+         * A confirmation email has been sent to your email address ({email}). Please click the included link within 30 minutes to complete account creation.
          */
         "emailSent": ParameterizedString<"email">;
+        /**
+         * Back to rules
+         */
+        "backToRules": string;
+        /**
+         * You may enter an email address to receive approval result notifications (optional). It will not be made public.
+         */
+        "emailAddressOptionalInfo": string;
+        /**
+         * Complete registration
+         */
+        "completeRegistration": string;
+        /**
+         * Back to home
+         */
+        "backToHome": string;
+        /**
+         * Sign up again
+         */
+        "trySignupAgain": string;
+        /**
+         * Do not have an account yet?
+         */
+        "noAccountYet": string;
+        /**
+         * Copy invite link
+         */
+        "copyInviteLink": string;
+        /**
+         * Use a longer password mixing uppercase and lowercase letters, numbers, and symbols.
+         */
+        "passwordGuidance": string;
+        /**
+         * Show password
+         */
+        "showPassword": string;
+        /**
+         * Hide password
+         */
+        "hidePassword": string;
+        /**
+         * Please enter 1000 characters or fewer
+         */
+        "reasonTooLong": string;
+        /**
+         * Failed to load CAPTCHA. Check your network or ad blocker and try again.
+         */
+        "captchaLoadFailed": string;
+        /**
+         * You are not following anyone yet, or there are no notes to show on your home timeline.
+         */
+        "homeTimelineEmptyHint": string;
+        /**
+         * View local timeline
+         */
+        "viewLocalTimeline": string;
+        "_missing": {
+            /**
+             * Please enter an invitation code
+             */
+            "invitationCode": string;
+            /**
+             * Please enter an available username
+             */
+            "username": string;
+            /**
+             * Please enter an available email address
+             */
+            "email": string;
+            /**
+             * Please enter a password
+             */
+            "password": string;
+            /**
+             * Passwords do not match
+             */
+            "passwordRetype": string;
+            /**
+             * Please enter your reason for joining
+             */
+            "reason": string;
+            /**
+             * Reason must be 1000 characters or fewer
+             */
+            "reasonTooLong": string;
+            /**
+             * Please complete the CAPTCHA verification
+             */
+            "captcha": string;
+        };
+        "_errors": {
+            /**
+             * CAPTCHA verification failed. Please try again.
+             */
+            "captchaFailed": string;
+            /**
+             * The invitation code is invalid.
+             */
+            "invitationCodeInvalid": string;
+            /**
+             * This invitation code has already been used.
+             */
+            "invitationCodeUsed": string;
+            /**
+             * This invitation code has expired.
+             */
+            "invitationCodeExpired": string;
+            /**
+             * This invitation code is currently reserved for a pending registration. Check your email or try again in 30 minutes.
+             */
+            "invitationCodeLocked": string;
+            /**
+             * This username is unavailable. Please try another one.
+             */
+            "usernameUnavailable": string;
+            /**
+             * This email address is unavailable.
+             */
+            "emailUnavailable": string;
+            /**
+             * Failed to send the confirmation email. Please try again later.
+             */
+            "emailSendFailed": string;
+            /**
+             * Reason must be 1000 characters or fewer.
+             */
+            "reasonTooLong": string;
+            /**
+             * The confirmation link has expired (30 minutes). Please sign up again.
+             */
+            "linkExpired": string;
+            /**
+             * The confirmation link is invalid or has already been used.
+             */
+            "linkInvalid": string;
+        };
         /**
          * Your account has been created and is awaiting approval.
          */
@@ -8742,6 +9148,10 @@ export interface Locale extends ILocale {
              */
             "fgHighlighted": string;
         };
+        /**
+         * Copy theme code
+         */
+        "copyThemeCode": string;
     };
     "_sfx": {
         /**
@@ -8900,6 +9310,10 @@ export interface Locale extends ILocale {
          * 日
          */
         "day": string;
+        /**
+         * Month(s)
+         */
+        "month": string;
     };
     "_2fa": {
         /**
@@ -9471,6 +9885,10 @@ export interface Locale extends ILocale {
          */
         "byClickingYouWillBeRedirectedToThisUrl": string;
         /**
+         * This application already has access permission.
+         */
+        "alreadyAuthorized": string;
+        /**
          * Allowed
          */
         "allowed": string;
@@ -9843,6 +10261,68 @@ export interface Locale extends ILocale {
              * あなたが書くのを待っています...
              */
             "f": string;
+        };
+        /**
+         * There are files that have not been uploaded, do you want to discard them and close the form?
+         */
+        "quitInspiteOfThereAreUnuploadedFilesConfirm": string;
+        /**
+         * The file has not yet been uploaded. From the file menu, you can rename, crop images, watermark and compress or uncompress the file. Files are automatically uploaded when you publish a note.
+         */
+        "uploaderTip": string;
+        /**
+         * Show how to use this form
+         */
+        "showHowToUse": string;
+        "_howToUse": {
+            /**
+             * Body
+             */
+            "content_title": string;
+            /**
+             * Enter the content you wish to post here.
+             */
+            "content_description": string;
+            /**
+             * Toolbars
+             */
+            "toolbar_title": string;
+            /**
+             * You can attach files or poll, add annotations or hashtags, and insert emojis or mentions.
+             */
+            "toolbar_description": string;
+            /**
+             * Account menu
+             */
+            "account_title": string;
+            /**
+             * You can switch between accounts for posting, or view a list of drafts and scheduled posts saved to your account.
+             */
+            "account_description": string;
+            /**
+             * Visibility
+             */
+            "visibility_title": string;
+            /**
+             * You can configure the visibility of your notes.
+             */
+            "visibility_description": string;
+            /**
+             * Menu
+             */
+            "menu_title": string;
+            /**
+             * You can save current content to drafts, schedule posts, set reactions, and perform other actions.
+             */
+            "menu_description": string;
+            /**
+             * Post button
+             */
+            "submit_title": string;
+            /**
+             * Post your notes by pressing this button. You can also post using Ctrl + Enter / Cmd + Enter.
+             */
+            "submit_description": string;
         };
     };
     "_profile": {
@@ -10568,6 +11048,14 @@ export interface Locale extends ILocale {
              */
             "app": string;
             /**
+             * Scheduled note was posted
+             */
+            "scheduledNotePosted": string;
+            /**
+             * Scheduled note failed
+             */
+            "scheduledNotePostFailed": string;
+            /**
              * Edits
              */
             "edited": string;
@@ -10575,10 +11063,6 @@ export interface Locale extends ILocale {
              * Posting scheduled note failed
              */
             "scheduledNoteFailed": string;
-            /**
-             * Scheduled note was posted
-             */
-            "scheduledNotePosted": string;
             /**
              * The import has been completed
              */
@@ -10599,6 +11083,14 @@ export interface Locale extends ILocale {
             "renote": string;
         };
         /**
+         * Scheduled Note was posted
+         */
+        "scheduledNotePosted": string;
+        /**
+         * Failed to post scheduled note
+         */
+        "scheduledNotePostFailed": string;
+        /**
          * Note got edited
          */
         "edited": string;
@@ -10606,10 +11098,6 @@ export interface Locale extends ILocale {
          * Posting scheduled note failed
          */
         "scheduledNoteFailed": string;
-        /**
-         * Scheduled Note was posted
-         */
-        "scheduledNotePosted": string;
         /**
          * Import of {x} has been completed
          */
@@ -10770,9 +11258,43 @@ export interface Locale extends ILocale {
              */
             "chat": string;
             /**
+             * Clip
+             */
+            "clip": string;
+            /**
              * Following
              */
             "following": string;
+        };
+        /**
+         * Show how to use this UI
+         */
+        "showHowToUse": string;
+        "_howToUse": {
+            /**
+             * Add column
+             */
+            "addColumn_title": string;
+            /**
+             * You can select and add column types.
+             */
+            "addColumn_description": string;
+            /**
+             * UI Settings
+             */
+            "settings_title": string;
+            /**
+             * You can configure detailed settings for the deck UI.
+             */
+            "settings_description": string;
+            /**
+             * Profile Switching
+             */
+            "switchProfile_title": string;
+            /**
+             * You can save UI layouts as profiles and switch between them at any time.
+             */
+            "switchProfile_description": string;
         };
     };
     "_dialog": {
@@ -11157,13 +11679,21 @@ export interface Locale extends ILocale {
          */
         "updateProxyAccountDescription": string;
         /**
-         * Approved
+         * Clear queue
          */
-        "approve": string;
+        "clearQueue": string;
+        /**
+         * Promote queue
+         */
+        "promoteQueue": string;
         /**
          * Declined
          */
         "decline": string;
+        /**
+         * Approved
+         */
+        "approve": string;
         /**
          * Set content warning for user
          */
@@ -11290,6 +11820,10 @@ export interface Locale extends ILocale {
          * このページは、このファイルをアップロードしたユーザーしか閲覧できません。
          */
         "thisPageCanBeSeenFromTheAuthor": string;
+        /**
+         * Used
+         */
+        "usage": string;
     };
     "_externalResourceInstaller": {
         /**
@@ -11457,6 +11991,26 @@ export interface Locale extends ILocale {
             "title": string;
             /**
              * MFMなどでコードハイライト記法が使われている場合、タップするまで読み込まれなくなります。コードハイライトではハイライトする言語ごとにその定義ファイルを読み込む必要がありますが、それらが自動で読み込まれなくなるため、通信量の削減が見込めます。
+             */
+            "description": string;
+        };
+        "_urlPreviewThumbnail": {
+            /**
+             * Hide URL preview thumbnails
+             */
+            "title": string;
+            /**
+             * URL preview thumbnail images will no longer be loaded.
+             */
+            "description": string;
+        };
+        "_disableUrlPreview": {
+            /**
+             * Disable URL preview
+             */
+            "title": string;
+            /**
+             * Disables the URL preview function. Unlike thumbnail images, this function reduces the loading of the linked information itself.
              */
             "description": string;
         };
@@ -11712,6 +12266,14 @@ export interface Locale extends ILocale {
          * The following parameters are sent to the proxy as a query string. If the proxy does not support them, the values are ignored.
          */
         "summaryProxyDescription2": string;
+        /**
+         * Allow URL preview redirection
+         */
+        "allowRedirect": string;
+        /**
+         * If a URL has a redirection set, you can enable this feature to follow the redirection and display a preview of the redirected content. Disabling this will save server resources, but redirected content will not be displayed.
+         */
+        "allowRedirectDescription": string;
     };
     "_mediaControls": {
         /**
@@ -12193,6 +12755,10 @@ export interface Locale extends ILocale {
          * 修復ツールを起動
          */
         "otherOption3": string;
+        /**
+         * Launch Misskey in safe mode
+         */
+        "otherOption4": string;
     };
     "_search": {
         /**
@@ -12223,45 +12789,53 @@ export interface Locale extends ILocale {
          * 例: misskey.example.com
          */
         "serverHostPlaceholder": string;
+        /**
+         * Date posted from
+         */
+        "postFrom": string;
+        /**
+         * Date posted to
+         */
+        "postTo": string;
     };
     /**
-     * 表示、タイムライン、投稿フォームをカスタマイズできます。
+     * Misskey customized with Pari Plus!
      */
     "pariPlusInfo": string;
     /**
-     * Shweet Plusのノート設定
+     * Pari Plus! note settings
      */
     "pariPlusNoteSettings": string;
     /**
-     * Shweet Plusの外観設定
+     * Pari Plus! appearance settings
      */
     "pariPlusAppearanceSettings": string;
     /**
-     * デフォルトのフォント
+     * Default font
      */
     "pariPlusFontPicker": string;
     /**
-     * ノートに翻訳ボタンを表示
+     * Show the translation button on notes
      */
     "enableTranslateButton": string;
     /**
-     * ノートの投稿日時にマウスポインターを合わせると、正確な日時を表示する
+     * Show the exact time when hovering over a note's timestamp
      */
     "showDetailTimeWhenHover": string;
     /**
-     * ノートをクリックして詳細を開く
+     * Click a note to open its details
      */
     "noteClickToOpen": string;
     /**
-     * 予備のリアクションボタンを表示する
+     * Show the fallback reaction button
      */
     "enableFallbackReactButton": string;
     /**
-     * 投稿フォームにMFMの早見表を表示する
+     * Show the MFM cheat sheet in the post form
      */
     "enableMFMCheatsheet": string;
     /**
-     * 投稿フォームに元に戻す・クリアボタンを表示する
+     * Show undo and clear buttons in the post form
      */
     "enableUndoClearPostForm": string;
     /**
@@ -12269,134 +12843,134 @@ export interface Locale extends ILocale {
      */
     "collapseNotesRepliedTo": string;
     /**
-     * リノートを常に折りたたむ
+     * Always collapse renotes
      */
     "alwaysCollapseRenotes": string;
     /**
-     * すべてのノートを折りたたむ
+     * Collapse all notes
      */
     "collapseEverything": string;
     /**
-     * 有効にすると、すべてのノートを折りたたんで表示します。クリックすると展開できます。
+     * When enabled, all notes are collapsed and can be expanded by clicking them.
      */
     "collapseEverythingDescription": string;
     /**
-     * ノートの絵文字リアクションを非表示にする
+     * Hide emoji reactions on notes
      */
     "disableReactionsViewer": string;
     /**
-     * 絵文字の挿入時に自動で空白を追加する
+     * Automatically add spaces when inserting emoji
      */
     "emojiAutoSpacing": string;
     /**
-     * 投稿フォームで絵文字をレンダリングする
+     * Render custom emojis in the post editor
      */
     "renderEmojiInPostForm": string;
     /**
-     * 投稿フォーム内でカスタム絵文字をショートコードではなく画像として直接表示します。
+     * Display custom emojis as images directly in the post editor instead of :shortcode: text.
      */
     "renderEmojiInPostFormDescription": string;
     /**
-     * 文字間隔の自動調整
+     * Automatic spacing
      */
     "autoSpacing": string;
     /**
-     * ブラウザの機能で、CJK文字と英数字の間に表示上の間隔を追加します。
+     * Use your browser to add visual spacing between CJK characters and letters or numbers.
      */
     "autoSpacingDescription": string;
     /**
-     * サーバーラベルをクリックしてサーバー情報を表示する
+     * Click an instance ticker to show instance information
      */
     "clickToShowInstanceTickerWindow": string;
     "_eventTab": {
         /**
-         * タイムライン活動タブ
+         * Timeline Event Tab
          */
         "sectionTitle": string;
         /**
-         * タイムライン最左端に季節イベントや年間まとめなどの特設タブを配置できます。
+         * Pin a seasonal event or year-in-review tab at the leftmost position of the timeline.
          */
         "sectionDescription": string;
         /**
-         * 活動タブを表示
+         * Show event tab
          */
         "enabled": string;
         /**
-         * イベント種別
+         * Event ID
          */
         "eventId": string;
         /**
-         * アイコン
+         * Icon
          */
         "eventIcon": string;
         /**
-         * イベント
+         * Event
          */
         "defaultTabLabel": string;
         /**
-         * 表示タイトル（ツールチップ / 読み上げ用）
+         * Display title (tooltip / screen reader)
          */
         "eventTitle": string;
         /**
-         * ローカルユーザーのみに表示
+         * Local users only
          */
         "localOnly": string;
         /**
-         * 四芒星 (✦)
+         * Four-pointed star (✦)
          */
         "iconSparkle": string;
         /**
-         * ケーキ
+         * Cake
          */
         "iconCake": string;
         /**
-         * ギフト
+         * Gift
          */
         "iconGift": string;
         /**
-         * クラッカー
+         * Confetti
          */
         "iconConfetti": string;
         /**
-         * shweet.icu 2026 年間まとめ (recap-2026)
+         * Pari Cafe 2026 Year in Review (recap-2026)
          */
         "presetRecap2026": string;
     };
     "_recap": {
         /**
-         * shweet.icu {year} 年間まとめ
+         * Pari Cafe {year} Recap
          */
         "tabTitle": ParameterizedString<"year">;
         /**
-         * shweet.icu と過ごして {days} 日。あなただけの {year} 年を振り返ろう。
+         * {days} days with Pari Cafe. Relive your {year} highlights.
          */
         "coverLead": ParameterizedString<"days" | "year">;
         /**
-         * {year} 年のまとめを開く
+         * Open my {year}
          */
         "enterButton": ParameterizedString<"year">;
         /**
-         * あなたの {year} 年を淹れています…
+         * Brewing your {year} recap…
          */
         "loading": ParameterizedString<"year">;
         /**
-         * 年間まとめの読み込みに失敗しました
+         * Failed to load your recap
          */
         "loadFailed": string;
         /**
-         * 再試行
+         * Retry
          */
         "retry": string;
         /**
-         * 終了
+         * Exit
          */
         "exit": string;
         /**
-         * タイムラインにシェア
+         * Share to Timeline
          */
         "shareButton": string;
         /**
-         * 高画質 PNG を保存
+         * Download HD PNG
          */
         "downloadPng": string;
     };
@@ -12737,11 +13311,11 @@ export interface Locale extends ILocale {
         "refresh": string;
     };
     /**
-     * 元に戻す
+     * Undo
      */
     "undoPostForm": string;
     /**
-     * クリア
+     * Clear
      */
     "clearPostForm": string;
     /**
@@ -12749,9 +13323,2884 @@ export interface Locale extends ILocale {
      */
     "pariFontHint": string;
     /**
+     * Are you sure that you want to cancel your follow request to {name}?
+     */
+    "cancelFollowRequestConfirm": ParameterizedString<"name">;
+    /**
+     * Are you sure that you want to reject the follow request from {name}?
+     */
+    "rejectFollowRequestConfirm": ParameterizedString<"name">;
+    /**
+     * Select a clip
+     */
+    "selectClip": string;
+    /**
+     * Preparing...
+     */
+    "preprocessing": string;
+    /**
+     * Upload {n} files
+     */
+    "uploadNFiles": ParameterizedString<"n">;
+    /**
+     * Mark all messages as read
+     */
+    "readAllChatMessages": string;
+    /**
+     * "{x}" is turned on. Would you like to turn off synchronization and switch modes manually?
+     */
+    "switchDarkModeManuallyWhenSyncEnabledConfirm": ParameterizedString<"x">;
+    /**
+     * Deselect folder
+     */
+    "unselectFolder": string;
+    /**
+     * Drop files here to upload
+     */
+    "dropHereToUpload": string;
+    /**
+     * This folder is designated as the default upload destination. If you delete it, this designation will be removed, and files will be uploaded to the root directory instead.
+     */
+    "uploadFolderDeletionConfirm": string;
+    /**
+     * Display the media list in a grid when the screen width is wide
+     */
+    "showMediaListByGridInWideArea": string;
+    /**
+     * New Note
+     */
+    "newNote": string;
+    /**
+     * Notification sound settings
+     */
+    "notificationSoundSettings": string;
+    /**
+     * Pakki
+     */
+    "pakki": string;
+    /**
+     * Remove from this antenna
+     */
+    "removeFromAntenna": string;
+    /**
+     * Are you sure you want to remove this note from {name}?
+     */
+    "removeNoteFromAntennaConfirm": ParameterizedString<"name">;
+    /**
+     * If animated images do not play even if this setting is disabled, it may be due to browser or OS accessibility settings, power-saving settings, or similar factors.
+     */
+    "disableShowingAnimatedImages_caption": string;
+    /**
+     * A Misskey restart is required to reflect the change.
+     */
+    "needToRestartServerToApply": string;
+    /**
+     * Unable to upload due to unauthorized file type.
+     */
+    "cannotUploadBecauseUnallowedFileType": string;
+    /**
+     * The upload destination folder cannot be found. Please check the default upload destination settings.
+     */
+    "cannotUploadBecauseNoSuchFolder": string;
+    /**
+     * Please enable push notifications in your browser
+     */
+    "pleaseAllowPushNotification": string;
+    /**
+     * Failed to acquire permission to send notifications
+     */
+    "browserPushNotificationDisabled": string;
+    /**
+     * You do not have permission to send notifications from {serverName}. Please allow notifications in your browser settings and try again.
+     */
+    "browserPushNotificationDisabledDescription": ParameterizedString<"serverName">;
+    /**
+     * Could not preview
+     */
+    "cannotPreview": string;
+    /**
+     * Custom
+     */
+    "custom": string;
+    /**
+     * User search is not available.
+     */
+    "usersSearchNotAvailable": string;
+    /**
+     * Display the role badges assigned to remote users
+     */
+    "showRoleBadgesOfRemoteUsers": string;
+    /**
+     * Users with post notifications enabled
+     */
+    "notifyUsers": string;
+    /**
+     * A problem occurred while verifying your email address. The link may have expired.
+     */
+    "emailVerificationFailedError": string;
+    /**
+     * You can't select sensitive media
+     */
+    "cannotSelectSensitiveMedia": string;
+    /**
+     * If you are seeing this error even though you did not manually mark the content as sensitive, it may have been flagged as sensitive by an automated detection.
+     * If the content does not violate server rules, please remove the sensitive flag from the file and try again.
+     */
+    "cannotSelectSensitiveMediaDescription": string;
+    /**
+     * 一度に選択できるファイルは{max}件までです
+     */
+    "driveFileSelectionLimitReached": ParameterizedString<"max">;
+    /**
+     * Drafts
+     */
+    "draft": string;
+    /**
+     * Drafts and scheduled notes
+     */
+    "draftsAndScheduledNotes": string;
+    /**
+     * Merge
+     */
+    "preferenceSyncConflictChoiceMerge": string;
+    /**
+     * Advice
+     */
+    "advice": string;
+    /**
+     * Real-time mode
+     */
+    "realtimeMode": string;
+    /**
+     * Turn on
+     */
+    "turnItOn": string;
+    /**
+     * Turn off
+     */
+    "turnItOff": string;
+    /**
+     * Mute emoji
+     */
+    "emojiMute": string;
+    /**
+     * Unmute emoji
+     */
+    "emojiUnmute": string;
+    /**
+     * Mute {x}
+     */
+    "muteX": ParameterizedString<"x">;
+    /**
+     * Unmute {x}
+     */
+    "unmuteX": ParameterizedString<"x">;
+    /**
+     * Abort
+     */
+    "abort": string;
+    /**
+     * Tips & Tricks
+     */
+    "tip": string;
+    /**
+     * Show all “Tips & Tricks” again
+     */
+    "redisplayAllTips": string;
+    /**
+     * Hide all "Tips & Tricks"
+     */
+    "hideAllTips": string;
+    /**
+     * Default image compression level
+     */
+    "defaultImageCompressionLevel": string;
+    /**
+     * Lower level preserves image quality but increases file size.<br>Higher level reduce file size, but reduce image quality.
+     */
+    "defaultImageCompressionLevel_description": string;
+    /**
+     * Default compression level
+     */
+    "defaultCompressionLevel": string;
+    /**
+     * Lower compression preserves quality but increases file size.<br>Higher compression reduces file size but lowers quality.
+     */
+    "defaultCompressionLevel_description": string;
+    /**
+     * Minute(s)
+     */
+    "inMinutes": string;
+    /**
+     * Day(s)
+     */
+    "inDays": string;
+    /**
+     * Safe mode is enabled
+     */
+    "safeModeEnabled": string;
+    /**
+     * All plugins are disabled because safe mode is enabled.
+     */
+    "pluginsAreDisabledBecauseSafeMode": string;
+    /**
+     * Custom CSS is not applied because safe mode is enabled.
+     */
+    "customCssIsDisabledBecauseSafeMode": string;
+    /**
+     * While safe mode is active, the default theme is used. Disabling safe mode will revert these changes.
+     */
+    "themeIsDefaultBecauseSafeMode": string;
+    /**
+     * Thank you for helping us test the beta version!
+     */
+    "thankYouForTestingBeta": string;
+    /**
+     * Create a direct note
+     */
+    "createUserSpecifiedNote": string;
+    /**
+     * Scheduled to note on {x}
+     */
+    "scheduleToPostOnX": ParameterizedString<"x">;
+    /**
+     * Note is scheduled for {x}
+     */
+    "scheduledToPostOnX": ParameterizedString<"x">;
+    /**
+     * Schedule
+     */
+    "schedule": string;
+    /**
+     * Scheduled
+     */
+    "scheduled": string;
+    /**
+     * Widgets
+     */
+    "widgets": string;
+    /**
+     * Device information
+     */
+    "deviceInfo": string;
+    /**
+     * When making technical inquiries, including the following information may help resolve the issue.
+     */
+    "deviceInfoDescription": string;
+    /**
+     * You are admin
+     */
+    "youAreAdmin": string;
+    /**
+     * Frame
+     */
+    "frame": string;
+    /**
+     * Preset
+     */
+    "presets": string;
+    /**
+     * Zero padding
+     */
+    "zeroPadding": string;
+    /**
+     * No configurable options available
+     */
+    "nothingToConfigure": string;
+    /**
+     * Show renoted channel
+     */
+    "viewRenotedChannel": string;
+    /**
+     * Previewing theme
+     */
+    "previewingTheme": string;
+    /**
+     * Restore
+     */
+    "previewingThemeRestore": string;
+    /**
+     * Access Token
+     */
+    "accessToken": string;
+    /**
+     * Choose emoji palette
+     */
+    "chooseEmojiPalette": string;
+    /**
+     * Add to emoji palette
+     */
+    "addToEmojiPalette": string;
+    /**
+     * This emoji is already included in this emoji palette. Do you want to add it again?
+     */
+    "emojiPaletteAlreadyAddedConfirm": string;
+    /**
+     * Append to end
+     */
+    "append": string;
+    /**
+     * Append to beginning
+     */
+    "prepend": string;
+    /**
+     * URL to restrict thumbnail display
+     */
+    "urlPreviewSensitiveList": string;
+    /**
+     * Use spaces to specify AND conditions, and line breaks to specify OR conditions. Enclose text in slashes to use regular expressions. If a match is found, the thumbnail will be hidden.
+     */
+    "urlPreviewSensitiveListDescription": string;
+    /**
+     * Pixelated Zoom
+     */
+    "pixelatedZoom": string;
+    "_imageEditing": {
+        "_vars": {
+            /**
+             * File caption
+             */
+            "caption": string;
+            /**
+             * Filename
+             */
+            "filename": string;
+            /**
+             * Filename without extension
+             */
+            "filename_without_ext": string;
+            /**
+             * Year of photography
+             */
+            "year": string;
+            /**
+             * Month of photogrphy
+             */
+            "month": string;
+            /**
+             * Date of photography
+             */
+            "day": string;
+            /**
+             * Time the photo was taken (hour)
+             */
+            "hour": string;
+            /**
+             * Time the photo was taken (minute)
+             */
+            "minute": string;
+            /**
+             * Time the photo was taken (second)
+             */
+            "second": string;
+            /**
+             * Camera Name
+             */
+            "camera_model": string;
+            /**
+             * Lens model
+             */
+            "camera_lens_model": string;
+            /**
+             * Focal length
+             */
+            "camera_mm": string;
+            /**
+             * Focal length (in 35 mm format)
+             */
+            "camera_mm_35": string;
+            /**
+             * Aperture (f-number)
+             */
+            "camera_f": string;
+            /**
+             * Shutter speed
+             */
+            "camera_s": string;
+            /**
+             * ISO
+             */
+            "camera_iso": string;
+            /**
+             * Latitude
+             */
+            "gps_lat": string;
+            /**
+             * Longitude
+             */
+            "gps_long": string;
+        };
+    };
+    "_imageFrameEditor": {
+        /**
+         * Edit frame
+         */
+        "title": string;
+        /**
+         * You can decorate images by adding labels that include frames and metadata.
+         */
+        "tip": string;
+        /**
+         * Header
+         */
+        "header": string;
+        /**
+         * Footer
+         */
+        "footer": string;
+        /**
+         * Frame width
+         */
+        "borderThickness": string;
+        /**
+         * 角丸
+         */
+        "borderRadius": string;
+        /**
+         * Label width
+         */
+        "labelThickness": string;
+        /**
+         * Label scale
+         */
+        "labelScale": string;
+        /**
+         * Centered
+         */
+        "centered": string;
+        /**
+         * Caption (Big)
+         */
+        "captionMain": string;
+        /**
+         * Caption (Small)
+         */
+        "captionSub": string;
+        /**
+         * Supported variables
+         */
+        "availableVariables": string;
+        /**
+         * QR Code
+         */
+        "withQrCode": string;
+        /**
+         * Background color
+         */
+        "backgroundColor": string;
+        /**
+         * Text color
+         */
+        "textColor": string;
+        /**
+         * Font
+         */
+        "font": string;
+        /**
+         * Serif
+         */
+        "fontSerif": string;
+        /**
+         * Sans Serif
+         */
+        "fontSansSerif": string;
+        /**
+         * Discard unsaved changes?
+         */
+        "quitWithoutSaveConfirm": string;
+        /**
+         * Failed to load image
+         */
+        "failedToLoadImage": string;
+    };
+    "_compression": {
+        "_quality": {
+            /**
+             * High quality
+             */
+            "high": string;
+            /**
+             * Medium quality
+             */
+            "medium": string;
+            /**
+             * Low quality
+             */
+            "low": string;
+        };
+        "_size": {
+            /**
+             * Large size
+             */
+            "large": string;
+            /**
+             * Medium size
+             */
+            "medium": string;
+            /**
+             * Small size
+             */
+            "small": string;
+        };
+    };
+    "_order": {
+        /**
+         * Newest First
+         */
+        "newest": string;
+        /**
+         * Oldest First
+         */
+        "oldest": string;
+    };
+    "_followApproval": {
+        /**
+         * Follow approvals
+         */
+        "groupTitle": string;
+        /**
+         * Since all follow requests will require approval, time-based settings will not apply. If you disable the follow approval, the following settings will apply once again.
+         */
+        "inactiveDescription": string;
+        /**
+         * Require approval for follows from newly created accounts
+         */
+        "title": string;
+        /**
+         * Even if you have set your account to require approval for new followers, or if you have configured it to hold follow requests from new accounts, follow requests from users you are already following will be automatically approved.
+         */
+        "autoAcceptDescription": string;
+        /**
+         * Follows from users who have not yet met the specified duration requirement will be held as follow requests. This does not affect existing followers. If automatic approval is enabled for a user you follow, that user will be automatically approved.
+         */
+        "description": string;
+        /**
+         * Follows from local users
+         */
+        "local": string;
+        /**
+         * Account age is determined by the length of time that has passed since the account was created on this server.
+         */
+        "localDescription": string;
+        /**
+         * Follows from remote servers
+         */
+        "remote": string;
+        /**
+         * The age of an account is determined by the length of time since this server first recognized it, not by the date and time it was created on the originating server.
+         */
+        "remoteDescription": string;
+        /**
+         * Use default settings (currently disabled)
+         */
+        "useDefault": string;
+        /**
+         * Specified time period
+         */
+        "custom": string;
+        /**
+         * Age of accounts requiring approval
+         */
+        "period": string;
+        /**
+         * Unit
+         */
+        "unit": string;
+        /**
+         * The period is invalid. Enter a duration of 1 second or longer, within the allowable range.
+         */
+        "invalidPeriod": string;
+    };
+    "_widgetOptions": {
+        /**
+         * Show header
+         */
+        "showHeader": string;
+        /**
+         * Make background transparent
+         */
+        "transparent": string;
+        /**
+         * Height
+         */
+        "height": string;
+        "_button": {
+            /**
+             * Colored
+             */
+            "colored": string;
+        };
+        "_clock": {
+            /**
+             * Size
+             */
+            "size": string;
+            /**
+             * Needle thickness
+             */
+            "thickness": string;
+            /**
+             * Thin
+             */
+            "thicknessThin": string;
+            /**
+             * Normal
+             */
+            "thicknessMedium": string;
+            /**
+             * Thick
+             */
+            "thicknessThick": string;
+            /**
+             * Dial markings
+             */
+            "graduations": string;
+            /**
+             * Dot
+             */
+            "graduationDots": string;
+            /**
+             * Arabic numbers
+             */
+            "graduationArabic": string;
+            /**
+             * Fade the scale
+             */
+            "fadeGraduations": string;
+            /**
+             * Second hand animation
+             */
+            "sAnimation": string;
+            /**
+             * Real
+             */
+            "sAnimationElastic": string;
+            /**
+             * Smooth
+             */
+            "sAnimationEaseOut": string;
+            /**
+             * 24 Hour Format
+             */
+            "twentyFour": string;
+            /**
+             * Time
+             */
+            "labelTime": string;
+            /**
+             * Timezone
+             */
+            "labelTz": string;
+            /**
+             * Time and time zone
+             */
+            "labelTimeAndTz": string;
+            /**
+             * Timezone
+             */
+            "timezone": string;
+            /**
+             * Show Miliseconds
+             */
+            "showMs": string;
+            /**
+             * Show Label
+             */
+            "showLabel": string;
+        };
+        "_jobQueue": {
+            /**
+             * Play Sounds
+             */
+            "sound": string;
+        };
+        "_rss": {
+            /**
+             * RSS Feed Url
+             */
+            "url": string;
+            /**
+             * Update interval (in seconds)
+             */
+            "refreshIntervalSec": string;
+            /**
+             * Maximum number of items to display
+             */
+            "maxEntries": string;
+        };
+        "_rssTicker": {
+            /**
+             * Random display order
+             */
+            "shuffle": string;
+            /**
+             * Banner scroll speed (in seconds)
+             */
+            "duration": string;
+            /**
+             * Scroll in the opposite direction
+             */
+            "reverse": string;
+        };
+        "_birthdayFollowings": {
+            /**
+             * Duration
+             */
+            "period": string;
+        };
+    };
+    /**
+     * Do you approve the registration?
+     */
+    "registerApproveConfirm": string;
+    /**
+     * This action cannot be undone. After approval, an email will be sent to this user confirming their registration.
+     */
+    "registerApproveConfirmDescription": string;
+    /**
+     * Account registration approvals
+     */
+    "signupPendingApprovals": string;
+    /**
+     * Reason for registration
+     */
+    "registerReason": string;
+    /**
+     * Your registration has not been approved yet. Please try again later. If you provided an email address during registration, you will be notified by email once your registration is approved.
+     */
+    "registerHasNotBeenApprovedYet": string;
+    /**
+     * Requiring an email address for account registration is strongly recommended so applicants can be notified when their registration is approved.
+     */
+    "registerApprovalEmailRecommended": string;
+    /**
+     * Pari Cafe uses a customized version of Misskey.
+     */
+    "pariMisskeyAbout": string;
+    /**
+     * Time travel
+     */
+    "timeTravel": string;
+    /**
+     * Show notes posted before the specified date and time.
+     */
+    "timeTravelDescription": string;
+    /**
+     * Pari Plus! system settings
+     */
+    "pariPlusSystemSettings": string;
+    /**
+     * Enable rendering optimization
+     */
+    "enableRenderingOptimization": string;
+    /**
+     * Collapse notes in unexpected languages
+     */
+    "collapsedUnexpectedLangs": string;
+    "_dataRequest": {
+        /**
+         * Data export
+         */
+        "label": string;
+        /**
+         * Request Data
+         */
+        "title": string;
+        /**
+         * Data requests are only possible every 3 days.
+         */
+        "warn": string;
+        /**
+         * Once the data is ready to download, an email will be sent to the email address registered to this account.
+         */
+        "text": string;
+        /**
+         * Request
+         */
+        "button": string;
+    };
+    "_serverSetupWizard": {
+        /**
+         * Misskey installation is now complete!
+         */
+        "installCompleted": string;
+        /**
+         * To begin, create an administrator account.
+         */
+        "firstCreateAccount": string;
+        /**
+         * Administrator account has been created!
+         */
+        "accountCreated": string;
+        /**
+         * Server Settings
+         */
+        "serverSetting": string;
+        /**
+         * This wizard makes it easier to configure the server settings.
+         */
+        "youCanEasilyConfigureOptimalServerSettingsWithThisWizard": string;
+        /**
+         * The settings that were changed via this wizard can be adjusted later.
+         */
+        "settingsYouMakeHereCanBeChangedLater": string;
+        /**
+         * How will you use Misskey?
+         */
+        "howWillYouUseMisskey": string;
+        "_use": {
+            /**
+             * Single User server
+             */
+            "single": string;
+            /**
+             * Use it alone as your own server.
+             */
+            "single_description": string;
+            /**
+             * Multiple accounts can be created as needed, even when operated as a single user server.
+             */
+            "single_youCanCreateMultipleAccounts": string;
+            /**
+             * Group server
+             */
+            "group": string;
+            /**
+             * Invite other trusted users to use it with more than one user.
+             */
+            "group_description": string;
+            /**
+             * Public server
+             */
+            "open": string;
+            /**
+             * Allow anyone to register.
+             */
+            "open_description": string;
+        };
+        /**
+         * Accepting a large number of unknown users involves risk. We recommend that you operate with a reliable moderation system to handle any problems.
+         */
+        "openServerAdvice": string;
+        /**
+         * To prevent your server from becoming a stepping stone for spam, you should also pay close attention to security by enabling anti-bot functions such as reCAPTCHA.
+         */
+        "openServerAntiSpamAdvice": string;
+        /**
+         * How many users do you expect?
+         */
+        "howManyUsersDoYouExpect": string;
+        "_scale": {
+            /**
+             * Less than 100 (small scale)
+             */
+            "small": string;
+            /**
+             * More than 100 and less than 1000 users (medium size)
+             */
+            "medium": string;
+            /**
+             * More than 1000 (Large scale)
+             */
+            "large": string;
+        };
+        /**
+         * Large servers may require advanced infrastructure knowledge, such as load balancing and database replication.
+         */
+        "largeScaleServerAdvice": string;
+        /**
+         * Do you want to connect to the Fediverse?
+         */
+        "doYouConnectToFediverse": string;
+        /**
+         * When connected to a network of distributed servers (Fediverse) content can be exchanged with other servers.
+         */
+        "doYouConnectToFediverse_description1": string;
+        /**
+         * Connecting with the Fediverse is also called "federation"
+         */
+        "doYouConnectToFediverse_description2": string;
+        /**
+         * Advanced settings such as specifying federated servers can be configured later.
+         */
+        "youCanConfigureMoreFederationSettingsLater": string;
+        /**
+         * Automatic cleanup of received contents
+         */
+        "remoteContentsCleaning": string;
+        /**
+         * Federation may result in a continuous inflow of content. Enabling automatic cleanup will remove outdated and unreferenced content from the server to save storage.
+         */
+        "remoteContentsCleaning_description": string;
+        /**
+         * Administrator information
+         */
+        "adminInfo": string;
+        /**
+         * Sets the administrator information used to receive inquiries.
+         */
+        "adminInfo_description": string;
+        /**
+         * Must be entered if public server or federation is on.
+         */
+        "adminInfo_mustBeFilled": string;
+        /**
+         * The following settings are recommended
+         */
+        "followingSettingsAreRecommended": string;
+        /**
+         * Apply these settings
+         */
+        "applyTheseSettings": string;
+        /**
+         * Skip settings
+         */
+        "skipSettings": string;
+        /**
+         * Setup is now complete!
+         */
+        "settingsCompleted": string;
+        /**
+         * Thank you for your time. Now that everything is ready, you can start using the server right away.
+         */
+        "settingsCompleted_description": string;
+        /**
+         * The server settings can be changed from the “Control Panel”
+         */
+        "settingsCompleted_description2": string;
+        /**
+         * Donation Request
+         */
+        "donationRequest": string;
+        "_donationRequest": {
+            /**
+             * Misskey is a free software developed by volunteers.
+             */
+            "text1": string;
+            /**
+             * We would appreciate your support so that we can continue to develop this software further into the future.
+             */
+            "text2": string;
+            /**
+             * There are also special benefits for supporters!
+             */
+            "text3": string;
+        };
+    };
+    "_uploader": {
+        /**
+         * Edit Image
+         */
+        "editImage": string;
+        /**
+         * Compressed to {x}
+         */
+        "compressedToX": ParameterizedString<"x">;
+        /**
+         * Saving {x}%
+         */
+        "savedXPercent": ParameterizedString<"x">;
+        /**
+         * Some files have not been uploaded, do you want to abort?
+         */
+        "abortConfirm": string;
+        /**
+         * Some files have not been uploaded, do you want to continue anyway?
+         */
+        "doneConfirm": string;
+        /**
+         * The maximum file size that can be uploaded is {x}
+         */
+        "maxFileSizeIsX": ParameterizedString<"x">;
+        /**
+         * Uploadable file types
+         */
+        "allowedTypes": string;
+        /**
+         * The file has not yet been uploaded so this dialog allows you to confirm, rename, compress, and crop the file before uploading. When ready, you can start uploading by pressing the “Upload” button.
+         */
+        "tip": string;
+    };
+    "_clientPerformanceIssueTip": {
+        /**
+         * Performance tips
+         */
+        "title": string;
+        /**
+         * Disable your adblocker
+         */
+        "makeSureDisabledAdBlocker": string;
+        /**
+         * Adblockers can affect performance, please make sure that adblockers are not enabled by your system or browser features/extensions.
+         */
+        "makeSureDisabledAdBlocker_description": string;
+        /**
+         * Disable custom CSS
+         */
+        "makeSureDisabledCustomCss": string;
+        /**
+         * Overriding styles can affect performance. Please make sure that custom CSS or extensions that override styles are not enabled.
+         */
+        "makeSureDisabledCustomCss_description": string;
+        /**
+         * Disable extensions
+         */
+        "makeSureDisabledAddons": string;
+        /**
+         * Some extensions may interfere with client behavior and affect performance. Please disable your browser extensions and see if this improves the situation.
+         */
+        "makeSureDisabledAddons_description": string;
+    };
+    "_clip": {
+        /**
+         * Clip is a feature that allows you to organize your notes.
+         */
+        "tip": string;
+    };
+    "_userLists": {
+        /**
+         * Lists can contain any user you specify when creating, the created list can then be displayed as a timeline showing only the specified users.
+         */
+        "tip": string;
+    };
+    /**
+     * Watermark
+     */
+    "watermark": string;
+    /**
+     * Default Preset
+     */
+    "defaultPreset": string;
+    "_watermarkEditor": {
+        /**
+         * A watermark, such as credit information, can be added to the image.
+         */
+        "tip": string;
+        /**
+         * Discard unsaved changes?
+         */
+        "quitWithoutSaveConfirm": string;
+        /**
+         * This file is not supported
+         */
+        "driveFileTypeWarn": string;
+        /**
+         * Choose an image file
+         */
+        "driveFileTypeWarnDescription": string;
+        /**
+         * Edit Watermark
+         */
+        "title": string;
+        /**
+         * Cover everything
+         */
+        "cover": string;
+        /**
+         * spread all over
+         */
+        "repeat": string;
+        /**
+         * Adjust to prevent overflow when rotating
+         */
+        "preserveBoundingRect": string;
+        /**
+         * Opacity
+         */
+        "opacity": string;
+        /**
+         * Size
+         */
+        "scale": string;
+        /**
+         * Text
+         */
+        "text": string;
+        /**
+         * QR Code
+         */
+        "qr": string;
+        /**
+         * Position
+         */
+        "position": string;
+        /**
+         * Margin
+         */
+        "margin": string;
+        /**
+         * Type
+         */
+        "type": string;
+        /**
+         * Images
+         */
+        "image": string;
+        /**
+         * Advanced
+         */
+        "advanced": string;
+        /**
+         * Angle
+         */
+        "angle": string;
+        /**
+         * Stripes
+         */
+        "stripe": string;
+        /**
+         * Line width
+         */
+        "stripeWidth": string;
+        /**
+         * Lines count
+         */
+        "stripeFrequency": string;
+        /**
+         * Polkadot
+         */
+        "polkadot": string;
+        /**
+         * Checker
+         */
+        "checker": string;
+        /**
+         * Opacity of the main dot
+         */
+        "polkadotMainDotOpacity": string;
+        /**
+         * Size of the main dot
+         */
+        "polkadotMainDotRadius": string;
+        /**
+         * Opacity of the secondary dot
+         */
+        "polkadotSubDotOpacity": string;
+        /**
+         * Size of the secondary dot
+         */
+        "polkadotSubDotRadius": string;
+        /**
+         * Number of sub-dots.
+         */
+        "polkadotSubDotDivisions": string;
+        /**
+         * Leave blank to use account URL
+         */
+        "leaveBlankToAccountUrl": string;
+        /**
+         * Failed to load image
+         */
+        "failedToLoadImage": string;
+    };
+    "_imageEffector": {
+        /**
+         * Effects
+         */
+        "title": string;
+        /**
+         * Add Effects
+         */
+        "addEffect": string;
+        /**
+         * Are you sure you want to leave? You have unsaved changes.
+         */
+        "discardChangesConfirm": string;
+        /**
+         * Failed to load image
+         */
+        "failedToLoadImage": string;
+        "_fxs": {
+            /**
+             * Chromatic Aberration
+             */
+            "chromaticAberration": string;
+            /**
+             * Glitch
+             */
+            "glitch": string;
+            /**
+             * Mirror
+             */
+            "mirror": string;
+            /**
+             * Invert Colors
+             */
+            "invert": string;
+            /**
+             * Grayscale
+             */
+            "grayscale": string;
+            /**
+             * Blur
+             */
+            "blur": string;
+            /**
+             * Pixelate
+             */
+            "pixelate": string;
+            /**
+             * Vignette
+             */
+            "vignette": string;
+            /**
+             * Bloom
+             */
+            "bloom": string;
+            /**
+             * Color Correction
+             */
+            "colorAdjust": string;
+            /**
+             * Color Compression
+             */
+            "colorClamp": string;
+            /**
+             * Color Compression (Advanced)
+             */
+            "colorClampAdvanced": string;
+            /**
+             * Distortion
+             */
+            "distort": string;
+            /**
+             * Binarize
+             */
+            "threshold": string;
+            /**
+             * Saturated lines
+             */
+            "zoomLines": string;
+            /**
+             * Stripes
+             */
+            "stripe": string;
+            /**
+             * Polkadot
+             */
+            "polkadot": string;
+            /**
+             * Checker
+             */
+            "checker": string;
+            /**
+             * Block Noise
+             */
+            "blockNoise": string;
+            /**
+             * Tearing
+             */
+            "tearing": string;
+            /**
+             * Fill
+             */
+            "fill": string;
+        };
+        "_fxProps": {
+            /**
+             * Angle
+             */
+            "angle": string;
+            /**
+             * Size
+             */
+            "scale": string;
+            /**
+             * Size
+             */
+            "size": string;
+            /**
+             * Radius
+             */
+            "radius": string;
+            /**
+             * Sample count
+             */
+            "samples": string;
+            /**
+             * Position
+             */
+            "offset": string;
+            /**
+             * Color
+             */
+            "color": string;
+            /**
+             * Opacity
+             */
+            "opacity": string;
+            /**
+             * Additive blend
+             */
+            "additiveBlend": string;
+            /**
+             * Normalize
+             */
+            "normalize": string;
+            /**
+             * Amount
+             */
+            "amount": string;
+            /**
+             * Lighten
+             */
+            "lightness": string;
+            /**
+             * Contrast
+             */
+            "contrast": string;
+            /**
+             * Hue
+             */
+            "hue": string;
+            /**
+             * Brightness
+             */
+            "brightness": string;
+            /**
+             * Saturation
+             */
+            "saturation": string;
+            /**
+             * Maximum
+             */
+            "max": string;
+            /**
+             * Minimum
+             */
+            "min": string;
+            /**
+             * Direction
+             */
+            "direction": string;
+            /**
+             * Phase
+             */
+            "phase": string;
+            /**
+             * Frequency
+             */
+            "frequency": string;
+            /**
+             * Strength
+             */
+            "strength": string;
+            /**
+             * Channel shift
+             */
+            "glitchChannelShift": string;
+            /**
+             * Seed value
+             */
+            "seed": string;
+            /**
+             * Red component
+             */
+            "redComponent": string;
+            /**
+             * Green component
+             */
+            "greenComponent": string;
+            /**
+             * Blue component
+             */
+            "blueComponent": string;
+            /**
+             * Threshold
+             */
+            "threshold": string;
+            /**
+             * Center X
+             */
+            "centerX": string;
+            /**
+             * Center Y
+             */
+            "centerY": string;
+            /**
+             * Density
+             */
+            "density": string;
+            /**
+             * Outline shadow thickness
+             */
+            "zoomLinesOutlineThickness": string;
+            /**
+             * Center diameter
+             */
+            "zoomLinesMaskSize": string;
+            /**
+             * Circular
+             */
+            "circle": string;
+        };
+    };
+    /**
+     * Drafts
+     */
+    "drafts": string;
+    "_drafts": {
+        /**
+         * Select Draft
+         */
+        "select": string;
+        /**
+         * The number of drafts that can be created has been exceeded.
+         */
+        "cannotCreateDraftAnymore": string;
+        /**
+         * You cannot create a draft with this content.
+         */
+        "cannotCreateDraft": string;
+        /**
+         * Delete Draft
+         */
+        "delete": string;
+        /**
+         * Delete draft?
+         */
+        "deleteAreYouSure": string;
+        /**
+         * No drafts
+         */
+        "noDrafts": string;
+        /**
+         * Reply to {user}
+         */
+        "replyTo": ParameterizedString<"user">;
+        /**
+         * Citation to {user}'s note
+         */
+        "quoteOf": ParameterizedString<"user">;
+        /**
+         * Posting to {channel}
+         */
+        "postTo": ParameterizedString<"channel">;
+        /**
+         * Save to Draft
+         */
+        "saveToDraft": string;
+        /**
+         * Restore from Draft
+         */
+        "restoreFromDraft": string;
+        /**
+         * Restore
+         */
+        "restore": string;
+        /**
+         * List of Drafts
+         */
+        "listDrafts": string;
+        /**
+         * Schedule note
+         */
+        "schedule": string;
+        /**
+         * Scheduled notes list
+         */
+        "listScheduledNotes": string;
+        /**
+         * Cancel schedule
+         */
+        "cancelSchedule": string;
+    };
+    /**
+     * QR Code
+     */
+    "qr": string;
+    "_qr": {
+        /**
+         * Display
+         */
+        "showTabTitle": string;
+        /**
+         * Scan
+         */
+        "readTabTitle": string;
+        /**
+         * {name} {acct}
+         */
+        "shareTitle": ParameterizedString<"name" | "acct">;
+        /**
+         * Follow me on the Fediverse!
+         */
+        "shareText": string;
+        /**
+         * Choose camera
+         */
+        "chooseCamera": string;
+        /**
+         * Unable to toggle flashlight
+         */
+        "cannotToggleFlash": string;
+        /**
+         * Turn on flashlight
+         */
+        "turnOnFlash": string;
+        /**
+         * Turn off flashlight
+         */
+        "turnOffFlash": string;
+        /**
+         * Resume QR code reader
+         */
+        "startQr": string;
+        /**
+         * Stop QR code reader
+         */
+        "stopQr": string;
+        /**
+         * No QR code found
+         */
+        "noQrCodeFound": string;
+        /**
+         * Scan image from device
+         */
+        "scanFile": string;
+        /**
+         * Text
+         */
+        "raw": string;
+        /**
+         * MFM
+         */
+        "mfm": string;
+    };
+    "_pakki": {
+        /**
+         * Pakki UI is currently in beta.
+         */
+        "betaNotice": string;
+        /**
+         * Search pages or actions...
+         */
+        "commandPalettePlaceholder": string;
+        /**
+         * Open full editor
+         */
+        "openFullComposer": string;
+        /**
+         * Quick jump
+         */
+        "quickJump": string;
+        /**
+         * No matching items
+         */
+        "noResults": string;
+        /**
+         * Toggle theme
+         */
+        "toggleTheme": string;
+        /**
+         * Wide view
+         */
+        "wideView": string;
+        /**
+         * Edit in full screen
+         */
+        "fullscreenEditor": string;
+        /**
+         * Exit full screen
+         */
+        "exitFullscreenEditor": string;
+        /**
+         * Open in sandbox
+         */
+        "openSandbox": string;
+        /**
+         * Open directly
+         */
+        "directOpen": string;
+        /**
+         * Scripts are off. The site can still see your IP.
+         */
+        "sandboxDetails": string;
+        /**
+         * Isolated browsing in {instance}
+         */
+        "sandboxLabel": ParameterizedString<"instance">;
+        /**
+         * This page can’t be shown in the sandbox.
+         */
+        "sandboxUnavailable": string;
+        /**
+         * Couldn’t copy the link. Select the address to copy it.
+         */
+        "copyLinkFailed": string;
+        /**
+         * Could not change the sync setting. Try again.
+         */
+        "preferenceSyncToggleFailed": string;
+        /**
+         * Saved on this device. Changes haven’t synced yet.
+         */
+        "preferenceSyncSaveFailed": string;
+        /**
+         * Load earlier posts
+         */
+        "expandThread": string;
+        /**
+         * Cancel loading
+         */
+        "cancelThreadLoad": string;
+        /**
+         * Retry loading posts
+         */
+        "retryThreadLoad": string;
+        /**
+         * Collapse thread
+         */
+        "collapseThread": string;
+        /**
+         * Start conversation
+         */
+        "startConversation": string;
+        /**
+         * Select one or more users (local or federated)
+         */
+        "selectParticipantsHint": string;
+        /**
+         * Group name (for local rooms)
+         */
+        "groupNameOptional": string;
+        /**
+         * Remote users cannot join local rooms or view past room history. Create a new cross-instance group DM with the current members instead?
+         */
+        "createGroupConfirmRemote": string;
+        /**
+         * Members
+         */
+        "groupMembers": string;
+        /**
+         * Pending room invitations
+         */
+        "pendingInvitations": string;
+        /**
+         * Mentioned users
+         */
+        "mentionListLabel": string;
+        /**
+         * Haptic feedback
+         */
+        "hapticFeedback": string;
+        /**
+         * Feel a light tap when switching bottom tabs, pressing and holding, reordering, liking a post or picking an emoji. On iPhone, tapping a different bottom tab can give feedback. Holding a post opens the menu without vibration.
+         */
+        "hapticFeedbackHint": string;
+        /**
+         * Font
+         */
+        "pakkiFontSetting": string;
+        /**
+         * Pakki RCMD
+         */
+        "pakkiFontRcmd": string;
+        /**
+         * Text
+         */
+        "pakkiFontReading": string;
+        /**
+         * UI
+         */
+        "pakkiFontInterface": string;
+        /**
+         * System UI + system language fonts
+         */
+        "pakkiFontSystemStack": string;
+        /**
+         * Missing fonts are replaced with available alternatives.
+         */
+        "pakkiFontFallback": string;
+        /**
+         * A little rain outside, and Blue in Green on the turntable.
+         */
+        "pakkiFontSample": string;
+        /**
+         * Pakki Serif
+         */
+        "pakkiFontSerif": string;
+        /**
+         * Pakki Sans
+         */
+        "pakkiFontSans": string;
+        /**
+         * System default
+         */
+        "pakkiFontSystem": string;
+        /**
+         * Pakki contrast
+         */
+        "pakkiContrastSetting": string;
+        /**
+         * High
+         */
+        "pakkiContrastHigh": string;
+        /**
+         * Medium
+         */
+        "pakkiContrastMedium": string;
+        /**
+         * Low
+         */
+        "pakkiContrastLow": string;
+        /**
+         * Show {n} replies
+         */
+        "expandCollapsedNotes": ParameterizedString<"n">;
+        /**
+         * Show 1 reply
+         */
+        "expandCollapsedNotesOne": string;
+        /**
+         * Hide {n} replies
+         */
+        "collapseCollapsedNotes": ParameterizedString<"n">;
+        /**
+         * Hide 1 reply
+         */
+        "collapseCollapsedNotesOne": string;
+        /**
+         * {n} more branches
+         */
+        "expandMoreBranches": ParameterizedString<"n">;
+        /**
+         * 1 more branch
+         */
+        "expandMoreBranchesOne": string;
+        /**
+         * Hide {n} branches
+         */
+        "collapseMoreBranches": ParameterizedString<"n">;
+        /**
+         * Hide 1 branch
+         */
+        "collapseMoreBranchesOne": string;
+        /**
+         * View {n} replies in this branch
+         */
+        "viewBranchReplies": ParameterizedString<"n">;
+        /**
+         * View 1 reply in this branch
+         */
+        "viewBranchRepliesOne": string;
+        /**
+         * {percent}% buffered
+         */
+        "mediaBuffered": ParameterizedString<"percent">;
+        /**
+         * Seek
+         */
+        "mediaSeek": string;
+        /**
+         * Play
+         */
+        "mediaPlay": string;
+        /**
+         * Pause
+         */
+        "mediaPause": string;
+        /**
+         * Mute
+         */
+        "mediaMute": string;
+        /**
+         * Unmute
+         */
+        "mediaUnmute": string;
+        /**
+         * Previous
+         */
+        "previous": string;
+        /**
+         * Move up
+         */
+        "moveUp": string;
+        /**
+         * Move down
+         */
+        "moveDown": string;
+        /**
+         * Move up {n}
+         */
+        "moveUpItem": ParameterizedString<"n">;
+        /**
+         * Move down {n}
+         */
+        "moveDownItem": ParameterizedString<"n">;
+        /**
+         * Safe Mode
+         */
+        "safeMode": string;
+        /**
+         * Enable stacking router view
+         */
+        "enableStackingRouterView": string;
+        /**
+         * Enable folder page view
+         */
+        "enableFolderPageView": string;
+        /**
+         * Enable in-browser translator API
+         */
+        "enableWebTranslatorApi": string;
+        /**
+         * {axis} position
+         */
+        "axisPosition": ParameterizedString<"axis">;
+        /**
+         * Origin
+         */
+        "importSource": string;
+        /**
+         * API console
+         */
+        "apiConsole": string;
+        /**
+         * API doc
+         */
+        "apiDoc": string;
+        /**
+         * Test {event}
+         */
+        "testWebhookEvent": ParameterizedString<"event">;
+        /**
+         * Bot
+         */
+        "botBadge": string;
+        /**
+         * Raw
+         */
+        "rawData": string;
+        /**
+         * Suspended
+         */
+        "userSuspended": string;
+        /**
+         * Silenced
+         */
+        "userSilenced": string;
+        /**
+         * Welcome to Misskey!
+         */
+        "welcomeToMisskey": string;
+        /**
+         * Test CAPTCHA
+         */
+        "testCaptchaAlt": string;
+        /**
+         * Test captcha passed!
+         */
+        "testCaptchaPassed": string;
+        /**
+         * Type "ai-chan-kawaii" to pass captcha
+         */
+        "testCaptchaPrompt": string;
+        /**
+         * Submit
+         */
+        "submit": string;
+        /**
+         * Games
+         */
+        "games": string;
+        /**
+         * Invalid URL
+         */
+        "invalidUrl": string;
+        /**
+         * Ads by {host}
+         */
+        "adsByHost": ParameterizedString<"host">;
+        /**
+         * {title} (copy)
+         */
+        "titleCopy": ParameterizedString<"title">;
+        /**
+         * Endpoint
+         */
+        "apiEndpoint": string;
+        /**
+         * Params (JSON or JSON5)
+         */
+        "apiParams": string;
+        /**
+         * With credential
+         */
+        "apiWithCredential": string;
+        /**
+         * Response
+         */
+        "apiResponse": string;
+        /**
+         * Not a user
+         */
+        "notAUser": string;
+        /**
+         * Misskey Logo
+         */
+        "misskeyLogoAlt": string;
+        /**
+         * Background {color}
+         */
+        "themeSwatchBackground": ParameterizedString<"color">;
+        /**
+         * Accent {color}
+         */
+        "themeSwatchAccent": ParameterizedString<"color">;
+        /**
+         * Text {color}
+         */
+        "themeSwatchText": ParameterizedString<"color">;
+        /**
+         * Shown
+         */
+        "stateShown": string;
+        /**
+         * Hidden
+         */
+        "stateHidden": string;
+        /**
+         * Omikuji
+         */
+        "playPresetOmikuji": string;
+        /**
+         * Quiz
+         */
+        "playPresetQuiz": string;
+        /**
+         * Timeline viewer
+         */
+        "playPresetTimelineViewer": string;
+        /**
+         * Please save
+         */
+        "pleaseSaveFirst": string;
+        /**
+         * AP Requests: inboxReceived
+         */
+        "apRequestsInboxReceived": string;
+        /**
+         * AP Requests: deliverSucceeded
+         */
+        "apRequestsDeliverSucceeded": string;
+        /**
+         * AP Requests: deliverFailed
+         */
+        "apRequestsDeliverFailed": string;
+        /**
+         * Active users heatmap
+         */
+        "activeUsersHeatmap": string;
+        /**
+         * Retention rate
+         */
+        "retentionRate": string;
+        /**
+         * Sub
+         */
+        "federationSub": string;
+        /**
+         * Pub
+         */
+        "federationPub": string;
+        /**
+         * Status: {status}
+         */
+        "statusWithValue": ParameterizedString<"status">;
+        /**
+         * Treasure
+         */
+        "treasure": string;
+        /**
+         * Special thanks
+         */
+        "specialThanks": string;
+        /**
+         * Well-known resources
+         */
+        "wellKnownResources": string;
+        /**
+         * Refresh requested
+         */
+        "refreshRequested": string;
+        /**
+         * Refresh metadata
+         */
+        "refreshMetadata": string;
+        /**
+         * Cell {x},{y}
+         */
+        "reversiCell": ParameterizedString<"x" | "y">;
+        /**
+         * Square {pos}
+         */
+        "reversiSquare": ParameterizedString<"pos">;
+        /**
+         * Click cookie
+         */
+        "clickCookie": string;
+        /**
+         * Cookie
+         */
+        "cookieAlt": string;
+        /**
+         * Clicks: {count}
+         */
+        "clicksCount": ParameterizedString<"count">;
+        /**
+         * NEXT
+         */
+        "bubbleGameNext": string;
+        /**
+         * Game Over
+         */
+        "gameOver": string;
+        /**
+         * NORMAL
+         */
+        "bubbleModeNormal": string;
+        /**
+         * SQUARE
+         */
+        "bubbleModeSquare": string;
+        /**
+         * YEN
+         */
+        "bubbleModeYen": string;
+        /**
+         * SWEETS
+         */
+        "bubbleModeSweets": string;
+        /**
+         * DEV BUILD
+         */
+        "devBuild": string;
+        /**
+         * Last posted
+         */
+        "adminLastPosted": string;
+        /**
+         * Uploaded by
+         */
+        "adminOwner": string;
+        /**
+         * User ID
+         */
+        "adminUserId": string;
+        /**
+         * The input does not match.
+         */
+        "adminMismatch": string;
+        /**
+         * The date shows when this IP address was first recorded.
+         */
+        "adminIpFirstSeen": string;
+        /**
+         * Copy ID
+         */
+        "adminCopyId": string;
+        /**
+         * Copy JSON
+         */
+        "adminCopyJson": string;
+        /**
+         * New announcement
+         */
+        "adminAnnouncement": string;
+        /**
+         * New emoji
+         */
+        "adminEmoji": string;
+        /**
+         * New decoration
+         */
+        "adminDecoration": string;
+        /**
+         * Headers
+         */
+        "adminHeaders": string;
+        /**
+         * Select mode
+         */
+        "adminSelectMode": string;
+        /**
+         * Select all
+         */
+        "adminSelectAll": string;
+        /**
+         * Set category
+         */
+        "adminSetCategory": string;
+        /**
+         * Set tag
+         */
+        "adminSetTag": string;
+        /**
+         * Add tag
+         */
+        "adminAddTag": string;
+        /**
+         * Remove tag
+         */
+        "adminRemoveTag": string;
+        /**
+         * Set License
+         */
+        "adminSetLicense": string;
+        /**
+         * Updated from
+         */
+        "adminUpdatedFrom": string;
+        /**
+         * Updated through
+         */
+        "adminUpdatedTo": string;
+        /**
+         * First page
+         */
+        "adminFirstPage": string;
+        /**
+         * Previous page
+         */
+        "adminPreviousPage": string;
+        /**
+         * Next page
+         */
+        "adminNextPage": string;
+        /**
+         * Last page
+         */
+        "adminLastPage": string;
+        /**
+         * Heatmap
+         */
+        "adminHeatmap": string;
+        /**
+         * Heatmap source
+         */
+        "adminHeatmapSource": string;
+        /**
+         * Deliver
+         */
+        "adminDeliver": string;
+        /**
+         * Inbox
+         */
+        "adminInbox": string;
+        /**
+         * Deliver queue
+         */
+        "adminDeliverQueue": string;
+        /**
+         * Inbox queue
+         */
+        "adminInboxQueue": string;
+        /**
+         * Errored instances
+         */
+        "adminErrored": string;
+        /**
+         * Process
+         */
+        "adminProcess": string;
+        /**
+         * Waiting
+         */
+        "adminWaiting": string;
+        /**
+         * Failed
+         */
+        "adminFailed": string;
+        /**
+         * Latest
+         */
+        "adminLatest": string;
+        /**
+         * Data
+         */
+        "adminData": string;
+        /**
+         * Result
+         */
+        "adminResult": string;
+        /**
+         * Attempts
+         */
+        "adminAttempts": string;
+        /**
+         * Attempt
+         */
+        "adminAttempt": string;
+        /**
+         * Progress
+         */
+        "adminProgress": string;
+        /**
+         * Spent
+         */
+        "adminSpent": string;
+        /**
+         * Processed at
+         */
+        "adminProcessedAt": string;
+        /**
+         * Finished at
+         */
+        "adminFinishedAt": string;
+        /**
+         * Failed reason
+         */
+        "adminFailedReason": string;
+        /**
+         * Created
+         */
+        "adminCreated": string;
+        /**
+         * Processed
+         */
+        "adminProcessed": string;
+        /**
+         * Read
+         */
+        "adminRead": string;
+        /**
+         * Write
+         */
+        "adminWrite": string;
+        /**
+         * Uptime
+         */
+        "adminUptime": string;
+        /**
+         * Clients: Blocked
+         */
+        "adminClientsBlocked": string;
+        /**
+         * Clients: Connected
+         */
+        "adminClientsConnected": string;
+        /**
+         * Memory: Peak
+         */
+        "adminMemoryPeak": string;
+        /**
+         * Memory: Total
+         */
+        "adminMemoryTotal": string;
+        /**
+         * Memory: Used
+         */
+        "adminMemoryUsed": string;
+        /**
+         * In
+         */
+        "adminInbound": string;
+        /**
+         * Out: Fail
+         */
+        "adminOutFail": string;
+        /**
+         * Out: Succ
+         */
+        "adminOutSuccess": string;
+        /**
+         * AP Requests
+         */
+        "adminApRequests": string;
+        /**
+         * Active Email Validation
+         */
+        "adminEmailValidation": string;
+        /**
+         * Use Verifymail.io API
+         */
+        "adminUseVerify": string;
+        /**
+         * Use TrueMail API
+         */
+        "adminUseTrueMail": string;
+        /**
+         * Banned Email Domains
+         */
+        "adminBannedDomains": string;
+        /**
+         * Banned Email Domains List
+         */
+        "adminBannedList": string;
+        /**
+         * Log IP address
+         */
+        "adminLogIp": string;
+        /**
+         * Remote note cleanup (experimental)
+         */
+        "adminRemoteCleaning": string;
+        /**
+         * Measurement ID
+         */
+        "adminMeasurement": string;
+        /**
+         * Auth Key
+         */
+        "adminAuthKey": string;
+        /**
+         * Pro account
+         */
+        "adminProAccount": string;
+        /**
+         * TrueMail API Instance
+         */
+        "adminTrueMailInstance": string;
+        /**
+         * Server setup wizard
+         */
+        "adminSetup": string;
+        /**
+         * Open setup wizard
+         */
+        "adminOpenSetup": string;
+        /**
+         * Public key
+         */
+        "adminPublicKey": string;
+        /**
+         * Private key
+         */
+        "adminPrivateKey": string;
+        /**
+         * Access key
+         */
+        "adminAccessKey": string;
+        /**
+         * Secret key
+         */
+        "adminSecretKey": string;
+        /**
+         * Form
+         */
+        "adminForm": string;
+        /**
+         * Size
+         */
+        "adminSize": string;
+        /**
+         * Cloudflare Docs
+         */
+        "adminCloudflareDocs": string;
+        /**
+         * New Role
+         */
+        "adminRole": string;
+        /**
+         * SystemWebhook
+         */
+        "adminSystemWebhook": string;
+        /**
+         * DeepL Translation
+         */
+        "adminDeepL": string;
+        /**
+         * Test email
+         */
+        "adminTestEmail": string;
+        /**
+         * This is a test email.
+         */
+        "adminTestBody": string;
+        /**
+         * Jobs
+         */
+        "adminJobs": string;
+        /**
+         * MIME type
+         */
+        "adminMime": string;
+        /**
+         * Public URL
+         */
+        "adminPublicUrl": string;
+        /**
+         * Original URL
+         */
+        "adminOriginalUrl": string;
+        /**
+         * Test CAPTCHA
+         */
+        "adminTestCaptcha": string;
+        /**
+         * Force path-style URLs
+         */
+        "adminPathStyle": string;
+        /**
+         * Client & UI distribution
+         */
+        "adminClientDistribution": string;
+        /**
+         * Web / PWA UI edition
+         */
+        "adminUiEdition": string;
+        /**
+         * Access platform (Web / PWA / App)
+         */
+        "adminAccessPlatform": string;
+        /**
+         * Classic Vue
+         */
+        "adminClassicVue": string;
+        /**
+         * Web
+         */
+        "adminPlatformWeb": string;
+        /**
+         * PWA
+         */
+        "adminPlatformPwa": string;
+        /**
+         * App
+         */
+        "adminPlatformApp": string;
+        /**
+         * 10m
+         */
+        "adminWindow10m": string;
+        /**
+         * 24h
+         */
+        "adminWindow24h": string;
+        /**
+         * 7d
+         */
+        "adminWindow7d": string;
+        /**
+         * Dual UI
+         */
+        "adminDualUiUsers": string;
+        /**
+         * Pakki in PWA
+         */
+        "adminPakkiInPwa": string;
+        /**
+         * Excludes bots · App includes Misskey & Mastodon clients · Deduplicated by local user
+         */
+        "adminClientStatsFootnote": string;
+    };
+    "_pwaInstall": {
+        /**
+         * Install Web App
+         */
+        "installToHomeScreen": string;
+        /**
+         * How to install Web App
+         */
+        "installGuideTitle": string;
+        /**
+         * Tap the Share button at the bottom (or top on iPad), then select "Add to Home Screen".
+         */
+        "iosSafariGuide": string;
+        /**
+         * Use your browser's Share menu to select "Add to Home Screen", or copy the link and open it in Safari.
+         */
+        "iosOtherGuide": string;
+        /**
+         * Open the browser menu (⋮) and select "Install app" or "Add to Home screen".
+         */
+        "androidManualGuide": string;
+        /**
+         * In-app browsers cannot install directly. Open this page in Safari or your system browser from the top-right menu.
+         */
+        "inAppBrowserGuide": string;
+        /**
+         * Copy link
+         */
+        "copyUrl": string;
+        /**
+         * Link copied
+         */
+        "urlCopied": string;
+        /**
+         * Added to Home Screen
+         */
+        "installedSuccess": string;
+    };
+    "_mfm": {
+        /**
+         * MFM is a markup language used on Misskey, Sharkey, Firefish, Akkoma, and more that can be used in many places. Here you can view a list of all available MFM syntax.
+         */
+        "intro": string;
+        /**
+         * Sharkey expands the world of the Fediverse
+         */
+        "dummy": string;
+        /**
+         * Mention
+         */
+        "mention": string;
+        /**
+         * You can specify a user by using an At-Symbol and a username.
+         */
+        "mentionDescription": string;
+        /**
+         * Hashtag
+         */
+        "hashtag": string;
+        /**
+         * You can specify a hashtag using a number sign and text.
+         */
+        "hashtagDescription": string;
+        /**
+         * Link
+         */
+        "link": string;
+        /**
+         * Specific parts of text can be displayed as a URL.
+         */
+        "linkDescription": string;
+        /**
+         * Bold
+         */
+        "bold": string;
+        /**
+         * Highlights letters by making them thicker.
+         */
+        "boldDescription": string;
+        /**
+         * Small
+         */
+        "small": string;
+        /**
+         * Displays content small and thin.
+         */
+        "smallDescription": string;
+        /**
+         * Center
+         */
+        "center": string;
+        /**
+         * Displays content centered.
+         */
+        "centerDescription": string;
+        /**
+         * Code (Inline)
+         */
+        "inlineCode": string;
+        /**
+         * Displays inline syntax highlighting for (program) code.
+         */
+        "inlineCodeDescription": string;
+        /**
+         * Code (Block)
+         */
+        "blockCode": string;
+        /**
+         * Displays syntax highlighting for multi-line (program) code in a block.
+         */
+        "blockCodeDescription": string;
+        /**
+         * Quote
+         */
+        "quote": string;
+        /**
+         * Displays content as a quote.
+         */
+        "quoteDescription": string;
+        /**
+         * Custom Emoji
+         */
+        "emoji": string;
+        /**
+         * By surrounding a custom emoji name with colons, custom emoji can be displayed.
+         */
+        "emojiDescription": string;
+        /**
+         * Search
+         */
+        "search": string;
+        /**
+         * Displays a search box with pre-entered text.
+         */
+        "searchDescription": string;
+        /**
+         * Flip
+         */
+        "flip": string;
+        /**
+         * Flips content horizontally or vertically.
+         */
+        "flipDescription": string;
+        /**
+         * Animation (Jelly)
+         */
+        "jelly": string;
+        /**
+         * Gives content a jelly-like animation.
+         */
+        "jellyDescription": string;
+        /**
+         * Animation (Tada)
+         */
+        "tada": string;
+        /**
+         * Gives content a "Tada!"-like animation.
+         */
+        "tadaDescription": string;
+        /**
+         * Animation (Jump)
+         */
+        "jump": string;
+        /**
+         * Gives content a jumping animation.
+         */
+        "jumpDescription": string;
+        /**
+         * Animation (Bounce)
+         */
+        "bounce": string;
+        /**
+         * Gives content a bouncy animation.
+         */
+        "bounceDescription": string;
+        /**
+         * Animation (Shake)
+         */
+        "shake": string;
+        /**
+         * Gives content a shaking animation.
+         */
+        "shakeDescription": string;
+        /**
+         * Animation (Twitch)
+         */
+        "twitch": string;
+        /**
+         * Gives content a strongly twitching animation.
+         */
+        "twitchDescription": string;
+        /**
+         * Animation (Spin)
+         */
+        "spin": string;
+        /**
+         * Gives content a spinning animation.
+         */
+        "spinDescription": string;
+        /**
+         * Big
+         */
+        "x2": string;
+        /**
+         * Displays content bigger.
+         */
+        "x2Description": string;
+        /**
+         * Very big
+         */
+        "x3": string;
+        /**
+         * Displays content even bigger.
+         */
+        "x3Description": string;
+        /**
+         * Unbelievably big
+         */
+        "x4": string;
+        /**
+         * Displays content even bigger than bigger than big.
+         */
+        "x4Description": string;
+        /**
+         * Blur
+         */
+        "blur": string;
+        /**
+         * Blurs content. It will be displayed clearly when hovered over.
+         */
+        "blurDescription": string;
+        /**
+         * Font
+         */
+        "font": string;
+        /**
+         * Sets the font to display content in.
+         */
+        "fontDescription": string;
+        /**
+         * Rainbow
+         */
+        "rainbow": string;
+        /**
+         * Makes the content appear in rainbow colors.
+         */
+        "rainbowDescription": string;
+        /**
+         * Sparkle
+         */
+        "sparkle": string;
+        /**
+         * Gives content a sparkling particle effect.
+         */
+        "sparkleDescription": string;
+        /**
+         * Rotate
+         */
+        "rotate": string;
+        /**
+         * Turns content by a specified angle.
+         */
+        "rotateDescription": string;
+        /**
+         * Position
+         */
+        "position": string;
+        /**
+         * Move content by a specified amount.
+         */
+        "positionDescription": string;
+        /**
+         * Scale
+         */
+        "scale": string;
+        /**
+         * Scale content by a specified amount.
+         */
+        "scaleDescription": string;
+        /**
+         * Foreground color
+         */
+        "foreground": string;
+        /**
+         * Change the foreground color of text.
+         */
+        "foregroundDescription": string;
+        /**
+         * Background color
+         */
+        "background": string;
+        /**
+         * Change the background color of text.
+         */
+        "backgroundDescription": string;
+        /**
+         * Plain
+         */
+        "plain": string;
+        /**
+         * Deactivates the effects of all MFM contained within this MFM effect.
+         */
+        "plainDescription": string;
+        /**
+         * This is not a widespread feature, it may not display properly on most other fedi software, including other Misskey forks
+         */
+        "uncommonFeature": string;
+        /**
+         * URL
+         */
+        "url": string;
+        /**
+         * URLs can be displayed.
+         */
+        "urlDescription": string;
+        /**
+         * Unix Time
+         */
+        "unixtime": string;
+        /**
+         * Displays a timestamp in the viewer's current timezone.
+         */
+        "unixtimeDescription": string;
+        /**
+         * Math (Inline)
+         */
+        "inlineMath": string;
+        /**
+         * Display math formulas (KaTeX) in-line
+         */
+        "inlineMathDescription": string;
+        /**
+         * Math (Block)
+         */
+        "blockMath": string;
+        /**
+         * Display math formulas (KaTeX) in a block
+         */
+        "blockMathDescription": string;
+        /**
+         * Crop
+         */
+        "crop": string;
+        /**
+         * Crop content.
+         */
+        "cropDescription": string;
+        /**
+         * Follow Mouse
+         */
+        "followMouse": string;
+        /**
+         * Content will follow the mouse. On mobile it will follow wherever the user taps.
+         */
+        "followMouseDescription": string;
+        /**
+         * Fade
+         */
+        "fade": string;
+        /**
+         * Fade text in and out.
+         */
+        "fadeDescription": string;
+        /**
+         * Border
+         */
+        "border": string;
+        /**
+         * Draw a border around the content.
+         */
+        "borderDescription": string;
+    };
+    /**
+     * Allow clicking on pop-up notifications
+     */
+    "allowClickingNotifications": string;
+    /**
      * Approvals
      */
     "approvals": string;
+    /**
+     * Require approval for new users
+     */
+    "approvalRequiredForSignup": string;
+    /**
+     * There are users awaiting approval.
+     */
+    "pendingUserApprovals": string;
+    /**
+     * Approve
+     */
+    "approveAccount": string;
+    /**
+     * Deny & Delete
+     */
+    "denyAccount": string;
+    /**
+     * Approved
+     */
+    "approved": string;
+    /**
+     * Not Approved
+     */
+    "notApproved": string;
+    /**
+     * Approval Status
+     */
+    "approvalStatus": string;
+    /**
+     * This instance is only accepting users who specify a reason for registration.
+     */
+    "approvalRequiredToRegister": string;
+    /**
+     * Default like emoji
+     */
+    "defaultLike": string;
     /**
      * Open remote profile
      */
@@ -13049,38 +16498,10 @@ export interface Locale extends ILocale {
      */
     "enableRssDescription": string;
     /**
-     * Require approval for new users
-     */
-    "approvalRequiredForSignup": string;
-    /**
      * Confirm your vote for "{choice}"?
      * 　You can choose more options after confirmation.
      */
     "voteConfirmMulti": ParameterizedString<"choice">;
-    /**
-     * There are users awaiting approval.
-     */
-    "pendingUserApprovals": string;
-    /**
-     * Approve
-     */
-    "approveAccount": string;
-    /**
-     * Deny & Delete
-     */
-    "denyAccount": string;
-    /**
-     * Approved
-     */
-    "approved": string;
-    /**
-     * Not Approved
-     */
-    "notApproved": string;
-    /**
-     * Approval Status
-     */
-    "approvalStatus": string;
     /**
      * Number of replies in a thread
      */
@@ -13105,10 +16526,6 @@ export interface Locale extends ILocale {
      * Default boost visibility
      */
     "visibilityOnBoost": string;
-    /**
-     * Default like emoji
-     */
-    "defaultLike": string;
     /**
      * You can also support {host} directly by donating to your instance administration.
      */
@@ -13145,10 +16562,6 @@ export interface Locale extends ILocale {
      * Load conversation on replies
      */
     "autoloadConversation": string;
-    /**
-     * This instance is only accepting users who specify a reason for registration.
-     */
-    "approvalRequiredToRegister": string;
     /**
      * Cat friend :3
      */
@@ -13226,10 +16639,6 @@ export interface Locale extends ILocale {
      */
     "showNonPublicNotes": string;
     /**
-     * Allow clicking on pop-up notifications
-     */
-    "allowClickingNotifications": string;
-    /**
      * Pinned
      */
     "pinnedOnly": string;
@@ -13299,340 +16708,6 @@ export interface Locale extends ILocale {
          */
         "cspError": string;
     };
-    "_mfm": {
-        /**
-         * This is not a widespread feature, it may not display properly on most other fedi software, including other Misskey forks
-         */
-        "uncommonFeature": string;
-        /**
-         * MFM is a markup language used on Misskey, Sharkey, Firefish, Akkoma, and more that can be used in many places. Here you can view a list of all available MFM syntax.
-         */
-        "intro": string;
-        /**
-         * Sharkey expands the world of the Fediverse
-         */
-        "dummy": string;
-        /**
-         * Mention
-         */
-        "mention": string;
-        /**
-         * You can specify a user by using an At-Symbol and a username.
-         */
-        "mentionDescription": string;
-        /**
-         * Hashtag
-         */
-        "hashtag": string;
-        /**
-         * You can specify a hashtag using a number sign and text.
-         */
-        "hashtagDescription": string;
-        /**
-         * URL
-         */
-        "url": string;
-        /**
-         * URLs can be displayed.
-         */
-        "urlDescription": string;
-        /**
-         * Link
-         */
-        "link": string;
-        /**
-         * Specific parts of text can be displayed as a URL.
-         */
-        "linkDescription": string;
-        /**
-         * Bold
-         */
-        "bold": string;
-        /**
-         * Highlights letters by making them thicker.
-         */
-        "boldDescription": string;
-        /**
-         * Small
-         */
-        "small": string;
-        /**
-         * Displays content small and thin.
-         */
-        "smallDescription": string;
-        /**
-         * Center
-         */
-        "center": string;
-        /**
-         * Displays content centered.
-         */
-        "centerDescription": string;
-        /**
-         * Unix Time
-         */
-        "unixtime": string;
-        /**
-         * Displays a timestamp in the viewer's current timezone.
-         */
-        "unixtimeDescription": string;
-        /**
-         * Code (Inline)
-         */
-        "inlineCode": string;
-        /**
-         * Displays inline syntax highlighting for (program) code.
-         */
-        "inlineCodeDescription": string;
-        /**
-         * Code (Block)
-         */
-        "blockCode": string;
-        /**
-         * Displays syntax highlighting for multi-line (program) code in a block.
-         */
-        "blockCodeDescription": string;
-        /**
-         * Math (Inline)
-         */
-        "inlineMath": string;
-        /**
-         * Display math formulas (KaTeX) in-line
-         */
-        "inlineMathDescription": string;
-        /**
-         * Math (Block)
-         */
-        "blockMath": string;
-        /**
-         * Display math formulas (KaTeX) in a block
-         */
-        "blockMathDescription": string;
-        /**
-         * Quote
-         */
-        "quote": string;
-        /**
-         * Displays content as a quote.
-         */
-        "quoteDescription": string;
-        /**
-         * Custom Emoji
-         */
-        "emoji": string;
-        /**
-         * By surrounding a custom emoji name with colons, custom emoji can be displayed.
-         */
-        "emojiDescription": string;
-        /**
-         * Search
-         */
-        "search": string;
-        /**
-         * Displays a search box with pre-entered text.
-         */
-        "searchDescription": string;
-        /**
-         * Flip
-         */
-        "flip": string;
-        /**
-         * Flips content horizontally or vertically.
-         */
-        "flipDescription": string;
-        /**
-         * Animation (Jelly)
-         */
-        "jelly": string;
-        /**
-         * Gives content a jelly-like animation.
-         */
-        "jellyDescription": string;
-        /**
-         * Animation (Tada)
-         */
-        "tada": string;
-        /**
-         * Gives content a "Tada!"-like animation.
-         */
-        "tadaDescription": string;
-        /**
-         * Animation (Jump)
-         */
-        "jump": string;
-        /**
-         * Gives content a jumping animation.
-         */
-        "jumpDescription": string;
-        /**
-         * Animation (Bounce)
-         */
-        "bounce": string;
-        /**
-         * Gives content a bouncy animation.
-         */
-        "bounceDescription": string;
-        /**
-         * Animation (Shake)
-         */
-        "shake": string;
-        /**
-         * Gives content a shaking animation.
-         */
-        "shakeDescription": string;
-        /**
-         * Animation (Twitch)
-         */
-        "twitch": string;
-        /**
-         * Gives content a strongly twitching animation.
-         */
-        "twitchDescription": string;
-        /**
-         * Animation (Spin)
-         */
-        "spin": string;
-        /**
-         * Gives content a spinning animation.
-         */
-        "spinDescription": string;
-        /**
-         * Big
-         */
-        "x2": string;
-        /**
-         * Displays content bigger.
-         */
-        "x2Description": string;
-        /**
-         * Very big
-         */
-        "x3": string;
-        /**
-         * Displays content even bigger.
-         */
-        "x3Description": string;
-        /**
-         * Unbelievably big
-         */
-        "x4": string;
-        /**
-         * Displays content even bigger than bigger than big.
-         */
-        "x4Description": string;
-        /**
-         * Blur
-         */
-        "blur": string;
-        /**
-         * Blurs content. It will be displayed clearly when hovered over.
-         */
-        "blurDescription": string;
-        /**
-         * Font
-         */
-        "font": string;
-        /**
-         * Sets the font to display content in.
-         */
-        "fontDescription": string;
-        /**
-         * Rainbow
-         */
-        "rainbow": string;
-        /**
-         * Makes the content appear in rainbow colors.
-         */
-        "rainbowDescription": string;
-        /**
-         * Sparkle
-         */
-        "sparkle": string;
-        /**
-         * Gives content a sparkling particle effect.
-         */
-        "sparkleDescription": string;
-        /**
-         * Rotate
-         */
-        "rotate": string;
-        /**
-         * Turns content by a specified angle.
-         */
-        "rotateDescription": string;
-        /**
-         * Position
-         */
-        "position": string;
-        /**
-         * Move content by a specified amount.
-         */
-        "positionDescription": string;
-        /**
-         * Crop
-         */
-        "crop": string;
-        /**
-         * Crop content.
-         */
-        "cropDescription": string;
-        /**
-         * Follow Mouse
-         */
-        "followMouse": string;
-        /**
-         * Content will follow the mouse. On mobile it will follow wherever the user taps.
-         */
-        "followMouseDescription": string;
-        /**
-         * Scale
-         */
-        "scale": string;
-        /**
-         * Scale content by a specified amount.
-         */
-        "scaleDescription": string;
-        /**
-         * Foreground color
-         */
-        "foreground": string;
-        /**
-         * Change the foreground color of text.
-         */
-        "foregroundDescription": string;
-        /**
-         * Fade
-         */
-        "fade": string;
-        /**
-         * Fade text in and out.
-         */
-        "fadeDescription": string;
-        /**
-         * Background color
-         */
-        "background": string;
-        /**
-         * Change the background color of text.
-         */
-        "backgroundDescription": string;
-        /**
-         * Border
-         */
-        "border": string;
-        /**
-         * Draw a border around the content.
-         */
-        "borderDescription": string;
-        /**
-         * Plain
-         */
-        "plain": string;
-        /**
-         * Deactivates the effects of all MFM contained within this MFM effect.
-         */
-        "plainDescription": string;
-    };
     "_animatedMFM": {
         /**
          * Play MFM Animation
@@ -13652,24 +16727,6 @@ export interface Locale extends ILocale {
              */
             "confirm": string;
         };
-    };
-    "_dataRequest": {
-        /**
-         * Request Data
-         */
-        "title": string;
-        /**
-         * Data requests are only possible every 3 days.
-         */
-        "warn": string;
-        /**
-         * Once the data is ready to download, an email will be sent to the email address registered to this account.
-         */
-        "text": string;
-        /**
-         * Request
-         */
-        "button": string;
     };
     "_externalNavigationWarning": {
         /**

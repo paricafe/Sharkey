@@ -1,0 +1,26 @@
+{
+	"name": "i18n",
+	"type": "module",
+	"private": true,
+	"main": "./index.js",
+	"types": "./index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"import": "./index.js"
+		},
+		"./const": {
+			"types": "./const.d.ts",
+			"import": "./const.js"
+		}
+	},
+	"scripts": {
+		"build": "node -e \"\"",
+		"typecheck": "node -e \"\"",
+		"eslint": "node -e \"\"",
+		"lint": "node -e \"\""
+	},
+	"dependencies": {
+		"locales": "workspace:*"
+	}
+}

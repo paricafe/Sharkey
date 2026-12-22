@@ -21,9 +21,10 @@ export function parse(acct: string, lower = true): Acct {
 }
 
 export function toString(acct: Acct, lower = true): string {
+	const rawUsername = acct.username ?? '';
 	const username = lower
-		? acct.username.toLowerCase()
-		: acct.username;
+		? rawUsername.toLowerCase()
+		: rawUsername;
 	const host = lower
 		? acct.host?.toLowerCase() ?? null
 		: acct.host;

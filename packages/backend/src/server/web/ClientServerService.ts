@@ -68,6 +68,7 @@ const assets = `${_dirname}/../../../../../built/_frontend_dist_/`;
 const swAssets = `${_dirname}/../../../../../built/_sw_dist_/`;
 const frontendViteOut = `${_dirname}/../../../../../built/_frontend_vite_/`;
 const frontendEmbedViteOut = `${_dirname}/../../../../../built/_frontend_embed_vite_/`;
+const pakkiViteOut = `${_dirname}/../../../../../built/_pakki_vite_/`;
 const tarball = `${_dirname}/../../../../../built/tarball/`;
 
 @Injectable()
@@ -249,6 +250,15 @@ export class ClientServerService {
 						decorateReply: false,
 					});
 				}
+				if (this.config.pakkiManifestExists) {
+					fastify.register(fastifyStatic, {
+						root: pakkiViteOut,
+						prefix: '/pakki_vite/',
+						maxAge: ms('30 days'),
+						immutable: true,
+						decorateReply: false,
+					});
+				}
 				fastify.addHook('onRequest', handleRequestRedirectToOmitSearch);
 				done();
 			});
@@ -265,6 +275,13 @@ export class ClientServerService {
 				upstream: `http://localhost:${embedPort}`,
 				prefix: '/embed_vite',
 				rewritePrefix: '/embed_vite',
+			});
+
+			const pakkiPort = (this.envService.env.PAKKI_VITE_PORT ?? '5175');
+			fastify.register(fastifyProxy, {
+				upstream: `http://localhost:${pakkiPort}`,
+				prefix: '/pakki_vite',
+				rewritePrefix: '/pakki_vite',
 			});
 		}
 		//#endregion

@@ -4,6 +4,7 @@
 
 import { createHash } from 'crypto';
 import { merge, loadOptionalYaml } from './util.js';
+import { customLocales } from './custom-locales.js';
 
 /** @typedef {import('./index.d.ts').ILocale} ILocale */
 
@@ -30,6 +31,7 @@ const languages = [
 	'ru-RU',
 	'sk-SK',
 	'th-TH',
+	'tr-TR',
 	'ug-CN',
 	'uk-UA',
 	'vi-VN',
@@ -49,8 +51,8 @@ export function build() {
 		/** @type {Record<string, ILocale>} */
 	const misskeyLocales = languages.reduce((a, c) => (a[c] = loadOptionalYaml(`${c}.yml`), a), {});
 
-	// merge sharkey and misskey's locales. the second argument (sharkey) overwrites the first argument (misskey).
-  const locales = merge(misskeyLocales, sharkeyLocales);
+	// merge misskey, custom/pakki, and sharkey's locales (sharkey overrides where explicitly defined).
+	const locales = merge(misskeyLocales, customLocales, sharkeyLocales);
 
 	/**
 	 * 空文字列が入ることがあり、フォールバックが動作しなくなるのでプロパティごと消す

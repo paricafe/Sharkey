@@ -22,3 +22,7 @@ listenbrainzUserTokenDescription: "Ter uma token de usuário permite ao Sharkey 
 _role:
   _options:
     canFetchLBMetadata: "Pode buscar metadados aprimorados do ListenBrainz"
+_initialTutorial:
+  _reaction:
+    letsTryReacting: "Reações podem ser adicionadas clicando no botão \"{reaction}\". Tente reagir à nota de exemplo."
+    reactDone: "Você pode desfazer uma reação ao selecionar o botão \"{undo}\"."

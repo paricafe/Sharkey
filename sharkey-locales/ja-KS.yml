@@ -40,7 +40,7 @@ _initialTutorial:
     description: "Sharkeyでの投稿は「ノート」って呼ばれてんで。ノートは順々にタイムラインに載ってて、リアルタイムで新しくなってってんで。"
   _reaction:
     letsTryReacting: "ノートの「{reaction}」ボタンでツッコめるわ。試しに下のノートにツッコんでみ。"
-    reactDone: "「ー」ボタンでツッコミやめれるで。"
+    reactDone: "「{undo}」ボタンでツッコミやめれるで。"
   _timeline:
     description1: "Sharkeyには、いろいろタイムラインがあんで（ただ、サーバーによっては無効化されてるところもあるな）。"
   _postNote:

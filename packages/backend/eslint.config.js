@@ -154,9 +154,17 @@ export default [
 		languageOptions: {
 			globals: {
 				...globals.browser,
+				VERSION: true,
 				LANGS: true,
-				CLIENT_ENTRY: true,
 				LANGS_VERSION: true,
+				CLIENT_MANIFEST_EXISTS: true,
+				CLIENT_ENTRY: true,
+				CLIENT_PRELOADS: true,
+				CLIENT_CSS: true,
+				PAKKI_MANIFEST_EXISTS: true,
+				PAKKI_ENTRY: true,
+				PAKKI_PRELOADS: true,
+				PAKKI_CSS: true,
 			},
 			parserOptions: {
 				parser: tsParser,

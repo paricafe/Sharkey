@@ -2,6 +2,7 @@ block vars
 
 block loadClientEntry
 	- const entry = config.frontendEntry;
+	- const pakkiEntry = config.pakkiEntry;
 	- const baseUrl = config.url;
 
 doctype html
@@ -43,16 +44,8 @@ html
 		link(rel='prefetch' href=notFoundImageUrl)
 		link(rel='stylesheet' href=`/assets/phosphor-icons/bold/style.css?version=${version}`)
 		link(rel='stylesheet' href=`/static-assets/fonts/sharkey-icons/style.css?version=${version}`)
-		link(rel='modulepreload' href=`/vite/${entry.file}`)
 
 		| !{customHead}
-
-		if !config.frontendManifestExists
-				script(type="module" src="/vite/@vite/client")
-
-		if Array.isArray(entry.css)
-			each href in entry.css
-				link(rel='stylesheet' href=`/vite/${href}`)
 
 		title
 			block title
@@ -76,8 +69,15 @@ html
 			include ../style.css
 
 		script.
-			var VERSION = "#{version}";
-			var CLIENT_ENTRY = "#{entry.file}";
+			var VERSION = !{JSON.stringify(version)};
+			var CLIENT_MANIFEST_EXISTS = !{JSON.stringify(Boolean(config.frontendManifestExists))};
+			var CLIENT_ENTRY = !{JSON.stringify(entry.file)};
+			var CLIENT_PRELOADS = !{JSON.stringify(entry.preloads || [])};
+			var CLIENT_CSS = !{JSON.stringify(entry.css || [])};
+			var PAKKI_MANIFEST_EXISTS = !{JSON.stringify(Boolean(config.pakkiManifestExists))};
+			var PAKKI_ENTRY = !{JSON.stringify(config.pakkiManifestExists && pakkiEntry ? pakkiEntry.file : null)};
+			var PAKKI_PRELOADS = !{JSON.stringify(config.pakkiManifestExists && pakkiEntry ? (pakkiEntry.preloads || []) : [])};
+			var PAKKI_CSS = !{JSON.stringify(config.pakkiManifestExists && pakkiEntry ? (pakkiEntry.css || []) : [])};
 
 		script(type='application/json' id='misskey_meta' data-generated-at=now)
 			!= metaJson

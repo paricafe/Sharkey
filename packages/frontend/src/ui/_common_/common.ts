@@ -7,9 +7,10 @@ import { defineAsyncComponent } from 'vue';
 import type { MenuItem } from '@/types/menu.js';
 import * as os from '@/os.js';
 import { instance, policies } from '@/instance.js';
-import { host } from '@@/js/config.js';
+import { host, ui } from '@@/js/config.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import { createSwitchUiMenuItems } from '@/ui/ui-modes.js';
 
 function toolsMenuItems(): MenuItem[] {
 	return [{
@@ -93,6 +94,11 @@ export function openInstanceMenu(ev: MouseEvent) {
 		text: i18n.ts.tools,
 		icon: 'ti ti-tool',
 		children: toolsMenuItems(),
+	}, {
+		type: 'parent',
+		text: i18n.ts.switchUi,
+		icon: 'ti ti-devices',
+		children: createSwitchUiMenuItems(ui),
 	}, { type: 'divider' }, {
 		type: 'link',
 		text: i18n.ts.inquiry,

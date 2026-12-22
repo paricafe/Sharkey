@@ -19,7 +19,7 @@ type FlattenKeys<T extends ILocale, TPrediction> = keyof {
 };
 
 type ParametersOf<T extends ILocale, TKey extends FlattenKeys<T, ParameterizedString>> = TKey extends `${infer K}.${infer C}`
-	// @ts-expect-error -- C は明らかに FlattenKeys<T[K], ParameterizedString> になるが、型システムはここでは TKey がドット区切りであることのコンテキストを持たないので、型システムに合法にて示すことはできない。
+	// @ts-expect-error -- C is FlattenKeys<T[K], ParameterizedString>
 	? ParametersOf<T[K], C>
 	: TKey extends keyof T
 		? T[TKey] extends ParameterizedString<infer P>
@@ -28,23 +28,31 @@ type ParametersOf<T extends ILocale, TKey extends FlattenKeys<T, ParameterizedSt
 		: never;
 
 type Tsx<T extends ILocale> = {
-	readonly [K in keyof T]: T[K] extends ParameterizedString<infer P>
+	readonly [K in keyof T as string extends T[K] ? never : K]: T[K] extends ParameterizedString<infer P>
 		? (arg: { readonly [_ in P]: string | number }) => string
-		: T[K] extends object
-			? Tsx<T[K]>
-			: never;
+		// @ts-expect-error -- recursive locale sub-tree
+		: Tsx<T[K]>;
 };
 
 export class I18n<T extends ILocale> {
 	private tsxCache?: Tsx<T>;
 	private devMode: boolean;
+	private currentLocale: T;
 
-	constructor(public locale: T, devMode = false) {
+	constructor(locale: T, devMode = false) {
+		this.currentLocale = locale;
 		this.devMode = devMode;
 
-		//#region BIND
 		this.t = this.t.bind(this);
-		//#endregion
+	}
+
+	public get locale(): T {
+		return this.currentLocale;
+	}
+
+	public set locale(value: T) {
+		this.currentLocale = value;
+		this.tsxCache = undefined;
 	}
 
 	public get ts(): T {
@@ -60,7 +68,6 @@ export class I18n<T extends ILocale> {
 					if (typeof value === 'string') {
 						const parameters = Array.from(value.matchAll(/\{(\w+)\}/g), ([, parameter]) => parameter);
 
-						// TODO add a flag to suppress this warning from uses of <I18n> component
 						if (parameters.length) {
 							console.error(`Missing locale parameters: ${parameters.join(', ')} at ${String(p)}`);
 						}
@@ -70,7 +77,7 @@ export class I18n<T extends ILocale> {
 
 					console.error(`Unexpected locale key: ${String(p)}`);
 
-					return p;
+					return new Proxy({} as TODO, new Handler<TTarget[keyof TTarget] & ILocale>());
 				}
 			}
 
@@ -139,7 +146,7 @@ export class I18n<T extends ILocale> {
 
 					console.error(`Unexpected locale key: ${String(p)}`);
 
-					return p;
+					return new Proxy((() => p) as TODO, new Handler<TTarget[keyof TTarget] & ILocale>());
 				}
 			}
 
@@ -205,13 +212,7 @@ export class I18n<T extends ILocale> {
 		return this.tsxCache = build(this.locale);
 	}
 
-	/**
-	 * @deprecated なるべくこのメソッド使うよりも ts 直接参照の方が vue のキャッシュ効いてパフォーマンスが良いかも
-	 */
 	public t<TKey extends FlattenKeys<T, string>>(key: TKey): string;
-	/**
-	 * @deprecated なるべくこのメソッド使うよりも tsx 直接参照の方が vue のキャッシュ効いてパフォーマンスが良いかも
-	 */
 	public t<TKey extends FlattenKeys<T, ParameterizedString>>(key: TKey, args: { readonly [_ in ParametersOf<T, TKey>]: string | number }): string;
 	public t(key: string, args?: { readonly [_: string]: string | number }) {
 		let str: string | ParameterizedString | ILocale = this.locale;

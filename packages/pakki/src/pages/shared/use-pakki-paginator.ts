@@ -1,0 +1,674 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { pakkiApi } from '../../core/api-client.js';
+import { ingestPakkiNotes, isMisskeyNoteEntity, visiblePageItems } from '../../core/entity-store.js';
+import type * as Misskey from 'misskey-js';
+
+export const FIRST_FETCH_LIMIT = 15;
+export const SECOND_FETCH_LIMIT = 30;
+export const MAX_ITEMS = 30;
+export const MAX_QUEUE_ITEMS = 100;
+
+export type PakkiPaginatorFetcher<T> = (
+	endpoint: string,
+	params: Record<string, unknown>,
+	signal?: AbortSignal,
+) => Promise<T[]>;
+
+export type PakkiPaginatorFetchNewerOptions = {
+	toQueue?: boolean | (() => boolean);
+	trim?: boolean;
+	catchUp?: boolean;
+	fromVisible?: boolean;
+};
+
+export type PakkiPaginatorSnapshot<T> = {
+	items: T[];
+	aheadQueueItems: T[];
+	canFetchOlder: boolean;
+	canFetchNewer: boolean;
+};
+
+export type PakkiPaginatorConfig<T extends { id: string; createdAt?: string }> = {
+	endpoint: string;
+	params: Record<string, unknown> | (() => Record<string, unknown>);
+	initialLimit?: number;
+	subsequentLimit?: number;
+	allowPartial?: boolean;
+	offsetMode?: boolean;
+	noPaging?: boolean;
+	initialDirection?: 'older' | 'newer';
+	initialDate?: number | null;
+	initialId?: string | null;
+	order?: 'newest' | 'oldest';
+	canFetchDetection?: 'safe' | 'limit';
+	searchParamName?: string;
+	enabled?: boolean;
+	resume?: PakkiPaginatorSnapshot<T>;
+	reloadKey?: string;
+	fetcher?: PakkiPaginatorFetcher<T>;
+	onItemsFetched?: (items: T[]) => T[] | void;
+	onInit?: (phase: 'start' | 'success') => void;
+};
+
+export type PakkiPaginatorHandle<T extends { id: string; createdAt?: string } = { id: string; createdAt?: string }> = PakkiPaginatorSnapshot<T> & {
+	aheadQueueCount: number;
+	fetching: boolean;
+	moreFetching: boolean;
+	fetchingOlder?: boolean;
+	autoFetchOlderPaused?: boolean;
+	autoFetchNewerPaused?: boolean;
+	error: boolean;
+	order: 'newest' | 'oldest';
+	initialDate: number | null;
+	searchQuery: string | null;
+	init: () => Promise<void>;
+	reload: (options?: { keepItems?: boolean }) => Promise<void>;
+	fetchOlder: () => Promise<void>;
+	fetchNewer: (options?: PakkiPaginatorFetchNewerOptions) => Promise<void>;
+	prepend: (item: T) => void;
+	enqueue: (item: T) => void;
+	releaseQueue: (trim?: boolean) => void;
+	removeItem: (id: string) => void;
+	removeWhere: (predicate: (item: T) => boolean) => void;
+	updateItem: (id: string, updater: (item: T) => T) => void;
+	setOrder: (next: 'newest' | 'oldest') => void;
+	setInitialDate: (next: number | null) => void;
+	setSearchQuery: (next: string | null) => void;
+};
+
+function getNewItems<T extends { id: string }>(
+	incoming: readonly T[],
+	existing: readonly Pick<{ id: string }, 'id'>[],
+): T[] {
+	const ids = new Set(existing.map((item) => item.id));
+	return incoming.filter((item) => {
+		if (ids.has(item.id)) return false;
+		ids.add(item.id);
+		return true;
+	});
+}
+
+function newestFirst(a: { id: string }, b: { id: string }): number {
+	return a.id > b.id ? -1 : a.id < b.id ? 1 : 0;
+}
+
+export function computeDateSeparatorPair(
+	prevIso: string | null | undefined,
+	nextIso: string | null | undefined,
+): { prevText: string; nextText: string } | null {
+	if (!prevIso || !nextIso) return null;
+	const prevDate = new Date(prevIso);
+	const nextDate = new Date(nextIso);
+	if (Number.isNaN(prevDate.getTime()) || Number.isNaN(nextDate.getTime())) {
+		return null;
+	}
+	if (
+		prevDate.getFullYear() === nextDate.getFullYear()
+		&& prevDate.getMonth() === nextDate.getMonth()
+		&& prevDate.getDate() === nextDate.getDate()
+	) {
+		return null;
+	}
+	return {
+		prevText: `${prevDate.getMonth() + 1}/${prevDate.getDate()}`,
+		nextText: `${nextDate.getMonth() + 1}/${nextDate.getDate()}`,
+	};
+}
+
+export function usePakkiPaginator<T extends { id: string; createdAt?: string }>(
+	config: PakkiPaginatorConfig<T>,
+): PakkiPaginatorHandle<T> {
+	const enabled = config.enabled ?? true;
+
+	const resume = enabled ? config.resume : undefined;
+	const resumed = useRef(Boolean(resume));
+	const [items, setItems] = useState<T[]>(() => visiblePageItems(resume?.items ?? []));
+	const [aheadQueueItems, setAheadQueueItems] = useState<T[]>(() => visiblePageItems(resume?.aheadQueueItems ?? []));
+	const [fetching, setFetching] = useState<boolean>(enabled && !resume);
+	const [fetchingOlder, setFetchingOlder] = useState(false);
+	const [fetchingNewer, setFetchingNewer] = useState(false);
+	const [autoFetchOlderPaused, setAutoFetchOlderPaused] = useState(false);
+	const [autoFetchNewerPaused, setAutoFetchNewerPaused] = useState(false);
+	const [error, setError] = useState(false);
+	const [canFetchOlder, setCanFetchOlder] = useState(resume?.canFetchOlder ?? false);
+	const [canFetchNewer, setCanFetchNewer] = useState(resume?.canFetchNewer ?? false);
+	const [order, setOrderState] = useState<'newest' | 'oldest'>(() => config.order ?? 'newest');
+	const [initialDate, setInitialDateState] = useState<number | null>(() => config.initialDate ?? null);
+	const [searchQuery, setSearchQueryState] = useState<string | null>(null);
+
+	const configRef = useRef(config);
+	configRef.current = config;
+
+	const itemsRef = useRef<T[]>(items);
+	const aheadQueueRef = useRef<T[]>(aheadQueueItems);
+	const fetchingRef = useRef<boolean>(fetching);
+	const fetchingOlderRef = useRef<boolean>(fetchingOlder);
+	const fetchingNewerRef = useRef<boolean>(fetchingNewer);
+	const queueDuringRecovery = useRef(false);
+	const canFetchOlderRef = useRef<boolean>(canFetchOlder);
+	const canFetchNewerRef = useRef<boolean>(canFetchNewer);
+	const orderRef = useRef<'newest' | 'oldest'>(order);
+	const initialDateRef = useRef<number | null>(initialDate);
+	const searchQueryRef = useRef<string | null>(searchQuery);
+	const initialDirectionRef = useRef<'older' | 'newer'>(config.initialDirection ?? 'older');
+
+	const prevPropInitialDirectionRef = useRef(config.initialDirection);
+	if (config.initialDirection !== prevPropInitialDirectionRef.current) {
+		prevPropInitialDirectionRef.current = config.initialDirection;
+		initialDirectionRef.current = config.initialDirection ?? 'older';
+	}
+
+	const prevPropInitialDateRef = useRef(config.initialDate);
+	useEffect(() => {
+		if (config.initialDate !== prevPropInitialDateRef.current) {
+			prevPropInitialDateRef.current = config.initialDate;
+			const nextDate = config.initialDate ?? null;
+			initialDateRef.current = nextDate;
+			setInitialDateState(nextDate);
+		}
+	}, [config.initialDate]);
+
+	const requestGenerationRef = useRef(0);
+	const requestControllerRef = useRef<AbortController | null>(null);
+	const fetchNewerPromiseRef = useRef<Promise<void> | null>(null);
+	const retryCursor = useRef<{ sinceId?: string } | null>(null);
+	const sortQueueOnRelease = useRef(false);
+
+	const setItemsSync = useCallback((next: T[]) => {
+		itemsRef.current = next;
+		setItems(next);
+	}, []);
+
+	const setQueueSync = useCallback((next: T[]) => {
+		aheadQueueRef.current = next;
+		if (!next.length) sortQueueOnRelease.current = false;
+		setAheadQueueItems(next);
+	}, []);
+
+	const setFetchingSync = useCallback((next: boolean) => {
+		fetchingRef.current = next;
+		setFetching(next);
+	}, []);
+
+	const setFetchingOlderSync = useCallback((next: boolean) => {
+		fetchingOlderRef.current = next;
+		setFetchingOlder(next);
+	}, []);
+
+	const setFetchingNewerSync = useCallback((next: boolean) => {
+		fetchingNewerRef.current = next;
+		setFetchingNewer(next);
+	}, []);
+
+	const setCanFetchOlderSync = useCallback((next: boolean) => {
+		canFetchOlderRef.current = next;
+		setCanFetchOlder(next);
+	}, []);
+
+	const setCanFetchNewerSync = useCallback((next: boolean) => {
+		canFetchNewerRef.current = next;
+		setCanFetchNewer(next);
+	}, []);
+
+	const processFetchedItems = useCallback((rawItems: T[]): T[] => {
+		const cb = configRef.current.onItemsFetched;
+		if (cb) {
+			const res = cb(rawItems);
+			return visiblePageItems(Array.isArray(res) ? res : rawItems);
+		}
+		ingestPakkiNotes(rawItems.filter((item): item is T & Misskey.entities.Note => isMisskeyNoteEntity(item)));
+		return visiblePageItems(rawItems);
+	}, []);
+
+	const buildBaseParams = useCallback((): Record<string, unknown> => {
+		const cfg = configRef.current;
+		const resolved = typeof cfg.params === 'function' ? cfg.params() : cfg.params;
+		const queryText = searchQueryRef.current;
+		const searchKey = cfg.searchParamName ?? 'search';
+		return {
+			...resolved,
+			...(queryText != null && queryText.trim() !== '' ? { [searchKey]: queryText } : {}),
+		};
+	}, []);
+
+	const runFetch = useCallback(async (
+		params: Record<string, unknown>,
+		signal: AbortSignal,
+		catchUp = false,
+	): Promise<T[] | null> => {
+		const cfg = configRef.current;
+		const fetcher = cfg.fetcher ?? ((ep: string, p: Record<string, unknown>, sig?: AbortSignal) => pakkiApi<T[]>(ep, p, sig));
+		try {
+			const res = await fetcher(cfg.endpoint, params, signal);
+			if (Array.isArray(res)) return res;
+			if (catchUp) console.warn('[pakki] Invalid timeline catch-up response', cfg.endpoint);
+			return null;
+		} catch (err) {
+			if (catchUp && !signal.aborted) console.warn('[pakki] Timeline catch-up failed', cfg.endpoint, err);
+			return null;
+		}
+	}, []);
+
+	const getNewestId = useCallback((fromVisible = false): string | undefined => {
+		let newest: string | undefined;
+		for (const { id } of !fromVisible && aheadQueueRef.current.length ? aheadQueueRef.current : itemsRef.current) {
+			if (newest == null || id > newest) newest = id;
+		}
+		return newest;
+	}, []);
+
+	const getOldestId = useCallback((): string | undefined => {
+		let oldest: string | undefined;
+		for (const { id } of itemsRef.current) {
+			if (oldest == null || id < oldest) oldest = id;
+		}
+		return oldest;
+	}, []);
+
+	const trimItems = useCallback((nextItems: T[]): T[] => {
+		if (nextItems.length >= MAX_ITEMS) {
+			setCanFetchOlderSync(true);
+		}
+		return nextItems.slice(0, MAX_ITEMS);
+	}, [setCanFetchOlderSync]);
+
+	const unshiftItems = useCallback((newItems: readonly T[], trim = true, sortById = false) => {
+		const uniqueItems = getNewItems(newItems, itemsRef.current);
+		if (uniqueItems.length === 0) return;
+		const combined = [...uniqueItems, ...itemsRef.current];
+		if (sortById) combined.sort(newestFirst);
+		setItemsSync(trim ? trimItems(combined) : combined);
+	}, [setItemsSync, trimItems]);
+
+	const pushItems = useCallback((oldItems: readonly T[]) => {
+		const uniqueItems = getNewItems(oldItems, itemsRef.current);
+		if (uniqueItems.length === 0) return;
+		setItemsSync([...itemsRef.current, ...uniqueItems]);
+	}, [setItemsSync]);
+
+	const enqueueItems = useCallback((incoming: readonly T[], sortById = false) => {
+		const uniqueItems = getNewItems(incoming, [...itemsRef.current, ...aheadQueueRef.current]);
+		if (uniqueItems.length === 0) return;
+		const combined = [...uniqueItems, ...aheadQueueRef.current];
+		if (sortById) {
+			combined.sort(newestFirst);
+			sortQueueOnRelease.current = true;
+		}
+		setQueueSync(combined.slice(0, MAX_QUEUE_ITEMS));
+	}, [setQueueSync]);
+
+	const firstPage = useCallback(async (signal: AbortSignal) => {
+		const cfg = configRef.current;
+		const limit = cfg.initialLimit ?? FIRST_FETCH_LIMIT;
+		const direction = initialDirectionRef.current;
+		const initialId = cfg.initialId ?? null;
+		const date = initialDateRef.current;
+
+		const directionParams: Record<string, unknown> = (initialId == null && date == null && direction === 'newer')
+			? { sinceId: '0' }
+			: direction === 'newer'
+				? {
+					...(initialId != null ? { sinceId: initialId } : {}),
+					...(date != null ? { sinceDate: date } : {}),
+				}
+				: (initialId != null || date != null) && direction === 'older'
+					? {
+						...(initialId != null ? { untilId: initialId } : {}),
+						...(date != null ? { untilDate: date } : {}),
+					}
+					: {};
+
+		const requestParams: Record<string, unknown> = {
+			...buildBaseParams(),
+			limit,
+			...(cfg.allowPartial ? { allowPartial: true } : {}),
+			...directionParams,
+		};
+
+		const apiRes = await runFetch(requestParams, signal);
+		if (apiRes == null) return null;
+		const ordered = (initialId != null || date != null) && direction === 'newer'
+			? [...apiRes].reverse()
+			: apiRes;
+		return { ordered, direction, limit };
+	}, [buildBaseParams, runFetch]);
+
+	const init = useCallback(async () => {
+		const generation = ++requestGenerationRef.current;
+		requestControllerRef.current?.abort();
+		const controller = new AbortController();
+		requestControllerRef.current = controller;
+		configRef.current.onInit?.('start');
+
+		setItemsSync([]);
+		setQueueSync([]);
+		fetchNewerPromiseRef.current = null;
+		queueDuringRecovery.current = false;
+		retryCursor.current = null;
+		setFetchingOlderSync(false);
+		setFetchingNewerSync(false);
+		setAutoFetchOlderPaused(false);
+		setAutoFetchNewerPaused(false);
+		setCanFetchOlderSync(false);
+		setCanFetchNewerSync(false);
+		setError(false);
+		setFetchingSync(true);
+
+		const page = await firstPage(controller.signal);
+		if (generation !== requestGenerationRef.current) return;
+
+		if (!page) {
+			setError(true);
+			setFetchingSync(false);
+			return;
+		}
+
+		const { ordered, direction, limit } = page;
+		const cfg = configRef.current;
+		const processed = processFetchedItems(ordered);
+		pushItems(processed);
+
+		const canMore = cfg.noPaging
+			? false
+			: cfg.canFetchDetection === 'limit'
+				? ordered.length >= limit
+				: ordered.length > 0;
+
+		if (direction === 'older') {
+			setCanFetchOlderSync(canMore);
+		} else {
+			setCanFetchNewerSync(canMore);
+		}
+
+		setError(false);
+		setFetchingSync(false);
+		configRef.current.onInit?.('success');
+	}, [
+		firstPage,
+		processFetchedItems,
+		pushItems,
+		setCanFetchNewerSync,
+		setCanFetchOlderSync,
+		setFetchingNewerSync,
+		setFetchingOlderSync,
+		setFetchingSync,
+		setItemsSync,
+		setQueueSync,
+	]);
+
+	const reload = useCallback(async (options?: { keepItems?: boolean }) => {
+		if (!options?.keepItems || error) return init();
+		if (fetchingRef.current) return;
+		// Ranked and offset feeds have no reliable sinceId. Merge their current first page by ID.
+		const generation = requestGenerationRef.current;
+		const controller = requestControllerRef.current ??= new AbortController();
+		const page = await firstPage(controller.signal);
+		if (!page || generation !== requestGenerationRef.current) return;
+		const fresh = getNewItems(page.ordered, [...itemsRef.current, ...aheadQueueRef.current]);
+		if (!fresh.length) return;
+		const processed = processFetchedItems(fresh);
+		if (!itemsRef.current.length && !configRef.current.noPaging) {
+			if (page.direction === 'older') setCanFetchOlderSync(true);
+			else setCanFetchNewerSync(true);
+		}
+		unshiftItems(processed, false);
+	}, [error, firstPage, init, processFetchedItems, setCanFetchNewerSync, setCanFetchOlderSync, unshiftItems]);
+
+	const fetchOlder = useCallback(async () => {
+		if (!canFetchOlderRef.current || fetchingRef.current || fetchingOlderRef.current || itemsRef.current.length === 0) {
+			return;
+		}
+		const generation = requestGenerationRef.current;
+		const controller = requestControllerRef.current ?? new AbortController();
+		requestControllerRef.current = controller;
+		setFetchingOlderSync(true);
+
+		const cfg = configRef.current;
+		const limit = cfg.subsequentLimit ?? SECOND_FETCH_LIMIT;
+		const untilId = cfg.offsetMode ? undefined : getOldestId();
+		const offset = itemsRef.current.length;
+		const requestParams: Record<string, unknown> = {
+			...buildBaseParams(),
+			limit,
+			...(cfg.offsetMode ? { offset } : { untilId }),
+		};
+
+		const apiRes = await runFetch(requestParams, controller.signal);
+		if (generation !== requestGenerationRef.current) return;
+
+		setFetchingOlderSync(false);
+		if (apiRes == null) {
+			setAutoFetchOlderPaused(true);
+			return;
+		}
+
+		const processed = processFetchedItems(apiRes);
+		if (orderRef.current === 'oldest') {
+			unshiftItems([...processed].reverse(), false);
+		} else {
+			pushItems(processed);
+		}
+
+		// The endpoint can return a full page without advancing the next visible cursor.
+		const advanced = untilId == null ? itemsRef.current.length > offset : processed.some(item => item.id < untilId);
+		setAutoFetchOlderPaused(apiRes.length > 0 && !advanced);
+		const canMore = cfg.noPaging
+			? false
+			: cfg.canFetchDetection === 'limit'
+				? apiRes.length >= limit
+				: apiRes.length > 0;
+		setCanFetchOlderSync(canMore);
+	}, [
+		buildBaseParams,
+		getOldestId,
+		processFetchedItems,
+		pushItems,
+		runFetch,
+		setCanFetchOlderSync,
+		setFetchingOlderSync,
+		unshiftItems,
+	]);
+
+	const fetchNewer = useCallback((options: PakkiPaginatorFetchNewerOptions = {}): Promise<void> => {
+		if (fetchingRef.current) return Promise.resolve();
+		if (options.catchUp && options.toQueue === true) queueDuringRecovery.current = true;
+		if (fetchNewerPromiseRef.current != null) return fetchNewerPromiseRef.current;
+
+		const generation = requestGenerationRef.current;
+		const controller = requestControllerRef.current ?? new AbortController();
+		requestControllerRef.current = controller;
+		setFetchingNewerSync(true);
+
+		const cfg = configRef.current;
+		const limit = cfg.subsequentLimit ?? SECOND_FETCH_LIMIT;
+		const catchUp = Boolean(options.catchUp && limit > 0 && !cfg.offsetMode && orderRef.current === 'newest');
+		const params = buildBaseParams();
+		const start = catchUp && retryCursor.current ? retryCursor.current.sinceId : getNewestId(options.fromVisible);
+		const offset = itemsRef.current.length;
+
+		const fetchPages = async () => {
+			const apiRes: T[] = [];
+			let sinceId = start;
+			for (let page = 1; ; page++) {
+				const batch = await runFetch({
+					...params,
+					limit: page > 1 && sinceId == null ? Math.max(limit, MAX_ITEMS) : limit,
+					...(cfg.offsetMode ? { offset } : { sinceId }),
+				}, controller.signal, catchUp);
+				if (generation !== requestGenerationRef.current) return;
+				if (batch == null) {
+					if (catchUp) retryCursor.current = { sinceId: start };
+					else setAutoFetchNewerPaused(true);
+					return;
+				}
+				apiRes.push(...batch);
+				if (!catchUp || sinceId == null || batch.length < limit) break;
+				// Only HTTP results can advance this cursor. Live notes may already be ahead of the gap.
+				const next = batch.reduce((id, item) => item.id > id ? item.id : id, sinceId);
+				if (next === sinceId) break;
+				// Once the queue is full, also fetch the latest window so older notes remain pageable.
+				sinceId = page * limit >= MAX_QUEUE_ITEMS ? undefined : next;
+			}
+			if (catchUp) retryCursor.current = null;
+			if (apiRes.length === 0) {
+				setAutoFetchNewerPaused(false);
+				setCanFetchNewerSync(false);
+				return;
+			}
+
+			const processed = processFetchedItems(catchUp
+				? getNewItems(apiRes, [...itemsRef.current, ...aheadQueueRef.current])
+				: apiRes);
+			const toQueue = typeof options.toQueue === 'function' ? options.toQueue() : options.toQueue;
+			if (queueDuringRecovery.current || toQueue || (catchUp && aheadQueueRef.current.length > 0)) {
+				enqueueItems([...processed].reverse(), catchUp);
+			} else if (orderRef.current === 'oldest') {
+				pushItems(processed);
+			} else {
+				unshiftItems([...processed].reverse(), options.trim ?? false, catchUp);
+			}
+
+			const advanced = cfg.offsetMode || start == null ? itemsRef.current.length > offset : processed.some(item => item.id > start);
+			setAutoFetchNewerPaused(!advanced);
+			if (cfg.canFetchDetection === 'limit') {
+				setCanFetchNewerSync(apiRes.length >= limit);
+			} else if (!cfg.noPaging) {
+				setCanFetchNewerSync(true);
+			}
+		};
+		const task = fetchPages().finally(() => {
+			if (generation !== requestGenerationRef.current) return;
+			fetchNewerPromiseRef.current = null;
+			queueDuringRecovery.current = false;
+			setFetchingNewerSync(false);
+		});
+
+		fetchNewerPromiseRef.current = task;
+		return task;
+	}, [
+		buildBaseParams,
+		enqueueItems,
+		getNewestId,
+		processFetchedItems,
+		pushItems,
+		runFetch,
+		setCanFetchNewerSync,
+		setFetchingNewerSync,
+		unshiftItems,
+	]);
+
+	const prepend = useCallback((item: T) => {
+		if (itemsRef.current.some((x) => x.id === item.id)) return;
+		setItemsSync(trimItems([item, ...itemsRef.current]));
+	}, [setItemsSync, trimItems]);
+
+	const enqueue = useCallback((item: T) => {
+		enqueueItems([item]);
+	}, [enqueueItems]);
+
+	const releaseQueue = useCallback((trim = true) => {
+		if (aheadQueueRef.current.length === 0) return;
+		const queued = aheadQueueRef.current;
+		const sortById = sortQueueOnRelease.current;
+		setQueueSync([]);
+		unshiftItems(queued, trim, sortById);
+	}, [setQueueSync, unshiftItems]);
+
+	const removeWhere = useCallback((predicate: (item: T) => boolean) => {
+		const nextItems = itemsRef.current.filter((item) => !predicate(item));
+		if (nextItems.length !== itemsRef.current.length) {
+			setItemsSync(nextItems);
+		}
+		const nextQueue = aheadQueueRef.current.filter((item) => !predicate(item));
+		if (nextQueue.length !== aheadQueueRef.current.length) {
+			setQueueSync(nextQueue);
+		}
+	}, [setItemsSync, setQueueSync]);
+
+	const removeItem = useCallback((id: string) => {
+		removeWhere((item) => item.id === id);
+	}, [removeWhere]);
+
+	const updateItem = useCallback((id: string, updater: (item: T) => T) => {
+		const itemIndex = itemsRef.current.findIndex((item) => item.id === id);
+		if (itemIndex !== -1) {
+			const nextItems = [...itemsRef.current];
+			nextItems[itemIndex] = updater(nextItems[itemIndex]!);
+			setItemsSync(nextItems);
+		}
+		const queueIndex = aheadQueueRef.current.findIndex((item) => item.id === id);
+		if (queueIndex !== -1) {
+			const nextQueue = [...aheadQueueRef.current];
+			nextQueue[queueIndex] = updater(nextQueue[queueIndex]!);
+			setQueueSync(nextQueue);
+		}
+	}, [setItemsSync, setQueueSync]);
+
+	const setOrder = useCallback((next: 'newest' | 'oldest') => {
+		orderRef.current = next;
+		initialDirectionRef.current = next === 'oldest' ? 'newer' : 'older';
+		setOrderState(next);
+	}, []);
+
+	const setInitialDate = useCallback((next: number | null) => {
+		initialDateRef.current = next;
+		setInitialDateState(next);
+	}, []);
+
+	const setSearchQuery = useCallback((next: string | null) => {
+		searchQueryRef.current = next;
+		setSearchQueryState(next);
+	}, []);
+
+	useEffect(() => {
+		if (resumed.current) {
+			resumed.current = false;
+			return;
+		}
+		if (!enabled) {
+			setFetchingSync(false);
+			return;
+		}
+		void init();
+	}, [config.endpoint, config.reloadKey, enabled, init, initialDate, order, searchQuery, setFetchingSync]);
+
+	useEffect(() => () => {
+		requestGenerationRef.current += 1;
+		requestControllerRef.current?.abort();
+	}, []);
+
+	return {
+		items,
+		aheadQueueCount: aheadQueueItems.length,
+		aheadQueueItems,
+		fetching,
+		moreFetching: fetchingOlder || fetchingNewer,
+		fetchingOlder,
+		autoFetchOlderPaused,
+		autoFetchNewerPaused,
+		error,
+		canFetchOlder,
+		canFetchNewer,
+		order,
+		initialDate,
+		searchQuery,
+		init,
+		reload,
+		fetchOlder,
+		fetchNewer,
+		prepend,
+		enqueue,
+		releaseQueue,
+		removeItem,
+		removeWhere,
+		updateItem,
+		setOrder,
+		setInitialDate,
+		setSearchQuery,
+	};
+}

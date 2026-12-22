@@ -1512,6 +1512,9 @@ type DriveFilesFindRequest = operations['drive___files___find']['requestBody']['
 type DriveFilesFindResponse = operations['drive___files___find']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type DriveFilesMoveBulkRequest = operations['drive___files___move-bulk']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type DriveFilesRequest = operations['drive___files']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -2048,6 +2051,7 @@ declare namespace entities {
         DriveFilesFindResponse,
         DriveFilesFindByHashRequest,
         DriveFilesFindByHashResponse,
+        DriveFilesMoveBulkRequest,
         DriveFilesShowRequest,
         DriveFilesShowResponse,
         DriveFilesUpdateRequest,
@@ -2101,16 +2105,22 @@ declare namespace entities {
         FlashMyResponse,
         FlashMyLikesRequest,
         FlashMyLikesResponse,
+        FlashSearchRequest,
+        FlashSearchResponse,
         FlashShowRequest,
         FlashShowResponse,
         FlashUnlikeRequest,
         FlashUpdateRequest,
+        FollowersInvalidateRequest,
+        FollowersInvalidateResponse,
         FollowingCreateRequest,
         FollowingCreateResponse,
         FollowingDeleteRequest,
         FollowingDeleteResponse,
         FollowingInvalidateRequest,
         FollowingInvalidateResponse,
+        FollowingListRequest,
+        FollowingListResponse,
         FollowingRequestsAcceptRequest,
         FollowingRequestsCancelRequest,
         FollowingRequestsCancelResponse,
@@ -2170,6 +2180,10 @@ declare namespace entities {
         IExportFollowingRequest,
         IFavoritesRequest,
         IFavoritesResponse,
+        IFlashLikesRequest,
+        IFlashLikesResponse,
+        IFlashesRequest,
+        IFlashesResponse,
         IGalleryLikesRequest,
         IGalleryLikesResponse,
         IGalleryPostsRequest,
@@ -2310,6 +2324,8 @@ declare namespace entities {
         NotesTranslateRequest,
         NotesTranslateResponse,
         NotesUnrenoteRequest,
+        NotesUpdateRequest,
+        NotesUpdateResponse,
         NotesUserListTimelineRequest,
         NotesUserListTimelineResponse,
         NotesVersionsRequest,
@@ -2624,6 +2640,12 @@ type FlashMyRequest = operations['flash___my']['requestBody']['content']['applic
 type FlashMyResponse = operations['flash___my']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type FlashSearchRequest = operations['flash___search']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type FlashSearchResponse = operations['flash___search']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type FlashShowRequest = operations['flash___show']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -2634,6 +2656,12 @@ type FlashUnlikeRequest = operations['flash___unlike']['requestBody']['content']
 
 // @public (undocumented)
 type FlashUpdateRequest = operations['flash___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type FollowersInvalidateRequest = operations['followers___invalidate']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type FollowersInvalidateResponse = operations['followers___invalidate']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 export const followersVisibilities: readonly ["public", "followers", "private"];
@@ -2658,6 +2686,12 @@ type FollowingInvalidateRequest = operations['following___invalidate']['requestB
 
 // @public (undocumented)
 type FollowingInvalidateResponse = operations['following___invalidate']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type FollowingListRequest = operations['following___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type FollowingListResponse = operations['following___list']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type FollowingRequestsAcceptRequest = operations['following___requests___accept']['requestBody']['content']['application/json'];
@@ -2862,6 +2896,18 @@ type IFavoritesRequest = operations['i___favorites']['requestBody']['content']['
 
 // @public (undocumented)
 type IFavoritesResponse = operations['i___favorites']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type IFlashesRequest = operations['i___flashes']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IFlashesResponse = operations['i___flashes']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type IFlashLikesRequest = operations['i___flash-likes']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IFlashLikesResponse = operations['i___flash-likes']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type IGalleryLikesRequest = operations['i___gallery___likes']['requestBody']['content']['application/json'];
@@ -3644,6 +3690,12 @@ type NotesTranslateResponse = operations['notes___translate']['responses']['200'
 
 // @public (undocumented)
 type NotesUnrenoteRequest = operations['notes___unrenote']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesUpdateRequest = operations['notes___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesUpdateResponse = operations['notes___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type NotesUserListTimelineRequest = operations['notes___user-list-timeline']['requestBody']['content']['application/json'];

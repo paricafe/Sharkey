@@ -28,7 +28,7 @@ RUN mv packages/frontend-embed/assets sharkey-embed-assets
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 	pnpm prune
 # Remove frontend packages (already built into root)
-RUN rm -r node_modules packages/frontend packages/frontend-shared packages/frontend-embed packages/sw locales
+RUN rm -r node_modules packages/frontend packages/frontend-shared packages/frontend-embed packages/pakki packages/icons-subsetter packages/i18n packages/sw locales
 # Remove dev packages (no longer needed)
 RUN rm -r packages/shared packages/misskey-js/generator
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \

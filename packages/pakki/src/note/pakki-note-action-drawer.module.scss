@@ -1,0 +1,389 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+@use '../styles/pakki-glass' as glass;
+
+:global(body[data-ui='pakki'] [data-pakki-press-holding='menu']) {
+	user-select: none !important;
+	-webkit-user-select: none !important;
+	-webkit-touch-callout: none !important;
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		corner-shape: inherit;
+		pointer-events: none;
+		opacity: 0;
+		animation: drawerPress 270ms ease-in-out;
+		box-shadow: inset 0 0 40px color-mix(in srgb, currentColor 6%, transparent);
+	}
+}
+
+@keyframes drawerPress {
+	50% { opacity: 1; }
+}
+
+.overlayRoot {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.panelOverlay {
+	touch-action: pan-y;
+
+	.drawerPanel {
+		overflow: clip;
+	}
+}
+
+.backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(16, 17, 22, 0.24);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+	opacity: 0;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+:global(body[data-ui='pakki'][data-pakki-viewport='mobile']) .backdrop {
+	background: rgba(16, 17, 22, 0.34);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+	.backdrop {
+		background: rgba(16, 17, 22, 0.34);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+.compositeStage {
+	position: fixed;
+	left: 0;
+	top: 0;
+	z-index: 1;
+	will-change: transform;
+	pointer-events: none;
+}
+
+.floatingCardWrap {
+	position: relative;
+	z-index: 2;
+	pointer-events: none;
+}
+
+.floatingCardSelectable {
+	pointer-events: auto;
+	touch-action: pan-y;
+}
+
+.floatingCardShadow {
+	position: absolute;
+	left: 0;
+	top: 0;
+	corner-shape: var(--pakki-corner, round);
+	box-shadow: 0 14px 40px -10px rgba(0, 0, 0, 0.24), 0 2px 10px rgba(0, 0, 0, 0.1);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.floatingCardClip {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	background: var(--pakki-surface, var(--MI_THEME-panel));
+}
+
+.cardSnapshotHost {
+	container-type: inline-size;
+	transform-origin: top left;
+	pointer-events: none;
+
+	:global([data-pakki-drawer-snapshot-root='true']),
+	:global([data-pakki-drawer-snapshot-root='true'] *) {
+		transition: none !important;
+		animation: none !important;
+	}
+
+	:global(._selectable) {
+		user-select: none !important;
+		-webkit-user-select: none !important;
+		-webkit-touch-callout: none !important;
+	}
+}
+
+.cardLiveHost {
+	container-type: inline-size;
+	transform-origin: top left;
+	pointer-events: auto;
+	user-select: text;
+	-webkit-user-select: text;
+	-webkit-touch-callout: default;
+
+	:is(a, img, video, audio, canvas, iframe, [inert], [role='link']),
+	:is(a, [inert], [role='link']) * {
+		pointer-events: none !important;
+	}
+
+	:global(._selectable),
+	:global(._selectable *) {
+		user-select: text;
+		-webkit-user-select: text;
+		-webkit-touch-callout: default;
+		cursor: text;
+	}
+
+	> * {
+		margin: 0 !important;
+		opacity: 1 !important;
+		visibility: visible !important;
+		content-visibility: visible !important;
+		contain-intrinsic-size: auto !important;
+	}
+}
+
+.floatingCardFade {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 36px;
+	background: linear-gradient(to bottom, transparent, var(--pakki-surface, var(--MI_THEME-panel)));
+	opacity: 0;
+	pointer-events: none;
+}
+
+.drawerAnchor {
+	position: absolute;
+	left: -40px;
+	top: 0;
+	z-index: 1;
+	// Clip the join without isolating the moving glass from the feed.
+	box-sizing: content-box;
+	padding: 0 40px 80px;
+	overflow: clip;
+	pointer-events: none;
+}
+
+.drawerSlide {
+	position: relative;
+	width: 100%;
+	pointer-events: none;
+	will-change: transform;
+}
+
+.drawerSurface,
+.drawerPanel {
+	opacity: 0;
+}
+
+.drawerSurface {
+	@include glass.popup(var(--pakki-surface, var(--MI_THEME-panel)));
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: -12px;
+	bottom: 0;
+	border-radius: 0 0 var(--pakki-radius-lg) var(--pakki-radius-lg);
+	corner-shape: var(--pakki-corner, round);
+	box-shadow: 0 15px 36px -12px rgba(0, 0, 0, 0.24), 0 4px 12px rgba(0, 0, 0, 0.08);
+	pointer-events: none;
+}
+
+.drawerPanel {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	border-radius: 0 0 var(--pakki-radius-lg) var(--pakki-radius-lg);
+	corner-shape: var(--pakki-corner, round);
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	pointer-events: auto;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+
+	&:focus {
+		outline: none;
+	}
+}
+
+.drawerHandle {
+	flex-shrink: 0;
+	width: 36px;
+	height: 4px;
+	border-radius: 999px;
+	background: currentColor;
+	opacity: 0.2;
+	margin: 4px auto 8px;
+}
+
+.panelDismiss {
+	flex: none;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	height: 24px;
+}
+
+.submenuBack {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 10px 14px;
+	font-weight: 600;
+	font-size: 0.92em;
+	color: var(--MI_THEME-fg);
+	border-bottom: 1px solid var(--pakki-border, rgba(128, 128, 128, 0.12));
+
+	@media (hover: hover) and (pointer: fine) {
+		&:hover {
+			background: var(--pakki-surface-hover, rgba(128, 128, 128, 0.08));
+		}
+	}
+}
+
+.submenuBackTitle {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.drawerItems {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	padding: 8px 8px 6px;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 42px;
+	padding: 9px 12px;
+	box-sizing: border-box;
+	border-radius: var(--pakki-radius-sm);
+	corner-shape: var(--pakki-corner, round);
+	color: var(--MI_THEME-fg);
+	text-align: left;
+	text-decoration: none;
+	font-size: 0.94em;
+	transition: background-color 120ms ease;
+
+	@media (hover: hover) and (pointer: fine) {
+		&:hover:not(:disabled) {
+			background: var(--pakki-surface-hover, rgba(128, 128, 128, 0.08));
+		}
+	}
+
+	&:active:not(:disabled) {
+		background: var(--pakki-surface-hover, rgba(128, 128, 128, 0.12));
+	}
+
+	&:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+}
+
+.itemDanger {
+	color: var(--MI_THEME-error, #e04f5f);
+}
+
+.itemActive {
+	color: var(--MI_THEME-accent);
+	font-weight: 600;
+}
+
+.icon {
+	flex-shrink: 0;
+	font-size: 1.08em;
+	opacity: 0.85;
+}
+
+.avatar {
+	flex-shrink: 0;
+	width: 22px;
+	height: 22px;
+}
+
+.itemContent {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.itemTitle {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.itemCaption {
+	font-size: 0.8em;
+	opacity: 0.68;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.caret {
+	flex-shrink: 0;
+	opacity: 0.55;
+}
+
+.switchTrailing {
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.indicator {
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.divider {
+	height: 1px;
+	margin: 6px 8px;
+	background: var(--pakki-border, rgba(128, 128, 128, 0.14));
+}
+
+.label {
+	padding: 6px 12px 4px;
+	font-size: 0.78em;
+	font-weight: 600;
+	opacity: 0.58;
+}
+
+.pending {
+	justify-content: center;
+	opacity: 0.6;
+}
+
+.componentItem {
+	padding: 4px 8px;
+}
+
+.emptyItem {
+	justify-content: center;
+	opacity: 0.55;
+}

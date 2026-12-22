@@ -25,6 +25,7 @@ export type Keys = (
 	'cornerRadius' |
 	'ui' |
 	'ui_temp' |
+	'pakkiBootTheme' |
 	'locale' |
 	'localeVersion' |
 	'theme' |

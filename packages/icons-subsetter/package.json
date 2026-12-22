@@ -1,0 +1,30 @@
+{
+	"name": "icons-subsetter",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Subset tabler-icons webfont",
+	"type": "module",
+	"scripts": {
+		"build": "tsx src/generator.ts",
+		"eslint": "eslint --quiet -c eslint.config.js src",
+		"typecheck": "tsrs --noEmit",
+		"lint": "pnpm typecheck && pnpm eslint"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"@types/wawoff2": "1.0.2",
+		"@typescript-eslint/eslint-plugin": "catalog:",
+		"@typescript-eslint/parser": "catalog:",
+		"eslint": "catalog:",
+		"tsx": "4.23.15",
+		"typescript": "catalog:"
+	},
+	"dependencies": {
+		"@tabler/icons-webfont": "3.35.0",
+		"harfbuzzjs": "1.6.4",
+		"wawoff2": "2.0.1"
+	},
+	"files": [
+		"built"
+	]
+}

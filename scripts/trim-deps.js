@@ -70,11 +70,14 @@ removeDeps('packages/backend/package.json', ['bufferutil', 'utf-8-validate', 'fk
 removeDeps('packages/frontend/package.json', ['@misskey-dev/summaly', 'estree-walker', 'execa', 'fast-glob', 'happy-dom', 'intersection-observer']);
 removeDeps('packages/frontend-embed/package.json', ['@misskey-dev/summaly', 'estree-walker', 'execa', 'fast-glob', 'happy-dom', 'intersection-observer']);
 removeDeps('packages/frontend-shared/package.json', ['execa', 'vue-eslint-parser']);
+removeDeps('packages/i18n/package.json');
+removeDeps('packages/icons-subsetter/package.json');
 removeDeps('packages/megalodon/package.json');
 removeDeps('packages/misskey-bubble-game/package.json', ['execa', 'fast-glob']);
 removeDeps('packages/misskey-js/package.json', ['@simplewebauthn/server', 'mock-socket', 'ncp', 'tsd']);
 removeDeps('packages/misskey-js/generator/package.json', ['@readme/openapi-parser', '@redocly/openapi-core', /^openapi-/]);
 removeDeps('packages/misskey-reversi/package.json', ['execa', 'fast-glob']);
+removeDeps('packages/pakki/package.json', ['happy-dom', 'js-yaml', 'lightningcss']);
 removeDeps('packages/stub/package.json');
 removeDeps('packages/sw/package.json');
 removeDeps('locales/package.json', ['js-yaml']);

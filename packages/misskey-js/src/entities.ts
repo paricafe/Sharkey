@@ -1,11 +1,28 @@
 import type { ModerationLogPayloads } from './consts.js';
 import type {
+	AdminAdCreateRequest as AutogenAdminAdCreateRequest,
+	AdminAdUpdateRequest as AutogenAdminAdUpdateRequest,
+	AdminAnnouncementsCreateRequest as AutogenAdminAnnouncementsCreateRequest,
+	AdminAnnouncementsListResponse as AutogenAdminAnnouncementsListResponse,
+	AdminAnnouncementsUpdateRequest as AutogenAdminAnnouncementsUpdateRequest,
+	AdminEmojiListRemoteResponse as AutogenAdminEmojiListRemoteResponse,
+	AdminMetaResponse as AutogenAdminMetaResponse,
+	AdminQueueJobsResponse,
+	AdminUpdateMetaRequest as AutogenAdminUpdateMetaRequest,
+	IWebhooksListResponse,
+	UsersReactionsResponse,
+} from './autogen/entities.js';
+import type {
+	Ad as AutogenAd,
 	Announcement,
+	Channel as AutogenChannel,
+	ChatRoom as AutogenChatRoom,
 	EmojiDetailed,
-	MeDetailed,
+	MeDetailed as AutogenMeDetailed,
 	Note,
 	Notification,
 	Page,
+	QueueLogs,
 	Role,
 	RolePolicies,
 	User,
@@ -30,7 +47,8 @@ export type PureRenote =
 	Omit<Note, 'renote' | 'renoteId' | 'reply' | 'replyId' | 'text' | 'cw' | 'files' | 'fileIds' | 'poll'>
 	& AllNullRecord<Pick<Note, 'reply' | 'replyId' | 'text' | 'cw' | 'poll'>>
 	& { files: []; fileIds: []; }
-	& NonNullableRecord<Pick<Note, 'renote' | 'renoteId'>>;
+	& NonNullableRecord<Pick<Note, 'renoteId'>>
+	& Pick<Note, 'renote'>;
 
 export type PageEvent = {
 	pageId: Page['id'];
@@ -314,6 +332,68 @@ export type ServerStats = {
 };
 
 export type ServerStatsLog = ServerStats[];
+export type QueueStatsLog = QueueLogs[];
+export type QueueJob = AdminQueueJobsResponse[number];
+export type UserWebhook = IWebhooksListResponse[number];
+export type NoteReactionWithNote = Omit<UsersReactionsResponse[number], 'note'> & {
+	note: Note;
+};
+export type MetaClientOptions = {
+	entrancePageStyle: 'classic' | 'simple';
+	showActivitiesForVisitor?: boolean;
+	showTimelineForVisitor?: boolean;
+};
+
+type UpstreamAdminMetaExtras = {
+	clientOptions?: Partial<MetaClientOptions> | null;
+	googleAnalyticsMeasurementId?: string | null;
+	ugcVisibilityForVisitor?: 'all' | 'local' | 'none';
+	showRoleBadgesOfRemoteUsers?: boolean;
+	enableRemoteNotesCleaning?: boolean;
+	remoteNotesCleaningExpiryDaysForEachNotes?: number;
+	remoteNotesCleaningMaxProcessingDurationInMinutes?: number;
+	sensitiveMediaDetectionApiUrl?: string | null;
+	sensitiveMediaDetectionApiKey?: string | null;
+	sensitiveMediaDetectionTimeout?: number | null;
+	sensitiveMediaDetectionMaxImagesPerRequest?: number | null;
+	urlPreviewAllowRedirect?: boolean;
+	urlPreviewSensitiveList?: string[] | null;
+	signToActivityPubGet?: boolean;
+	proxyRemoteFiles?: boolean;
+	allowExternalApRedirect?: boolean;
+	singleUserMode?: boolean;
+};
+
+export type AdminMetaResponse = AutogenAdminMetaResponse & UpstreamAdminMetaExtras;
+export type AdminUpdateMetaRequest = AutogenAdminUpdateMetaRequest & UpstreamAdminMetaExtras;
+export type Ad = AutogenAd & { isSensitive?: boolean };
+export type AdminAdCreateRequest = AutogenAdminAdCreateRequest & { isSensitive?: boolean };
+export type AdminAdUpdateRequest = AutogenAdminAdUpdateRequest & { isSensitive?: boolean };
+export type AdminAnnouncementsListResponse = Array<AutogenAdminAnnouncementsListResponse[number] & {
+	display?: 'dialog' | 'normal' | 'banner';
+	forExistingUsers?: boolean;
+	silence?: boolean;
+	needConfirmationToRead?: boolean;
+	autoArchiveAt?: string | null;
+	userId?: string | null;
+	isActive?: boolean;
+}>;
+export type AdminAnnouncementsCreateRequest = AutogenAdminAnnouncementsCreateRequest & {
+	autoArchiveAt?: number | null;
+};
+export type AdminAnnouncementsUpdateRequest = AutogenAdminAnnouncementsUpdateRequest & {
+	autoArchiveAt?: number | null;
+	isActive?: boolean;
+};
+export type AdminEmojiListRemoteResponse = Array<AutogenAdminEmojiListRemoteResponse[number] & {
+	license?: string | null;
+}>;
+export type Channel = AutogenChannel & { isMuting?: boolean };
+export type ChatRoom = AutogenChatRoom & { invitationExists?: boolean };
+export type MeDetailed = AutogenMeDetailed & {
+	followApprovalLocalSeconds?: number | null;
+	followApprovalRemoteSeconds?: number | null;
+};
 
 // sync with backend src/queue/const.ts
 export const QUEUE_TYPES = [

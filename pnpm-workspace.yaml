@@ -4,11 +4,14 @@ packages:
   - packages/frontend
   - packages/frontend-embed
   - packages/frontend-shared
+  - packages/i18n
+  - packages/icons-subsetter
   - packages/megalodon
   - packages/misskey-bubble-game
   - packages/misskey-js
   - packages/misskey-js/generator
   - packages/misskey-reversi
+  - packages/pakki
   - packages/shared
   - packages/stub
   - packages/sw
@@ -63,6 +66,7 @@ allowBuilds:
   vue-demi: true
   # False positives - no build scripts in package code
   '@nestjs/core': false
+  exifreader: false
   msw: false
 
 # https://pnpm.io/settings#packageextensions

@@ -213,3 +213,5 @@ export const MFM_PARAMS: Record<typeof MFM_TAGS[number], string[]> = {
 	crop: ['top=', 'bottom=', 'left=', 'right='],
 	followmouse: ['x', 'y', 'rotateByVelocity', 'speed='],
 };
+
+export const DEFAULT_EMOJIS = ['👍', '❤️', '😆', '🤔', '😮', '🎉', '💢', '😥', '😇', '🍮'];

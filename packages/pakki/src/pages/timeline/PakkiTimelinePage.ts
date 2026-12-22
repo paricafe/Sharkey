@@ -1,0 +1,996 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import * as Misskey from 'misskey-js';
+import { connectPakkiChannel, pakkiApi } from '../../core/api-client.js';
+import {
+	getPakkiChannelMuted, getPakkiEntityStoreGeneration, getPakkiNote, getPakkiTimelineCacheVersion,
+	ingestPakkiNotes, isPakkiChannelMuted, setPakkiChannelMuted,
+	subscribePakkiTimelineCacheInvalidation, visiblePageItems, visiblePakkiNote,
+} from '../../core/entity-store.js';
+import { useOptionalPakkiBridge, useOptionalPakkiShownRoute, usePakkiSnapshotField, usePakkiSnapshotSelector } from '../../core/host-context.js';
+import { pakkiI18n } from '../../core/runtime.js';
+import { PakkiNoteProvider, usePakkiNoteContext } from '../../note/note-context.js';
+import { PakkiPopupMenu } from '../../overlays/PakkiPopupMenu.js';
+import { cx, Fragment, h } from '../../shell/h.js';
+import { PakkiButton } from '../../ui/PakkiButton.js';
+import { PakkiPageWithHeader } from '../../ui/PakkiPageWithHeader.js';
+import { historyKey } from '../../ui/pakki-profile-origin.js';
+import { PakkiResult } from '../shared/PakkiResult.js';
+import { PakkiNotesTimeline } from '../shared/PakkiNotesTimeline.js';
+import { decodePathSegment, usePakkiPageMetadata } from '../shared/route-url.js';
+import { FIRST_FETCH_LIMIT, MAX_ITEMS, usePakkiPaginator } from '../shared/use-pakki-paginator.js';
+import { PakkiTabDeck } from '../../ui/PakkiTabDeck.js';
+import { PakkiTimelineQueue, usePakkiTimelineRecovery } from '../shared/PakkiTimelineQueue.js';
+import { PakkiTimelineEventPane } from '../events/PakkiTimelineEventPane.js';
+import { TIMELINE_EVENT_TAB_KEY } from '@@/js/events/event-tab.js';
+import styles from './pakki-timeline.module.scss';
+import type { PakkiTabPaneState } from '../../ui/PakkiTabDeck.js';
+import type { PakkiTab } from '../../ui/PakkiTabs.js';
+import type { PakkiPageHeaderAction } from '../../ui/PakkiPageHeader.js';
+import type { PakkiMenuItemInput } from '../../overlays/pakki-menu-types.js';
+import type { PakkiNoteContextValue } from '../../note/note-context.js';
+import type { BasicTimelineType, PakkiTimelineFilter, PakkiTimelineSrc } from '../../core/types.js';
+import type { PakkiReactRouteRenderContext } from '../../core/route-registry.js';
+import type { PakkiVirtualListSnapshot } from '../../ui/PakkiVirtualList.js';
+import type { PakkiPaginatorSnapshot } from '../shared/use-pakki-paginator.js';
+import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, ReactNode, RefObject, SetStateAction } from 'react';
+
+export type PakkiTimelineResolvedFeedKind = BasicTimelineType | 'list' | 'antenna' | 'channel';
+export type PakkiTimelinePageSrcInput = PakkiTimelineSrc | 'hybrid' | 'channel' | `channel:${string}`;
+
+export type TimelineReturn = {
+	history: string;
+	cacheVersion?: number;
+	page: PakkiPaginatorSnapshot<Misskey.entities.Note>;
+	list: PakkiVirtualListSnapshot | null;
+	expandedThreads: Set<string>;
+};
+
+export type PakkiTimelinePageProps = {
+	routeContext?: PakkiReactRouteRenderContext;
+	savedFeeds?: Map<string, TimelineReturn>;
+	src?: PakkiTimelinePageSrcInput;
+	listId?: string;
+	antennaId?: string;
+	channelId?: string;
+	className?: string;
+	style?: CSSProperties;
+};
+
+export type PakkiTimelineFeedResolution = {
+	enabled: boolean;
+	key: string;
+	kind: PakkiTimelineResolvedFeedKind | null;
+	endpoint: string;
+	channel: string;
+	apiParams: Record<string, unknown>;
+	channelParams: Record<string, unknown>;
+	listId?: string;
+	antennaId?: string;
+	channelId?: string;
+	icon: string;
+	filter: PakkiTimelineFilter;
+	fallbackApplied: boolean;
+};
+
+type FeedSpec = {
+	endpoint: string;
+	channel: string;
+	icon: string;
+	idField?: 'listId' | 'antennaId' | 'channelId';
+	includeFilter?: boolean;
+	includeReplies?: boolean;
+};
+
+const FEED_SPECS: Record<PakkiTimelineResolvedFeedKind, FeedSpec> = {
+	home: { endpoint: 'notes/timeline', channel: 'homeTimeline', icon: 'ti ti-home', includeFilter: true },
+	local: { endpoint: 'notes/local-timeline', channel: 'localTimeline', icon: 'ti ti-planet', includeFilter: true, includeReplies: true },
+	social: { endpoint: 'notes/hybrid-timeline', channel: 'hybridTimeline', icon: 'ti ti-universe', includeFilter: true, includeReplies: true },
+	global: { endpoint: 'notes/global-timeline', channel: 'globalTimeline', icon: 'ti ti-whirl', includeFilter: true },
+	list: { endpoint: 'notes/user-list-timeline', channel: 'userList', icon: 'ti ti-list', idField: 'listId', includeFilter: true },
+	antenna: { endpoint: 'antennas/notes', channel: 'antenna', icon: 'ti ti-antenna', idField: 'antennaId' },
+	channel: { endpoint: 'channels/timeline', channel: 'channel', icon: 'ti ti-device-tv', idField: 'channelId' },
+};
+
+const BASIC_TIMELINES: readonly BasicTimelineType[] = ['home', 'local', 'social', 'global'];
+const HIDE_DM_KINDS = new Set<PakkiTimelineResolvedFeedKind>(['home', 'local', 'social', 'global', 'list', 'antenna']);
+const MIN_POLLING_INTERVAL_MS = 10_000;
+
+const DEFAULT_FILTER: PakkiTimelineFilter = {
+	withRenotes: true,
+	withReplies: true,
+	withSensitive: true,
+	onlyFiles: false,
+};
+
+function isBasicTimeline(value: string): value is BasicTimelineType {
+	return (BASIC_TIMELINES as readonly string[]).includes(value);
+}
+
+function hasWithReplies(kind: PakkiTimelineResolvedFeedKind | null): boolean {
+	return kind === 'local' || kind === 'social';
+}
+
+export function getFallbackPakkiTimelineFeedKey(opts: {
+	signedIn: boolean;
+	ltlAvailable: boolean;
+	gtlAvailable: boolean;
+}): BasicTimelineType | null {
+	if (opts.signedIn) return 'home';
+	if (opts.ltlAvailable) return 'local';
+	if (opts.gtlAvailable) return 'global';
+	return null;
+}
+
+function normalizeFilterForFeed(
+	kind: PakkiTimelineResolvedFeedKind | null,
+	rawFilter: PakkiTimelineFilter,
+	signedIn: boolean,
+	localSocialPreferred: 'withReplies' | 'onlyFiles' | false,
+): PakkiTimelineFilter {
+	const baseReplies = signedIn ? rawFilter.withReplies : false;
+	if (hasWithReplies(kind) && baseReplies && rawFilter.onlyFiles) {
+		return {
+			...rawFilter,
+			withReplies: localSocialPreferred !== 'onlyFiles',
+			onlyFiles: localSocialPreferred === 'onlyFiles',
+		};
+	}
+	return { ...rawFilter, withReplies: baseReplies };
+}
+
+function parseExplicitFeedInput(props: PakkiTimelinePageProps): {
+	rawSrc: string | null;
+	hasOverride: boolean;
+	listId?: string;
+	antennaId?: string;
+	channelId?: string;
+} {
+	const ID_KINDS = ['list', 'antenna', 'channel'] as const;
+	for (const kind of ID_KINDS) {
+		const id = props[`${kind}Id`];
+		if (id) return { rawSrc: `${kind}:${id}`, hasOverride: true, [`${kind}Id`]: id };
+	}
+	if (props.src) return { rawSrc: props.src === 'hybrid' ? 'social' : props.src, hasOverride: true };
+
+	const ctx = props.routeContext;
+	if (!ctx) return { rawSrc: null, hasOverride: false };
+
+	for (const kind of ID_KINDS) {
+		const prefix = `/timeline/${kind}/`;
+		const pathId = ctx.pathname.startsWith(prefix)
+			? decodePathSegment(ctx.pathname.slice(prefix.length).split('/')[0] ?? '')
+			: '';
+		const id = pathId || ctx.query.get(`${kind}Id`) || ctx.query.get(kind);
+		if (id) return { rawSrc: `${kind}:${id}`, hasOverride: true, [`${kind}Id`]: id };
+	}
+	const qSrc = ctx.query.get('src') ?? ctx.query.get('tl');
+	return qSrc
+		? { rawSrc: qSrc === 'hybrid' ? 'social' : qSrc, hasOverride: true }
+		: { rawSrc: null, hasOverride: false };
+}
+
+function buildFeedDescriptor(
+	kind: PakkiTimelineResolvedFeedKind,
+	filter: PakkiTimelineFilter,
+	ids: { listId?: string; antennaId?: string; channelId?: string },
+	fallbackApplied: boolean,
+): PakkiTimelineFeedResolution {
+	const spec = FEED_SPECS[kind];
+	const idValue = spec.idField ? ids[spec.idField]! : undefined;
+	const params: Record<string, unknown> = {
+		...(spec.idField ? { [spec.idField]: idValue } : {}),
+		...(spec.includeFilter ? {
+			withRenotes: filter.withRenotes,
+			...(spec.includeReplies ? { withReplies: filter.withReplies } : {}),
+			...(filter.onlyFiles ? { withFiles: true } : {}),
+		} : {}),
+	};
+	const apiParams: Record<string, unknown> = (kind === 'home' || kind === 'social' || kind === 'list' || kind === 'antenna')
+		? { ...params, excludeDirectMessages: true }
+		: params;
+	return {
+		enabled: true,
+		key: idValue ? `${kind}:${idValue}` : kind,
+		kind,
+		endpoint: spec.endpoint,
+		channel: spec.channel,
+		apiParams,
+		channelParams: { ...params },
+		...(spec.idField ? { [spec.idField]: idValue } : {}),
+		icon: spec.icon,
+		filter,
+		fallbackApplied,
+	};
+}
+
+export function resolvePakkiTimelineFeed(opts: {
+	rawSrc: string;
+	signedIn: boolean;
+	ltlAvailable: boolean;
+	gtlAvailable: boolean;
+	rawFilter: PakkiTimelineFilter;
+	localSocialPreferred?: 'withReplies' | 'onlyFiles' | false;
+	failedSourceKeys?: ReadonlySet<string>;
+	explicitIds?: { listId?: string; antennaId?: string; channelId?: string };
+}): PakkiTimelineFeedResolution {
+	const {
+		rawSrc,
+		signedIn,
+		ltlAvailable,
+		gtlAvailable,
+		rawFilter,
+		localSocialPreferred = false,
+		failedSourceKeys,
+		explicitIds,
+	} = opts;
+	const normalizedSrc = rawSrc === 'hybrid' ? 'social' : rawSrc;
+
+	const resolveFallback = (): PakkiTimelineFeedResolution => {
+		const fallbackKind = getFallbackPakkiTimelineFeedKey({ signedIn, ltlAvailable, gtlAvailable });
+		const filter = normalizeFilterForFeed(fallbackKind, rawFilter, signedIn, localSocialPreferred);
+		return fallbackKind
+			? buildFeedDescriptor(fallbackKind, filter, {}, normalizedSrc !== fallbackKind)
+			: { enabled: false, key: 'unavailable', kind: null, endpoint: '', channel: '', apiParams: {}, channelParams: {}, icon: 'ti ti-home', filter, fallbackApplied: true };
+	};
+
+	let kind: PakkiTimelineResolvedFeedKind | null = null;
+	const ids: { listId?: string; antennaId?: string; channelId?: string } = {};
+
+	if (normalizedSrc === 'home' && signedIn) kind = 'home';
+	else if (normalizedSrc === 'local' && ltlAvailable) kind = 'local';
+	else if (normalizedSrc === 'social' && signedIn && ltlAvailable) kind = 'social';
+	else if (normalizedSrc === 'global' && gtlAvailable) kind = 'global';
+	else {
+		for (const targetKind of ['list', 'antenna', 'channel'] as const) {
+			if (normalizedSrc !== targetKind && !normalizedSrc.startsWith(`${targetKind}:`)) continue;
+			const idField = `${targetKind}Id` as const;
+			const id = normalizedSrc.startsWith(`${targetKind}:`)
+				? normalizedSrc.slice(targetKind.length + 1).trim()
+				: (explicitIds?.[idField]?.trim() ?? '');
+			if ((targetKind === 'channel' || signedIn) && id && !failedSourceKeys?.has(`${targetKind}:${id}`)) {
+				kind = targetKind;
+				ids[idField] = id;
+			}
+			break;
+		}
+	}
+
+	return kind
+		? buildFeedDescriptor(kind, normalizeFilterForFeed(kind, rawFilter, signedIn, localSocialPreferred), ids, false)
+		: resolveFallback();
+}
+
+export function isPakkiTimelineHiddenDirectMessage(
+	note: Pick<Misskey.entities.Note, 'visibility' | 'userId' | 'visibleUserIds'> & { channelId?: string | null },
+	feedKind: PakkiTimelineResolvedFeedKind | null,
+	myUserId: string,
+	signedIn = myUserId !== '',
+): boolean {
+	if (!feedKind || !HIDE_DM_KINDS.has(feedKind)) return false;
+	if (note.channelId != null || note.visibility !== 'specified') return false;
+	if (!signedIn) return true;
+	const participants = new Set<string>([note.userId, ...(note.visibleUserIds ?? [])]);
+	if (!myUserId) {
+		return participants.size >= 2 || (note.visibleUserIds?.length ?? 0) > 0;
+	}
+	if (participants.size < 2 || !participants.has(myUserId)) return false;
+	for (const id of participants) {
+		if (id !== myUserId) return true;
+	}
+	return false;
+}
+
+function noteHasAttachedFiles(note: Misskey.entities.Note): boolean {
+	return (note.files?.length ?? 0) > 0 || (note.fileIds?.length ?? 0) > 0;
+}
+
+export function passesPakkiTimelineStreamFilter(
+	note: Misskey.entities.Note,
+	feedKind: PakkiTimelineResolvedFeedKind | null,
+	myUserId: string,
+	filter: PakkiTimelineFilter,
+): boolean {
+	if (!feedKind) return false;
+	if (feedKind === 'antenna' || feedKind === 'channel') return true;
+	if (filter.onlyFiles && !noteHasAttachedFiles(note)) return false;
+	if (!filter.withRenotes && Misskey.note.isPureRenote(note)) return false;
+
+	if (hasWithReplies(feedKind) && !filter.withReplies && (note.replyId != null || note.reply != null)) {
+		if (note.reply) {
+			const isMyNote = myUserId !== '' && note.userId === myUserId;
+			const isReplyToMe = myUserId !== '' && note.reply.userId === myUserId;
+			const isSelfReply = note.reply.userId === note.userId;
+			if (!isMyNote && !isReplyToMe && !isSelfReply) {
+				return false;
+			}
+		} else if (!myUserId || note.userId !== myUserId) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+export function matchesPakkiNotePostedForFeed(
+	note: Misskey.entities.Note,
+	feed: PakkiTimelineFeedResolution,
+	myUserId: string,
+	signedIn = myUserId !== '',
+): boolean {
+	if (!feed.enabled || !feed.kind) return false;
+	if (isPakkiTimelineHiddenDirectMessage(note, feed.kind, myUserId, signedIn)) return false;
+	if (!passesPakkiTimelineStreamFilter(note, feed.kind, myUserId, feed.filter)) return false;
+	if (feed.kind === 'channel') return note.channelId != null && note.channelId === feed.channelId;
+	if (note.channelId != null && (note.visibility !== 'public' || isPakkiChannelMuted(note.channelId))) return false;
+	if (feed.kind === 'home' || feed.kind === 'social') return true;
+	if (feed.kind === 'local') return note.visibility === 'public' && note.user?.host == null;
+	if (feed.kind === 'global') return note.visibility === 'public';
+	return false;
+}
+
+const MISSING_SOURCE_ERROR_IDS = new Set([
+	'850926e0-fd3b-49b6-b69a-b28a5dbd82fe',
+	'8fb1fbd5-e476-4c37-9fb0-43d55b63a2ff',
+	'6f6c314b-7486-4897-8966-c04a66a02923',
+]);
+
+function isMissingSourceError(err: unknown): boolean {
+	if (!err || typeof err !== 'object') return false;
+	const c = err as { code?: unknown; id?: unknown; statusCode?: unknown; message?: unknown };
+	if (c.code === 'NO_SUCH_ANTENNA' || c.code === 'NO_SUCH_LIST' || c.code === 'NO_SUCH_CHANNEL' || c.statusCode === 404) return true;
+	if (typeof c.id === 'string' && MISSING_SOURCE_ERROR_IDS.has(c.id)) return true;
+	if (typeof c.message === 'string') {
+		const lower = c.message.toLowerCase();
+		return lower.includes('no such antenna') || lower.includes('no such list') || lower.includes('no such channel');
+	}
+	return false;
+}
+
+function resolvePollingIntervalMs(level: number | undefined): number {
+	if (level === 1) return Math.round(MIN_POLLING_INTERVAL_MS * 1.5 * 1.5);
+	if (level === 2) return Math.round(MIN_POLLING_INTERVAL_MS * 1.5);
+	return MIN_POLLING_INTERVAL_MS;
+}
+
+export function PakkiTimelinePage(props: PakkiTimelinePageProps): ReactNode {
+	const { className, style } = props ?? {};
+	const bridge = useOptionalPakkiBridge();
+	const shownRoute = useOptionalPakkiShownRoute();
+	const cacheVersion = useSyncExternalStore(
+		subscribePakkiTimelineCacheInvalidation, getPakkiTimelineCacheVersion, getPakkiTimelineCacheVersion,
+	);
+
+	const signedIn = usePakkiSnapshotSelector((s) => Boolean(s?.user));
+	const currentUserId = usePakkiSnapshotSelector((s) => s?.user?.id ?? '');
+	const ltlAvailable = usePakkiSnapshotField('ltlAvailable') ?? true;
+	const gtlAvailable = usePakkiSnapshotField('gtlAvailable') ?? true;
+	const uiMode = usePakkiSnapshotField('uiMode');
+	const isPakkiUi = uiMode ? uiMode === 'pakki' : true;
+	const isManagedTimeline = usePakkiSnapshotSelector((s) => Boolean(shownRoute ? shownRoute.isTimelineRoute : s?.isTimelineRoute));
+	const snapshotTimelineFilter = usePakkiSnapshotField('timelineFilter');
+	const snapshotTimelineSrc = usePakkiSnapshotField('timelineSrc');
+	const activeEventTab = usePakkiSnapshotField('activeEventTab');
+	const snapshotTimelineTabs = usePakkiSnapshotField('timelineTabs');
+	const viewport = usePakkiSnapshotField('viewport');
+	const enableHorizontalSwipe = usePakkiSnapshotField('enableHorizontalSwipe') ?? true;
+	const animation = usePakkiSnapshotField('animation') ?? true;
+
+	const [guestSrc, setGuestSrc] = useState<PakkiTimelineSrc>(() => (
+		getFallbackPakkiTimelineFeedKey({ signedIn: false, ltlAvailable, gtlAvailable }) ?? 'local'
+	));
+	const [localFilter, setLocalFilter] = useState<PakkiTimelineFilter>(DEFAULT_FILTER);
+	const [failedSourceKeys, setFailedSourceKeys] = useState<ReadonlySet<string>>(() => new Set());
+	const [optionsAnchorEl, setOptionsAnchorEl] = useState<HTMLElement | null>(null);
+	const rawFilter = snapshotTimelineFilter ?? localFilter;
+	const prevRawFilterRef = useRef(rawFilter);
+	const [localSocialPreferred, setLocalSocialPreferred] = useState<'withReplies' | 'onlyFiles' | false>(() => (
+		rawFilter.withReplies ? 'withReplies' : rawFilter.onlyFiles ? 'onlyFiles' : false
+	));
+
+	useEffect(() => {
+		const prev = prevRawFilterRef.current;
+		prevRawFilterRef.current = rawFilter;
+		const { onlyFiles, withReplies } = rawFilter;
+		if (onlyFiles && !prev.onlyFiles) setLocalSocialPreferred('onlyFiles');
+		else if (withReplies && !prev.withReplies) setLocalSocialPreferred('withReplies');
+		else if (withReplies !== onlyFiles) setLocalSocialPreferred(withReplies ? 'withReplies' : 'onlyFiles');
+		else if (!withReplies && !onlyFiles) setLocalSocialPreferred(false);
+	}, [rawFilter.onlyFiles, rawFilter.withReplies]);
+
+	const explicitInput = parseExplicitFeedInput(props ?? {});
+	const requestedRawSrc = explicitInput.rawSrc ?? (signedIn ? (snapshotTimelineSrc ?? 'home') : guestSrc);
+	const prevRequestedSrcRef = useRef(requestedRawSrc);
+	useEffect(() => {
+		if (prevRequestedSrcRef.current !== requestedRawSrc) {
+			prevRequestedSrcRef.current = requestedRawSrc;
+			setFailedSourceKeys((prev) => (prev.size > 0 ? new Set() : prev));
+		}
+	}, [requestedRawSrc]);
+
+	const isEventTabActive = !explicitInput.hasOverride && requestedRawSrc === TIMELINE_EVENT_TAB_KEY && Boolean(activeEventTab?.enabled);
+
+	const feed = useMemo(() => resolvePakkiTimelineFeed({
+		rawSrc: isEventTabActive ? 'home' : requestedRawSrc, signedIn, ltlAvailable, gtlAvailable, rawFilter, localSocialPreferred, failedSourceKeys,
+		explicitIds: { listId: explicitInput.listId, antennaId: explicitInput.antennaId, channelId: explicitInput.channelId },
+	}), [explicitInput.antennaId, explicitInput.channelId, explicitInput.listId, failedSourceKeys, gtlAvailable, isEventTabActive, localSocialPreferred, ltlAvailable, rawFilter, requestedRawSrc, signedIn]);
+
+	useEffect(() => {
+		if (!signedIn || explicitInput.hasOverride || isEventTabActive || !feed.fallbackApplied || !feed.kind) return;
+		if (isBasicTimeline(feed.kind) && snapshotTimelineSrc !== feed.kind) bridge?.actions.setTimelineSrc?.(feed.kind);
+	}, [bridge, explicitInput.hasOverride, feed.fallbackApplied, feed.kind, isEventTabActive, signedIn, snapshotTimelineSrc]);
+
+	const pageTitle = pakkiI18n.ts.timeline;
+	usePakkiPageMetadata({ title: pageTitle, icon: feed.icon }, [pageTitle, feed.icon]);
+
+	const reloadActive = useRef<(() => Promise<void>) | null>(null);
+
+	const handleSelectTimelineSrc = useCallback((nextKey: PakkiTimelineSrc) => {
+		setFailedSourceKeys((prev) => {
+			if (!prev.has(nextKey)) return prev;
+			const next = new Set(prev);
+			next.delete(nextKey);
+			return next;
+		});
+		if (!signedIn && (nextKey === 'local' || nextKey === 'global')) setGuestSrc(nextKey);
+		bridge?.actions.setTimelineSrc?.(nextKey);
+	}, [bridge, signedIn]);
+
+	const handleToggleFilter = useCallback((key: keyof PakkiTimelineFilter) => {
+		if (key === 'withReplies' && !signedIn) return;
+		if (bridge?.actions.toggleTimelineFilter) {
+			bridge.actions.toggleTimelineFilter(key);
+			return;
+		}
+		setLocalFilter((prev) => {
+			const nextVal = !prev[key];
+			const next: PakkiTimelineFilter = { ...prev, [key]: nextVal };
+			if (nextVal && hasWithReplies(feed.kind)) {
+				if (key === 'withReplies') next.onlyFiles = false;
+				if (key === 'onlyFiles') next.withReplies = false;
+			}
+			return next;
+		});
+	}, [bridge, feed.kind, signedIn]);
+
+	const dispatchDrawer = useCallback((name: string, detail?: Record<string, unknown>) => {
+		if (!isPakkiUi) return;
+		window.dispatchEvent(detail ? new window.CustomEvent(name, { detail }) : new window.CustomEvent(name));
+	}, [isPakkiUi]);
+	const handleOverswipeStart = useCallback(() => dispatchDrawer('pakki:open-drawer'), [dispatchDrawer]);
+	const handleOverswipeMove = useCallback((p: { deltaX: number }) => dispatchDrawer('pakki:drawer-drag', { phase: 'move', deltaX: p.deltaX }), [dispatchDrawer]);
+	const handleOverswipeEnd = useCallback((p: { deltaX: number; velocityX: number; canceled: boolean }) => dispatchDrawer('pakki:drawer-drag', { phase: 'end', ...p }), [dispatchDrawer]);
+
+	const headerTabs = useMemo<PakkiTab<PakkiTimelineSrc>[]>(() => {
+		if (snapshotTimelineTabs?.length) {
+			return snapshotTimelineTabs.map((t) => ({
+				key: t.key,
+				title: t.label,
+				icon: t.icon,
+				svgPath: t.svgPath,
+				iconOnly: true,
+				hideLabel: t.hideLabel,
+			}));
+		}
+		return ([['home', signedIn], ['local', ltlAvailable], ['global', gtlAvailable]] as const)
+			.filter(([, show]) => show)
+			.map(([key]) => ({ key, title: pakkiI18n.ts._timelines[key], icon: FEED_SPECS[key].icon, iconOnly: true }));
+	}, [gtlAvailable, ltlAvailable, signedIn, snapshotTimelineTabs]);
+
+	const headerActions = useMemo<PakkiPageHeaderAction[]>(() => {
+		const opts: PakkiPageHeaderAction = {
+			icon: 'ti ti-dots',
+			text: pakkiI18n.ts.options,
+			handler: (ev: ReactMouseEvent<HTMLButtonElement>) => setOptionsAnchorEl(ev.currentTarget),
+		};
+		return viewport === 'mobile'
+			? [opts]
+			: [{
+				icon: 'ti ti-refresh',
+				text: pakkiI18n.ts.reload,
+				handler: () => {
+					if (!isEventTabActive) {
+						void reloadActive.current?.();
+					}
+				},
+			}, opts];
+	}, [isEventTabActive, viewport]);
+
+	const optionsMenuItems = useMemo<PakkiMenuItemInput[]>(() => [
+		{ type: 'switch', icon: 'ti ti-repeat', text: pakkiI18n.ts.showRenotes, checked: feed.filter.withRenotes, onChange: () => handleToggleFilter('withRenotes') },
+		...(signedIn && hasWithReplies(feed.kind) ? [{
+			type: 'switch' as const,
+			icon: 'ti ti-messages',
+			text: pakkiI18n.ts.showRepliesToOthersInTimeline,
+			checked: feed.filter.withReplies,
+			disabled: feed.filter.onlyFiles,
+			onChange: () => handleToggleFilter('withReplies'),
+		}] : []),
+		{ type: 'switch', icon: 'ti ti-eye-exclamation', text: pakkiI18n.ts.withSensitive, checked: feed.filter.withSensitive, onChange: () => handleToggleFilter('withSensitive') },
+		{
+			type: 'switch',
+			icon: 'ti ti-photo',
+			text: pakkiI18n.ts.fileAttachedOnly,
+			checked: feed.filter.onlyFiles,
+			disabled: signedIn && hasWithReplies(feed.kind) ? feed.filter.withReplies : false,
+			onChange: () => handleToggleFilter('onlyFiles'),
+		},
+	], [feed.filter, feed.kind, handleToggleFilter, signedIn]);
+
+	const activeTabKey = useMemo<PakkiTimelineSrc | undefined>(() => {
+		if (isEventTabActive) return TIMELINE_EVENT_TAB_KEY;
+		return isBasicTimeline(feed.key) || feed.key.startsWith('list:') || feed.key.startsWith('antenna:') || feed.key.startsWith('channel:')
+			? (feed.key as PakkiTimelineSrc)
+			: undefined;
+	}, [feed.key, isEventTabActive]);
+
+	const swipeProps = {
+		tabs: headerTabs,
+		tab: activeTabKey,
+		enableHorizontalSwipe,
+		allowOverswipeStart: true,
+		liveOverswipeStart: isPakkiUi,
+		onOverswipeStart: handleOverswipeStart,
+		onOverswipeMove: handleOverswipeMove,
+		onOverswipeEnd: handleOverswipeEnd,
+	};
+
+	const panels = h(PakkiTabDeck<PakkiTimelineSrc>, {
+		kind: 'timeline',
+		...swipeProps,
+		key: JSON.stringify([currentUserId, rawFilter]),
+		selected: isEventTabActive ? TIMELINE_EVENT_TAB_KEY : feed.key,
+		tabs: explicitInput.hasOverride ? [] : headerTabs,
+		animation,
+		onTabChange: handleSelectTimelineSrc,
+		renderPane: (key, state) => {
+			if (key === TIMELINE_EVENT_TAB_KEY) {
+				if (!activeEventTab?.enabled) return null;
+				return h(PakkiTimelineEventPane, {
+					eventTab: activeEventTab,
+					active: state.active,
+					onReady: () => state.onReady(TIMELINE_EVENT_TAB_KEY, true),
+				});
+			}
+			const paneFeed = key === feed.key ? feed : resolvePakkiTimelineFeed({
+				rawSrc: key, signedIn, ltlAvailable, gtlAvailable, rawFilter, localSocialPreferred,
+			});
+			if (paneFeed.key !== key) return null;
+			return h(TimelinePane, {
+				...state, feed: paneFeed,
+				cacheVersion,
+				savedFeeds: props.savedFeeds,
+				setFailedSourceKeys, handleSelectTimelineSrc, reloadActive,
+			});
+		},
+	});
+
+	const content = isManagedTimeline
+		? h('div', { className: '_pageScrollable' },
+			panels,
+		)
+		: h(Fragment, null,
+			h(PakkiPageWithHeader, {
+				...swipeProps,
+				metadata: { title: pageTitle, icon: feed.icon },
+				onTabChange: (next) => handleSelectTimelineSrc(next as PakkiTimelineSrc),
+				actions: headerActions,
+				tabDeck: 'timeline',
+				displayMyAvatar: true,
+				canOmitTitle: true,
+			}, panels),
+			optionsAnchorEl && h(PakkiPopupMenu, {
+				anchorElement: optionsAnchorEl,
+				items: optionsMenuItems,
+				onClosed: () => setOptionsAnchorEl(null),
+			}),
+		);
+
+	return h('div', {
+		className: cx('_pageContainer', styles.pageContainer, className),
+		style,
+		'data-pakki-timeline-page': 'true',
+		'data-pakki-timeline-src': feed.key,
+	}, content);
+}
+
+type TimelinePaneProps = PakkiTabPaneState & {
+	feed: PakkiTimelineFeedResolution;
+	cacheVersion: number;
+	savedFeeds?: Map<string, TimelineReturn>;
+	setFailedSourceKeys: Dispatch<SetStateAction<ReadonlySet<string>>>;
+	handleSelectTimelineSrc: (key: PakkiTimelineSrc) => void;
+	reloadActive: RefObject<(() => Promise<void>) | null>;
+};
+
+const MAX_SAVED_TIMELINE_FEEDS = 12;
+const channelMuteLookups = new Map<string, { generation: number; promise: Promise<boolean | null> }>();
+
+function resolveChannelMutedStatus(channelId: string): Promise<boolean | null> {
+	const cached = getPakkiChannelMuted(channelId);
+	if (cached !== undefined) return Promise.resolve(cached);
+	const generation = getPakkiEntityStoreGeneration();
+	const inflight = channelMuteLookups.get(channelId);
+	if (inflight && inflight.generation === generation) return inflight.promise;
+	const pending = pakkiApi<Misskey.entities.Channel>('channels/show', { channelId })
+		.then((ch) => {
+			if (generation !== getPakkiEntityStoreGeneration()) return null;
+			const latest = getPakkiChannelMuted(channelId);
+			if (latest !== undefined) return latest;
+			const muted = Boolean((ch as (Misskey.entities.Channel & { isMuting?: boolean }) | null)?.isMuting);
+			setPakkiChannelMuted(channelId, muted);
+			return muted;
+		})
+		.catch(() => null)
+		.finally(() => {
+			if (channelMuteLookups.get(channelId)?.promise === pending) {
+				channelMuteLookups.delete(channelId);
+			}
+		});
+	channelMuteLookups.set(channelId, { generation, promise: pending });
+	return pending;
+}
+
+function TimelinePane({
+	active, visible, onReady, feed, cacheVersion, savedFeeds, setFailedSourceKeys, handleSelectTimelineSrc, reloadActive,
+}: TimelinePaneProps) {
+	const bridge = useOptionalPakkiBridge();
+	const shownRoute = useOptionalPakkiShownRoute();
+	const parentNoteCtx = usePakkiNoteContext();
+	const signedIn = usePakkiSnapshotSelector((s) => Boolean(s?.user));
+	const currentUserId = usePakkiSnapshotSelector((s) => s?.user?.id ?? '');
+	const ltlAvailable = usePakkiSnapshotField('ltlAvailable') ?? true;
+	const isManagedTimeline = usePakkiSnapshotSelector((s) => Boolean(shownRoute ? shownRoute.isTimelineRoute : s?.isTimelineRoute));
+	const realtimeMode = usePakkiSnapshotField('realtimeMode') ?? true;
+	const snapshotAnimation = Boolean(usePakkiSnapshotField('animation'));
+	const pollingInterval = usePakkiSnapshotField('pollingInterval');
+	const apiParamsKey = useMemo(() => JSON.stringify(feed.apiParams), [feed.apiParams]);
+	const channelParamsKey = useMemo(() => JSON.stringify(feed.channelParams), [feed.channelParams]);
+	const reloadKey = `${feed.key}|${apiParamsKey}|${feed.filter.withSensitive ? 1 : 0}|${currentUserId}`;
+
+	const liveRef = useRef({ feed, currentUserId, bridge, signedIn, active });
+	liveRef.current = { feed, currentUserId, bridge, signedIn, active };
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => { mountedRef.current = false; };
+	}, []);
+	const [syncedCacheVersion, setSyncedCacheVersion] = useState(cacheVersion);
+	const syncedCacheVersionRef = useRef(syncedCacheVersion);
+	syncedCacheVersionRef.current = syncedCacheVersion;
+	const pendingInitVersionRef = useRef(cacheVersion);
+	const requestedCacheVersionRef = useRef(cacheVersion);
+	const prevReloadKeyRef = useRef(reloadKey);
+	if (prevReloadKeyRef.current !== reloadKey) {
+		prevReloadKeyRef.current = reloadKey;
+		requestedCacheVersionRef.current = cacheVersion;
+	}
+
+	const handlePaginatorInit = useCallback((phase: 'start' | 'success') => {
+		if (phase === 'start') {
+			pendingInitVersionRef.current = getPakkiTimelineCacheVersion();
+			return;
+		}
+		if (!mountedRef.current) return;
+		const nextVersion = pendingInitVersionRef.current;
+		syncedCacheVersionRef.current = Math.max(syncedCacheVersionRef.current, nextVersion);
+		setSyncedCacheVersion((prev) => Math.max(prev, nextVersion));
+	}, []);
+
+	const paginatorFetcher = useCallback(async (endpoint: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<Misskey.entities.Note[]> => {
+		try {
+			return await pakkiApi<Misskey.entities.Note[]>(endpoint, params, signal);
+		} catch (err) {
+			if (liveRef.current.active && !signal?.aborted && (endpoint === 'antennas/notes' || endpoint === 'notes/user-list-timeline' || endpoint === 'channels/timeline') && isMissingSourceError(err)) {
+				const missingKey = endpoint === 'antennas/notes'
+					? `antenna:${String(params.antennaId ?? '')}`
+					: endpoint === 'channels/timeline'
+						? `channel:${String(params.channelId ?? '')}`
+						: `list:${String(params.listId ?? '')}`;
+				setFailedSourceKeys((prev) => (prev.has(missingKey) ? prev : new Set([...prev, missingKey])));
+				return [];
+			}
+			throw err;
+		}
+	}, [setFailedSourceKeys]);
+
+	const filterFetchedItems = useCallback((items: Misskey.entities.Note[]): Misskey.entities.Note[] => {
+		const { feed: activeFeed, currentUserId: myId, signedIn: isSignedIn } = liveRef.current;
+		const visible = items.filter((note) => !isPakkiTimelineHiddenDirectMessage(note, activeFeed.kind, myId, isSignedIn));
+		if (visible.length > 0) ingestPakkiNotes(visible);
+		return visible;
+	}, []);
+
+	const [initial, setInitial] = useState(() => {
+		const saved = savedFeeds?.get(reloadKey) ?? null;
+		if (!saved || (saved.cacheVersion != null && saved.cacheVersion !== cacheVersion)) return null;
+		const restore = (items: Misskey.entities.Note[]) => items.map(item => getPakkiNote(item.id) ?? item);
+		// Only restore the pagination cursor when returning to the same reading position.
+		if (saved.history !== historyKey()) {
+			return { preview: visiblePageItems(restore(saved.page.items.slice(0, FIRST_FETCH_LIMIT))) };
+		}
+		if (!active) {
+			const seen = new Set<string>();
+			const merged: Misskey.entities.Note[] = [];
+			for (const note of restore([...saved.page.aheadQueueItems, ...saved.page.items])) {
+				if (seen.has(note.id)) continue;
+				seen.add(note.id);
+				merged.push(note);
+			}
+			const trimmed = merged.length > MAX_ITEMS;
+			return {
+				list: null,
+				expandedThreads: saved.expandedThreads,
+				resume: {
+					items: trimmed ? merged.slice(0, MAX_ITEMS) : merged,
+					aheadQueueItems: [],
+					canFetchOlder: saved.page.canFetchOlder || trimmed,
+					canFetchNewer: saved.page.canFetchNewer,
+				},
+			};
+		}
+		return {
+			list: saved.list,
+			expandedThreads: saved.expandedThreads,
+			resume: {
+				...saved.page,
+				items: restore(saved.page.items),
+				aheadQueueItems: restore(saved.page.aheadQueueItems),
+			},
+		};
+	});
+	const listSnapshot = useRef(initial?.list ?? null);
+	const expandedThreads = useMemo(() => initial?.expandedThreads ?? new Set<string>(), [reloadKey]);
+	const returning = useRef(Boolean(active && initial?.resume));
+	const paginator = usePakkiPaginator<Misskey.entities.Note>({
+		endpoint: feed.endpoint,
+		params: feed.apiParams,
+		enabled: feed.enabled,
+		resume: initial?.resume,
+		reloadKey,
+		fetcher: paginatorFetcher,
+		onItemsFetched: filterFetchedItems,
+		onInit: handlePaginatorInit,
+	});
+	const paginatorRef = useRef(paginator);
+	paginatorRef.current = paginator;
+	const preview = paginator.fetching ? initial?.preview : null;
+
+	useEffect(() => {
+		if (initial && !paginator.fetching) setInitial(null);
+	}, [initial, paginator.fetching]);
+
+	useLayoutEffect(() => {
+		if (!active) return;
+		reloadActive.current = paginator.reload;
+		return () => { reloadActive.current = null; };
+	}, [active, paginator.reload, reloadActive]);
+
+	useLayoutEffect(() => {
+		if (!savedFeeds) return;
+		const history = historyKey();
+		savedFeeds.delete(reloadKey);
+		return () => {
+			const { items, aheadQueueItems, canFetchOlder, canFetchNewer, fetching, error } = paginatorRef.current;
+			if (syncedCacheVersionRef.current !== getPakkiTimelineCacheVersion() || fetching || error || !items.length) return;
+			savedFeeds.set(reloadKey, {
+				history, cacheVersion: syncedCacheVersionRef.current, list: listSnapshot.current, expandedThreads,
+				page: { items, aheadQueueItems, canFetchOlder, canFetchNewer },
+			});
+			while (savedFeeds.size > MAX_SAVED_TIMELINE_FEEDS) {
+				const oldest = savedFeeds.keys().next().value;
+				if (oldest === undefined) break;
+				savedFeeds.delete(oldest);
+			}
+		};
+	}, [expandedThreads, reloadKey, savedFeeds]);
+
+	const isCacheStale = syncedCacheVersion < cacheVersion;
+
+	useEffect(() => {
+		if (paginator.fetching) return;
+		onReady(feed.key, true);
+		return () => onReady(feed.key, false);
+	}, [feed.key, onReady, paginator.fetching]);
+
+	const timelineContainerRef = useRef<HTMLDivElement | null>(null);
+	const [postedId, setPostedId] = useState<string>();
+	const { paused, atTop, recover, syncing, show } = usePakkiTimelineRecovery(
+		timelineContainerRef, paginatorRef, active && feed.enabled, realtimeMode, reloadKey, snapshotAnimation,
+	);
+
+	const catchUp = useCallback((keepPosition = false) => {
+		const cur = paginatorRef.current;
+		if (cur.error) {
+			void cur.reload();
+		} else if (!cur.fetching) {
+			void cur.fetchNewer({
+				catchUp: true,
+				toQueue: () => keepPosition || !liveRef.current.active || !atTop() || paused(),
+				trim: true,
+			});
+		}
+	}, [atTop, paused]);
+
+	useEffect(() => {
+		if (!active || !feed.enabled) return;
+		if (syncedCacheVersionRef.current < getPakkiTimelineCacheVersion()) {
+			returning.current = false;
+			return;
+		}
+		catchUp(returning.current);
+		returning.current = false;
+	}, [active, catchUp, feed.enabled]);
+
+	useEffect(() => {
+		if (!active || !feed.enabled) return;
+		if (syncedCacheVersionRef.current >= cacheVersion) return;
+		if (requestedCacheVersionRef.current >= cacheVersion && paginatorRef.current.fetching) return;
+		requestedCacheVersionRef.current = cacheVersion;
+		setInitial(null);
+		void paginatorRef.current.reload();
+	}, [active, cacheVersion, feed.enabled, reloadKey]);
+
+	useEffect(() => {
+		if (!active || !feed.enabled) return undefined;
+		if (!realtimeMode) {
+			const timerId = window.setInterval(() => {
+				void paginatorRef.current.fetchNewer({
+					toQueue: () => !liveRef.current.active || !atTop() || paused(),
+					trim: true,
+				});
+			}, resolvePollingIntervalMs(pollingInterval));
+			return () => window.clearInterval(timerId);
+		}
+
+		const connection = connectPakkiChannel(feed.channel, JSON.parse(channelParamsKey) as Record<string, unknown>);
+		const onStreamNote = (payload: unknown) => {
+			if (!payload || typeof payload !== 'object') return;
+			const note = visiblePakkiNote(payload as Misskey.entities.Note);
+			if (!note || typeof note.id !== 'string') return;
+			const { feed: activeFeed, currentUserId: myId, bridge: activeBridge, signedIn: isSignedIn } = liveRef.current;
+			if (isPakkiTimelineHiddenDirectMessage(note, activeFeed.kind, myId, isSignedIn)) return;
+			if (!passesPakkiTimelineStreamFilter(note, activeFeed.kind, myId, activeFeed.filter)) return;
+
+			const cur = paginatorRef.current;
+			if (cur.items.some((x) => x.id === note.id) || cur.aheadQueueItems.some((x) => x.id === note.id)) return;
+			ingestPakkiNotes([note]);
+			if (atTop() && !paused() && !cur.aheadQueueCount) {
+				cur.prepend(note);
+			} else {
+				cur.enqueue(note);
+			}
+			activeBridge?.actions.playSfx?.(myId && note.userId === myId ? 'noteMy' : 'note');
+		};
+
+		connection.on('note', onStreamNote);
+		return () => {
+			connection.off('note', onStreamNote);
+			connection.dispose();
+		};
+	}, [active, channelParamsKey, feed.channel, feed.enabled, realtimeMode, atTop, paused, pollingInterval]);
+
+	const subscribeGlobalEvent = bridge?.actions.subscribeGlobalEvent;
+	useEffect(() => {
+		if (!subscribeGlobalEvent) return undefined;
+		let disposed = false;
+		const insertPostedNote = (note: Misskey.entities.Note) => {
+			if (disposed) return;
+			const { feed: activeFeed, currentUserId: myId, signedIn: isSignedIn } = liveRef.current;
+			if (!matchesPakkiNotePostedForFeed(note, activeFeed, myId, isSignedIn)) return;
+			const cur = paginatorRef.current;
+			if (cur.aheadQueueItems.some((x) => x.id === note.id)) return;
+			const alreadyVisible = cur.items.some((x) => x.id === note.id);
+			const showNow = liveRef.current.active && !paused() && !cur.aheadQueueCount && atTop();
+			if (showNow && note.userId === myId && (!alreadyVisible || cur.items[0]?.id === note.id)) {
+				setPostedId(note.id);
+			}
+			if (alreadyVisible) return;
+			ingestPakkiNotes([note]);
+			if (showNow) cur.prepend(note);
+			else cur.enqueue(note);
+		};
+		const unsubs = [
+			subscribeGlobalEvent('notePosted', (payload) => {
+				const note = visiblePakkiNote(payload);
+				if (!note) return;
+				const { feed: activeFeed } = liveRef.current;
+				if (
+					activeFeed.kind !== 'channel'
+					&& note.channelId != null
+					&& note.visibility === 'public'
+					&& getPakkiChannelMuted(note.channelId) === undefined
+				) {
+					void resolveChannelMutedStatus(note.channelId).then((muted) => {
+						if (muted === false) insertPostedNote(note);
+					});
+					return;
+				}
+				insertPostedNote(note);
+			}),
+			subscribeGlobalEvent('noteUpdated', (payload) => {
+				const note = visiblePakkiNote(payload);
+				if (!note) return;
+				ingestPakkiNotes([note]);
+				paginatorRef.current.updateItem(note.id, () => note);
+			}),
+			subscribeGlobalEvent('reloadTimeline', (reason) => {
+				if (!liveRef.current.active) return;
+				if (reason === 'reconnect') {
+					if (liveRef.current.feed.enabled) recover();
+					return;
+				}
+				setFailedSourceKeys((prev) => (prev.size > 0 ? new Set() : prev));
+				void paginatorRef.current.reload();
+			}),
+			subscribeGlobalEvent('noteRemovedFromAntenna', (payload) => {
+				const { feed: activeFeed } = liveRef.current;
+				if (payload && activeFeed.kind === 'antenna' && activeFeed.antennaId === payload.antennaId) {
+					paginatorRef.current.removeItem(payload.noteId);
+				}
+			}),
+		];
+		return () => {
+			disposed = true;
+			for (const unsub of unsubs) unsub();
+		};
+	}, [recover, atTop, paused, setFailedSourceKeys, subscribeGlobalEvent]);
+
+	const timelineNoteCtx = useMemo<PakkiNoteContextValue>(() => ({
+		...parentNoteCtx,
+		inTimeline: true,
+		expandedThreads,
+		timelineWithSensitive: feed.filter.withSensitive,
+		inChannelId: feed.kind === 'channel' ? (feed.channelId ?? null) : null,
+	}), [expandedThreads, feed.channelId, feed.filter.withSensitive, feed.kind, parentNoteCtx]);
+
+	const showingPreview = !isCacheStale && Boolean(preview?.length);
+	const displayedPaginator = isCacheStale && !paginator.error
+		? { ...paginator, items: [], aheadQueueItems: [], aheadQueueCount: 0, fetching: true }
+		: showingPreview && preview
+			? { ...paginator, items: preview, fetching: false }
+			: paginator;
+
+	const showHomeEmptyActions = Boolean(signedIn && feed.kind === 'home' && !displayedPaginator.fetching && !displayedPaginator.error && displayedPaginator.items.length === 0);
+
+	return h('div', {
+		ref: timelineContainerRef,
+		className: cx('_spacer', styles.spacer, !isManagedTimeline && styles.spacerWithHeader),
+		'data-pakki-timeline-spacer': 'true',
+	},
+	!feed.enabled
+		? h(PakkiResult, { type: 'empty', emptyIcon: 'notes', text: pakkiI18n.ts.noNotes })
+		: h('div', { className: styles.feedContainer },
+			visible && !displayedPaginator.fetching && !displayedPaginator.error && h(PakkiTimelineQueue, {
+				count: displayedPaginator.aheadQueueCount, syncing, show, managed: isManagedTimeline,
+			}),
+			h(PakkiNoteProvider, { value: timelineNoteCtx },
+				h(PakkiNotesTimeline, {
+					key: `${feed.key}|${feed.filter.withSensitive ? 1 : 0}`,
+					paginator: displayedPaginator,
+					listSnapshot: savedFeeds ? listSnapshot : undefined,
+					live: active,
+					postedId,
+					withControl: false,
+					suspended: !visible,
+					disableMotion: showingPreview,
+					forceDisableInfiniteScroll: !active,
+					emptyText: signedIn && feed.kind === 'home' ? pakkiI18n.ts._signup.homeTimelineEmptyHint : pakkiI18n.ts.noNotes,
+				}),
+			),
+			visible && showHomeEmptyActions && h('div', { className: cx('_buttonsCenter', styles.emptyHomeActions) },
+				ltlAvailable && h(PakkiButton, {
+					rounded: true,
+					primary: true,
+					gradate: true,
+					onClick: () => handleSelectTimelineSrc('local'),
+				}, pakkiI18n.ts._signup.viewLocalTimeline),
+				h(PakkiButton, { type: 'routerLink', rounded: true, to: '/explore' }, pakkiI18n.ts.explore),
+			),
+		),
+	);
+}

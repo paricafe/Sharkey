@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export const unicodeEmojiCategories = ['face', 'people', 'animals_and_nature', 'food_and_drink', 'activity', 'travel_and_places', 'objects', 'symbols', 'flags'] as const;
+export const unicodeEmojiCategories = ['people', 'animals_and_nature', 'food_and_drink', 'activity', 'travel_and_places', 'objects', 'symbols', 'flags'] as const;
 
 export type UnicodeEmojiDef = {
 	name: string;
@@ -11,7 +11,6 @@ export type UnicodeEmojiDef = {
 	category: typeof unicodeEmojiCategories[number];
 };
 
-// initial converted from https://github.com/muan/emojilib/commit/242fe68be86ed6536843b83f7e32f376468b38fb
 import _emojilist from './emojilist.json' with { type: 'json' };
 
 export const emojilist: UnicodeEmojiDef[] = _emojilist.map(x => ({
@@ -20,50 +19,78 @@ export const emojilist: UnicodeEmojiDef[] = _emojilist.map(x => ({
 	category: unicodeEmojiCategories[x[2] as number],
 }));
 
-const unicodeEmojisMap = new Map<string, UnicodeEmojiDef>(
-	emojilist.map(x => [x.char, x]),
-);
-
+const _emojiLookupMap = new Map<string, UnicodeEmojiDef>();
+const _emojiByName = new Map<string, UnicodeEmojiDef>();
 const _indexByChar = new Map<string, number>();
 const _charGroupByCategory = new Map<string, string[]>();
+
 for (let i = 0; i < emojilist.length; i++) {
 	const emo = emojilist[i];
+	_emojiLookupMap.set(emo.char, emo);
+	if (!_emojiByName.has(emo.name)) {
+		_emojiByName.set(emo.name, emo);
+	}
 	_indexByChar.set(emo.char, i);
 
-	if (_charGroupByCategory.has(emo.category)) {
-		_charGroupByCategory.get(emo.category)?.push(emo.char);
+	const catList = _charGroupByCategory.get(emo.category);
+	if (catList !== undefined) {
+		catList.push(emo.char);
 	} else {
 		_charGroupByCategory.set(emo.category, [emo.char]);
 	}
 }
 
-export const emojiCharByCategory = _charGroupByCategory;
-
-export function getUnicodeEmoji(char: string): UnicodeEmojiDef | string {
-	// Colorize it because emojilist.json assumes that
-	return unicodeEmojisMap.get(colorizeEmoji(char))
-		// カラースタイル絵文字がjsonに無い場合はテキストスタイル絵文字にフォールバックする
-		?? unicodeEmojisMap.get(char)
-		// それでも見つからない場合はそのまま返す（絵文字情報がjsonに無い場合、このフォールバックが無いとレンダリングに失敗する）
-		?? char;
-}
-
-export function getEmojiName(char: string): string {
-	// Colorize it because emojilist.json assumes that
-	const idx = _indexByChar.get(colorizeEmoji(char)) ?? _indexByChar.get(char);
-	if (idx === undefined) {
-		// 絵文字情報がjsonに無い場合は名前の取得が出来ないのでそのまま返すしか無い
-		return char;
-	} else {
-		return emojilist[idx].name;
+for (let i = 0; i < emojilist.length; i++) {
+	const emo = emojilist[i];
+	if (!emo.char.includes('\uFE0F')) continue;
+	const cps = Array.from(emo.char);
+	if (cps.length >= 2 && cps[1] === '\uFE0F') {
+		let hasOtherFe0f = false;
+		for (let j = 2; j < cps.length; j++) {
+			if (cps[j] === '\uFE0F') {
+				hasOtherFe0f = true;
+				break;
+			}
+		}
+		if (!hasOtherFe0f) {
+			const uncolorized = cps[0] + cps.slice(2).join('');
+			_emojiLookupMap.set(uncolorized, emo);
+			_indexByChar.set(uncolorized, i);
+		}
+	} else if (cps.length === 1 && cps[0] === '\uFE0F') {
+		_emojiLookupMap.set('', emo);
+		_indexByChar.set('', i);
 	}
 }
 
-/**
- * テキストスタイル絵文字（U+260Eなどの1文字で表現される絵文字）をカラースタイル絵文字に変換します（VS16:U+FE0Fを付与）。
- */
+export const emojiCharByCategory = _charGroupByCategory;
+
+export function getUnicodeEmojiByName(name: string): UnicodeEmojiDef | null {
+	return _emojiByName.get(name) ?? null;
+}
+
+export function getUnicodeEmojiOrNull(char: string): UnicodeEmojiDef | null {
+	return _emojiLookupMap.get(char) ?? _emojiLookupMap.get(colorizeEmoji(char)) ?? null;
+}
+
+export function getUnicodeEmoji(char: string): UnicodeEmojiDef | string {
+	return getUnicodeEmojiOrNull(char) ?? char;
+}
+
+export function isSupportedEmoji(char: string): boolean {
+	return _emojiLookupMap.has(char) || _emojiLookupMap.has(colorizeEmoji(char));
+}
+
+export function getEmojiName(char: string): string {
+	const idx = _indexByChar.get(char) ?? _indexByChar.get(colorizeEmoji(char));
+	return idx === undefined ? char : emojilist[idx].name;
+}
+
 export function colorizeEmoji(char: string) {
-	return char.length === 1 ? `${char}\uFE0F` : char;
+	const cp0 = char.codePointAt(0);
+	if (cp0 === undefined) return char;
+	const nextIdx = cp0 > 0xffff ? 2 : 1;
+	return nextIdx === char.length ? `${char}\uFE0F` : char;
 }
 
 export interface CustomEmojiFolderTree {

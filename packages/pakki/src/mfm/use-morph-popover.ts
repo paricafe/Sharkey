@@ -1,0 +1,536 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useOptionalPakkiBridge } from '../core/host-context.js';
+import {
+	PAKKI_SPRINGS,
+	clamp,
+	createScrollAnchorTracker,
+	lerp,
+	runPakkiSpring,
+	shouldAnimatePakki,
+} from '../core/pakki-motion.js';
+import { acquirePakkiPopover, claimPakkiZIndex } from '../overlays/overlay-stack.js';
+import { usePakkiMfmContext } from './mfm-context.js';
+import {
+	applyPopoverDomBox,
+	computeClockwiseAvatarFanTransform,
+	computeLiveTargetBox,
+	computeMorphTargetBox,
+	computeSharedLeftAlignedTransform,
+	computeSharedSlotTransform,
+	measurePopoverSafeArea,
+	readFixedContainingBlockOrigin,
+	resetPopoverDom,
+	resolveMorphPortalHost,
+	toRelativeSlot,
+} from './morph-popover-portal.js';
+import type {
+	PakkiAnchorRect,
+	PakkiMotionHandle,
+	PakkiScrollAnchorTracker,
+	PakkiSpringConfig,
+} from '../core/pakki-motion.js';
+import type { RefObject } from 'react';
+import type { MorphRectBox, PopoverSafeArea, RelativeSlotRect } from './morph-popover-portal.js';
+
+export {
+	computeClockwiseAvatarFanTransform,
+	computeSharedLeftAlignedTransform,
+	computeSharedSlotTransform,
+	toRelativeSlot,
+};
+export type { MorphRectBox, RelativeSlotRect };
+
+export type MorphPhase = 'closed' | 'measuring' | 'opening' | 'open' | 'closing';
+
+export type MorphFramePayload = {
+	progress: number;
+	rawProgress: number;
+	phase: MorphPhase;
+	anchorBox: MorphRectBox;
+	curBox: MorphRectBox;
+	contentBox: MorphRectBox;
+	targetBox: MorphRectBox;
+};
+
+export type UseMorphPopoverOptions = {
+	anchorEl: RefObject<HTMLElement | null>;
+	popoverEl: RefObject<HTMLDivElement | null>;
+	surfaceEl?: RefObject<HTMLDivElement | null>;
+	clipEl?: RefObject<HTMLDivElement | null>;
+	borderEl?: RefObject<HTMLDivElement | null>;
+	innerEl: RefObject<HTMLDivElement | null>;
+	minWidth?: number;
+	maxWidth?: number;
+	maxHeight?: number;
+	viewportPadding?: number;
+	startRadiusPx?: number;
+	borderRadiusPx?: number;
+	openSpring?: PakkiSpringConfig;
+	closeSpring?: PakkiSpringConfig;
+	onBeforeOpen?: () => void;
+	onBeforeMeasure?: () => void;
+	onAfterMeasure?: (ctx: { anchorBox: MorphRectBox; targetBox: MorphRectBox }) => void;
+	onBeforeCollapse?: (ctx: { anchorBox: MorphRectBox; targetBox: MorphRectBox }) => void;
+	onFrame?: (frame: MorphFramePayload) => void;
+};
+
+const OPEN_SCROLL_GRACE_MS = 80;
+const SCROLL_TRIGGER_THRESHOLD_PX = 3;
+const ZERO_BOX: MorphRectBox = { left: 0, top: 0, width: 0, height: 0 };
+
+function isUsableRect(rect: PakkiAnchorRect | null): rect is PakkiAnchorRect {
+	return rect != null && rect.width > 0 && rect.height > 0;
+}
+
+export function useMorphPopover(options: UseMorphPopoverOptions) {
+	const bridge = useOptionalPakkiBridge();
+	const mfmCtx = usePakkiMfmContext();
+
+	const minWidthOpt = options.minWidth ?? 210;
+	const maxWidthOpt = options.maxWidth ?? 360;
+	const maxHeightOpt = options.maxHeight ?? 320;
+	const padding = options.viewportPadding ?? 8;
+	const openSpring = options.openSpring ?? PAKKI_SPRINGS.morphOpen;
+	const closeSpring = options.closeSpring ?? PAKKI_SPRINGS.morphClose;
+	const isAnimated = useCallback(
+		() => (bridge?.getSnapshot().animation ?? true) && shouldAnimatePakki(),
+		[bridge],
+	);
+
+	const [isOpen, setIsOpen] = useState(false);
+	const [phase, setPhase] = useState<MorphPhase>('closed');
+	const [zIndex, setZIndex] = useState(2_000_000);
+	const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+
+	const isOpenRef = useRef(isOpen);
+	const phaseRef = useRef(phase);
+	isOpenRef.current = isOpen;
+	phaseRef.current = phase;
+
+	const optionsRef = useRef(options);
+	optionsRef.current = options;
+
+	const activeMotionRef = useRef<PakkiMotionHandle | null>(null);
+	const detachRef = useRef<(() => void) | null>(null);
+	const openBaseRef = useRef<MorphRectBox | null>(null);
+	const targetRadiusRef = useRef(0);
+	const anchorOffsetRef = useRef({ x: 0, y: 0 });
+	const openedAtMsRef = useRef(0);
+	const anchorTrackerRef = useRef<PakkiScrollAnchorTracker | null>(null);
+	const portalContainingBlockRef = useRef<HTMLElement | null>(null);
+	const safeBoundsRef = useRef<PopoverSafeArea>({ top: padding, bottom: 9999, left: padding, right: 9999, isInsideModal: false, fabRect: null });
+	const liveStateRef = useRef<{ box: MorphRectBox; targetBox: MorphRectBox; progress: number }>({
+		box: ZERO_BOX,
+		targetBox: ZERO_BOX,
+		progress: 0,
+	});
+	const runGenRef = useRef(0);
+	const collapseRef = useRef<() => void>(() => {});
+
+	const cancelMotion = useCallback(() => {
+		if (activeMotionRef.current) {
+			activeMotionRef.current.cancel();
+			activeMotionRef.current = null;
+		}
+	}, []);
+
+	const applyTriggerFade = useCallback((curPhase: MorphPhase) => {
+		const trigger = optionsRef.current.anchorEl.current;
+		if (!trigger) return;
+		if (curPhase === 'closed' || curPhase === 'measuring') {
+			trigger.style.opacity = '';
+			trigger.style.pointerEvents = '';
+			return;
+		}
+		trigger.style.opacity = '0';
+		trigger.style.pointerEvents = 'none';
+	}, []);
+
+	const writeBoxFrame = useCallback((
+		curBox: MorphRectBox,
+		anchorBox: MorphRectBox,
+		targetBox: MorphRectBox,
+		progress: number,
+		rawProgress: number,
+		curPhase: MorphPhase,
+	) => {
+		liveStateRef.current = { box: curBox, targetBox, progress };
+		const radiusPx = targetRadiusRef.current;
+		const startR = optionsRef.current.startRadiusPx ?? Math.min(radiusPx, Math.max(6, anchorBox.height / 2));
+		const curR = lerp(startR, radiusPx, clamp(progress, 0, 1));
+		const cbOrigin = readFixedContainingBlockOrigin(portalContainingBlockRef.current);
+		const contentBox = applyPopoverDomBox({
+			popEl: optionsRef.current.popoverEl.current,
+			surfaceEl: optionsRef.current.surfaceEl?.current,
+			clipEl: optionsRef.current.clipEl?.current,
+			borderEl: optionsRef.current.borderEl?.current,
+			curBox,
+			targetBox,
+			curRadiusPx: curR,
+			targetRadiusPx: radiusPx,
+			pointerEvents: curPhase === 'open' ? 'auto' : 'none',
+			cbOrigin,
+			clearClip: curPhase === 'open',
+		});
+		applyTriggerFade(curPhase);
+		optionsRef.current.onFrame?.({
+			progress,
+			rawProgress,
+			phase: curPhase,
+			anchorBox,
+			curBox,
+			contentBox,
+			targetBox,
+		});
+	}, [applyTriggerFade]);
+
+	const detachListeners = useCallback(() => {
+		detachRef.current?.();
+		detachRef.current = null;
+	}, []);
+
+	const finishClose = useCallback(() => {
+		if (!isOpenRef.current && phaseRef.current === 'closed' && !activeMotionRef.current && !detachRef.current) {
+			return;
+		}
+		const popover = optionsRef.current.popoverEl.current;
+		runGenRef.current++;
+		cancelMotion();
+		detachListeners();
+		openBaseRef.current = null;
+		anchorTrackerRef.current = null;
+		portalContainingBlockRef.current = null;
+		liveStateRef.current = { box: ZERO_BOX, targetBox: ZERO_BOX, progress: 0 };
+		isOpenRef.current = false;
+		phaseRef.current = 'closed';
+		// The portal may stay mounted for one more paint after the anchor is restored.
+		if (popover) {
+			popover.style.opacity = '0';
+			popover.style.pointerEvents = 'none';
+		}
+		applyTriggerFade('closed');
+		setIsOpen(false);
+		setPhase('closed');
+		setPortalHost(null);
+		optionsRef.current.onFrame?.({
+			progress: 0,
+			rawProgress: 0,
+			phase: 'closed',
+			anchorBox: ZERO_BOX,
+			curBox: ZERO_BOX,
+			contentBox: ZERO_BOX,
+			targetBox: ZERO_BOX,
+		});
+	}, [applyTriggerFade, cancelMotion, detachListeners]);
+
+	const closeImmediate = useCallback(() => {
+		finishClose();
+	}, [finishClose]);
+
+	const measureTargetBox = useCallback((startRect: PakkiAnchorRect): { box: MorphRectBox; maxHeight: number } => {
+		const safe = measurePopoverSafeArea(optionsRef.current.anchorEl.current, padding);
+		safeBoundsRef.current = safe;
+		return computeMorphTargetBox({
+			startRect,
+			innerEl: optionsRef.current.innerEl.current,
+			safe,
+			viewportWidth: window.innerWidth,
+			padding,
+			minWidth: minWidthOpt,
+			maxWidth: maxWidthOpt,
+			maxHeight: maxHeightOpt,
+		});
+	}, [maxHeightOpt, maxWidthOpt, minWidthOpt, padding]);
+
+	const computeLiveBox = useCallback((anchor: PakkiAnchorRect, base: MorphRectBox): MorphRectBox => (
+		computeLiveTargetBox({
+			anchor,
+			offset: anchorOffsetRef.current,
+			base,
+			safe: safeBoundsRef.current,
+			viewportWidth: window.innerWidth,
+			padding,
+		})
+	), [padding]);
+
+	const collapse = useCallback(() => {
+		if (!isOpenRef.current || phaseRef.current === 'closing') return;
+		const token = ++runGenRef.current;
+		const wasOpen = phaseRef.current === 'open';
+		cancelMotion();
+		detachListeners();
+
+		const tracker = anchorTrackerRef.current ?? createScrollAnchorTracker(optionsRef.current.anchorEl.current);
+		const collapseStartAnchor = tracker.sampleRect();
+		if (!isAnimated() || !openBaseRef.current || !isUsableRect(collapseStartAnchor) || liveStateRef.current.progress <= 0) {
+			finishClose();
+			return;
+		}
+
+		safeBoundsRef.current = measurePopoverSafeArea(optionsRef.current.anchorEl.current, padding);
+		const startSnapshot = {
+			box: { ...liveStateRef.current.box },
+			targetBox: { ...liveStateRef.current.targetBox },
+			progress: liveStateRef.current.progress,
+		};
+		if (wasOpen) {
+			optionsRef.current.onBeforeCollapse?.({
+				anchorBox: collapseStartAnchor,
+				targetBox: startSnapshot.targetBox,
+			});
+		}
+
+		const startRelX = startSnapshot.box.left - collapseStartAnchor.left;
+		const startRelY = startSnapshot.box.top - collapseStartAnchor.top;
+		const targetRelX = startSnapshot.targetBox.left - collapseStartAnchor.left;
+		const targetRelY = startSnapshot.targetBox.top - collapseStartAnchor.top;
+
+		phaseRef.current = 'closing';
+		setPhase('closing');
+		if (optionsRef.current.popoverEl.current) {
+			optionsRef.current.popoverEl.current.style.pointerEvents = 'none';
+		}
+
+		activeMotionRef.current = runPakkiSpring({
+			from: startSnapshot.progress,
+			to: 0,
+			config: closeSpring,
+			onUpdate: (val) => {
+				if (token !== runGenRef.current || phaseRef.current !== 'closing' || !openBaseRef.current) {
+					cancelMotion();
+					return;
+				}
+				const curAnchor = tracker.sampleRect();
+				if (!isUsableRect(curAnchor)) {
+					finishClose();
+					return;
+				}
+
+				const curProgress = clamp(val, 0, startSnapshot.progress);
+				const sClamp = 1 - curProgress / startSnapshot.progress;
+				const curX = curAnchor.left + startRelX * (1 - sClamp);
+				const curY = curAnchor.top + startRelY * (1 - sClamp);
+				const curW = Math.max(1, lerp(startSnapshot.box.width, curAnchor.width, sClamp));
+				const curH = Math.max(1, lerp(startSnapshot.box.height, curAnchor.height, sClamp));
+				const targetNow: MorphRectBox = {
+					left: curAnchor.left + targetRelX,
+					top: curAnchor.top + targetRelY,
+					width: startSnapshot.targetBox.width,
+					height: startSnapshot.targetBox.height,
+				};
+
+				writeBoxFrame(
+					{ left: curX, top: curY, width: curW, height: curH },
+					curAnchor,
+					targetNow,
+					curProgress,
+					curProgress,
+					'closing',
+				);
+			},
+			onComplete: () => {
+				if (token === runGenRef.current) {
+					finishClose();
+				}
+			},
+		});
+	}, [cancelMotion, closeSpring, detachListeners, finishClose, isAnimated, padding, writeBoxFrame]);
+
+	collapseRef.current = collapse;
+
+	const attachListeners = useCallback(() => {
+		if (typeof window === 'undefined') return;
+		detachListeners();
+		const popover = optionsRef.current.popoverEl.current;
+		if (!popover) return;
+		const release = acquirePakkiPopover(popover, () => collapseRef.current(), optionsRef.current.anchorEl.current);
+		const onOutsideScroll = (ev: Event) => {
+			if (!isOpenRef.current || phaseRef.current === 'measuring' || phaseRef.current === 'closing') return;
+			const target = ev.target;
+			if (target instanceof Node && optionsRef.current.popoverEl.current?.contains(target)) return;
+			if (window.performance.now() - openedAtMsRef.current < OPEN_SCROLL_GRACE_MS) return;
+			if ((anchorTrackerRef.current?.getMaxScrollDelta() ?? 0) < SCROLL_TRIGGER_THRESHOLD_PX) return;
+			collapseRef.current();
+		};
+		window.addEventListener('scroll', onOutsideScroll, true);
+		window.addEventListener('resize', closeImmediate);
+		const unsubs = [
+			release,
+			() => window.removeEventListener('scroll', onOutsideScroll, true),
+			() => window.removeEventListener('resize', closeImmediate),
+		];
+		if (mfmCtx?.subscribeRouteChange) {
+			unsubs.push(mfmCtx.subscribeRouteChange(closeImmediate));
+		}
+		if (bridge) {
+			let prevPath = bridge.getSnapshot().fullPath;
+			unsubs.push(bridge.subscribe(() => {
+				const nextPath = bridge.getSnapshot().fullPath;
+				if (nextPath !== prevPath) {
+					prevPath = nextPath;
+					closeImmediate();
+				}
+			}));
+		}
+		detachRef.current = () => {
+			for (const unsub of unsubs) unsub();
+		};
+	}, [bridge, closeImmediate, detachListeners, mfmCtx]);
+
+	const open = useCallback((): boolean => {
+		if (isOpenRef.current && phaseRef.current !== 'closing') {
+			collapse();
+			return false;
+		}
+		const anchor = optionsRef.current.anchorEl.current;
+		if (!anchor || typeof window === 'undefined') return false;
+		const tracker = createScrollAnchorTracker(anchor);
+		const startRect = tracker.sampleRect();
+		if (!isUsableRect(startRect)) return false;
+
+		optionsRef.current.onBeforeOpen?.();
+		runGenRef.current++;
+		cancelMotion();
+
+		const portal = resolveMorphPortalHost(anchor, () => claimPakkiZIndex('middle'));
+		portalContainingBlockRef.current = portal.containingBlock;
+		anchorTrackerRef.current = tracker;
+		openedAtMsRef.current = window.performance.now();
+		setPortalHost(portal.host);
+		setZIndex(portal.zIndex);
+		phaseRef.current = 'measuring';
+		isOpenRef.current = true;
+		setPhase('measuring');
+		setIsOpen(true);
+		return true;
+	}, [cancelMotion, collapse]);
+
+	useLayoutEffect(() => {
+		if (!isOpen || phase !== 'measuring' || typeof window === 'undefined') return;
+		const token = runGenRef.current;
+		const tracker = anchorTrackerRef.current;
+		if (!tracker) {
+			finishClose();
+			return;
+		}
+		const liveStart = tracker.sampleRect();
+		if (!isUsableRect(liveStart)) {
+			finishClose();
+			return;
+		}
+
+		attachListeners();
+		const popEl = optionsRef.current.popoverEl.current;
+		const inner = optionsRef.current.innerEl.current;
+		const surface = optionsRef.current.surfaceEl?.current;
+		const clip = optionsRef.current.clipEl?.current;
+		const border = optionsRef.current.borderEl?.current;
+		resetPopoverDom(popEl, inner, surface, clip, border);
+		optionsRef.current.onBeforeMeasure?.();
+		const measuredRes = measureTargetBox(liveStart);
+		const radiusPx = optionsRef.current.borderRadiusPx ?? (popEl ? Number.parseFloat(window.getComputedStyle(popEl).borderTopLeftRadius) || 0 : 0);
+		targetRadiusRef.current = radiusPx;
+		const measured = measuredRes.box;
+		openBaseRef.current = measured;
+		anchorOffsetRef.current = {
+			x: measured.left - liveStart.left,
+			y: measured.top - liveStart.top,
+		};
+
+		if (inner) {
+			inner.style.width = `${measured.width}px`;
+			inner.style.maxHeight = `${measuredRes.maxHeight}px`;
+		}
+		const cbOrigin = readFixedContainingBlockOrigin(portalContainingBlockRef.current);
+		applyPopoverDomBox({
+			popEl,
+			surfaceEl: surface,
+			clipEl: clip,
+			borderEl: border,
+			curBox: measured,
+			targetBox: measured,
+			curRadiusPx: radiusPx,
+			targetRadiusPx: radiusPx,
+			pointerEvents: 'none',
+			cbOrigin,
+			clearClip: true,
+		});
+		optionsRef.current.onAfterMeasure?.({ anchorBox: liveStart, targetBox: measured });
+
+		if (!isAnimated()) {
+			phaseRef.current = 'open';
+			setPhase('open');
+			writeBoxFrame(measured, liveStart, measured, 1, 1, 'open');
+			return;
+		}
+
+		phaseRef.current = 'opening';
+		setPhase('opening');
+		writeBoxFrame(liveStart, liveStart, measured, 0, 0, 'opening');
+
+		activeMotionRef.current = runPakkiSpring({
+			from: 0,
+			to: 1,
+			velocity: 0,
+			config: openSpring,
+			onUpdate: (val) => {
+				if (token !== runGenRef.current || phaseRef.current !== 'opening' || !openBaseRef.current) {
+					cancelMotion();
+					return;
+				}
+				const curAnchor = tracker.sampleRect();
+				if (!isUsableRect(curAnchor)) {
+					finishClose();
+					return;
+				}
+
+				const pClamp = clamp(val, 0, 1);
+				const targetBox = computeLiveBox(curAnchor, openBaseRef.current);
+				const curX = lerp(curAnchor.left, targetBox.left, pClamp);
+				const curY = lerp(curAnchor.top, targetBox.top, pClamp);
+				const curW = Math.max(1, lerp(curAnchor.width, openBaseRef.current.width, pClamp));
+				const curH = Math.max(1, lerp(curAnchor.height, openBaseRef.current.height, pClamp));
+
+				writeBoxFrame(
+					{ left: curX, top: curY, width: curW, height: curH },
+					curAnchor,
+					targetBox,
+					pClamp,
+					pClamp,
+					'opening',
+				);
+			},
+			onComplete: () => {
+				if (token !== runGenRef.current || !openBaseRef.current) return;
+				const curAnchor = tracker.sampleRect();
+				if (!isUsableRect(curAnchor)) {
+					finishClose();
+					return;
+				}
+				const targetBox = computeLiveBox(curAnchor, openBaseRef.current);
+				phaseRef.current = 'open';
+				setPhase('open');
+				writeBoxFrame(targetBox, curAnchor, targetBox, 1, 1, 'open');
+			},
+		});
+	}, [attachListeners, cancelMotion, computeLiveBox, finishClose, isAnimated, isOpen, measureTargetBox, openSpring, phase, writeBoxFrame]);
+
+	useEffect(() => () => {
+		finishClose();
+	}, [finishClose]);
+
+	return {
+		isOpen,
+		phase,
+		zIndex,
+		portalHost,
+		open,
+		collapse,
+		closeImmediate,
+	};
+}

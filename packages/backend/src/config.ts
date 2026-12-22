@@ -232,11 +232,13 @@ type ViteChunk = {
 	file: string;
 	css?: string[];
 	imports?: string[];
+	preloads?: string[];
 };
 
 export function resolveFrontendEntry(manifest: Record<string, ViteChunk>, key: string): ViteChunk {
 	const entry = manifest[key];
 	const css = new Set(entry.css);
+	const preloads = new Set<string>();
 	const seen = new Set([key]);
 
 	function collectImports(chunk: ViteChunk): void {
@@ -244,13 +246,15 @@ export function resolveFrontendEntry(manifest: Record<string, ViteChunk>, key: s
 			if (seen.has(id)) continue;
 			seen.add(id);
 			const dependency = manifest[id];
+			if (!dependency) continue;
+			if (dependency.file) preloads.add(dependency.file);
 			collectImports(dependency);
 			for (const file of dependency.css ?? []) css.add(file);
 		}
 	}
 
 	collectImports(entry);
-	return { ...entry, css: [...css] };
+	return { ...entry, css: [...css], preloads: [...preloads] };
 }
 
 export type Config = QueueConfig & {
@@ -337,6 +341,8 @@ export type Config = QueueConfig & {
 	frontendManifestExists: boolean;
 	frontendEmbedEntry: ViteChunk;
 	frontendEmbedManifestExists: boolean;
+	pakkiEntry: ViteChunk;
+	pakkiManifestExists: boolean;
 	mediaDirectory: string;
 	mediaProxy: string;
 	externalMediaProxyEnabled: boolean;
@@ -402,12 +408,16 @@ export function loadConfig(logger?: Logger): Config {
 
 	const frontendManifestExists = fs.existsSync(_dirname + '/../../../built/_frontend_vite_/manifest.json');
 	const frontendEmbedManifestExists = fs.existsSync(_dirname + '/../../../built/_frontend_embed_vite_/manifest.json');
+	const pakkiManifestExists = fs.existsSync(_dirname + '/../../../built/_pakki_vite_/manifest.json');
 	const frontendManifest = process.env.NODE_ENV !== 'development' && frontendManifestExists ?
 		JSON.parse(fs.readFileSync(`${_dirname}/../../../built/_frontend_vite_/manifest.json`, 'utf-8'))
 		: { 'src/_boot_.ts': { file: 'src/_boot_.ts' } };
 	const frontendEmbedManifest = process.env.NODE_ENV !== 'development' && frontendEmbedManifestExists ?
 		JSON.parse(fs.readFileSync(`${_dirname}/../../../built/_frontend_embed_vite_/manifest.json`, 'utf-8'))
 		: { 'src/boot.ts': { file: 'src/boot.ts' } };
+	const pakkiManifest = process.env.NODE_ENV !== 'development' && pakkiManifestExists ?
+		JSON.parse(fs.readFileSync(`${_dirname}/../../../built/_pakki_vite_/manifest.json`, 'utf-8'))
+		: { 'src/boot.tsx': { file: 'src/boot.tsx' } };
 
 	const configFiles = fastGlob.globSync(path, { cwd: dir, absolute: true }).sort();
 
@@ -530,6 +540,8 @@ export function loadConfig(logger?: Logger): Config {
 		frontendManifestExists: frontendManifestExists,
 		frontendEmbedEntry: resolveFrontendEntry(frontendEmbedManifest, 'src/boot.ts'),
 		frontendEmbedManifestExists: frontendEmbedManifestExists,
+		pakkiEntry: resolveFrontendEntry(pakkiManifest, 'src/boot.tsx'),
+		pakkiManifestExists: pakkiManifestExists,
 		perChannelMaxNoteCacheCount: config.perChannelMaxNoteCacheCount ?? 1000,
 		perUserNotificationsMaxCount: config.perUserNotificationsMaxCount ?? 500,
 		deactivateAntennaThreshold: config.deactivateAntennaThreshold ?? (1000 * 60 * 60 * 24 * 7),

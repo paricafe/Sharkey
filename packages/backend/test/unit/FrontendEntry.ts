@@ -19,6 +19,7 @@ describe('resolveFrontendEntry', () => {
 		const entry = resolveFrontendEntry(manifest, 'app');
 		expect(entry.file).toBe('app.js');
 		expect(entry.css).toEqual(['app.css', 'shared.css', 'header.css', 'timeline.css']);
+		expect(entry.preloads).toEqual(['header.js', 'shared.js', 'timeline.js']);
 		expect(manifest.app.css).toEqual(['app.css']);
 	});
 
@@ -34,6 +35,6 @@ describe('resolveFrontendEntry', () => {
 
 	test('keeps the development entry usable without a build manifest', () => {
 		const file = 'src/_boot_.ts';
-		expect(resolveFrontendEntry({ [file]: { file } }, file)).toEqual({ file, css: [] });
+		expect(resolveFrontendEntry({ [file]: { file } }, file)).toEqual({ file, css: [], preloads: [] });
 	});
 });

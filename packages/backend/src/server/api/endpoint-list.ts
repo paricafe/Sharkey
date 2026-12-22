@@ -198,6 +198,7 @@ export * as 'drive/files/create' from './endpoints/drive/files/create.js';
 export * as 'drive/files/delete' from './endpoints/drive/files/delete.js';
 export * as 'drive/files/find' from './endpoints/drive/files/find.js';
 export * as 'drive/files/find-by-hash' from './endpoints/drive/files/find-by-hash.js';
+export * as 'drive/files/move-bulk' from './endpoints/drive/files/move-bulk.js';
 export * as 'drive/files/show' from './endpoints/drive/files/show.js';
 export * as 'drive/files/update' from './endpoints/drive/files/update.js';
 export * as 'drive/files/upload-from-url' from './endpoints/drive/files/upload-from-url.js';
@@ -229,12 +230,15 @@ export * as 'flash/featured' from './endpoints/flash/featured.js';
 export * as 'flash/like' from './endpoints/flash/like.js';
 export * as 'flash/my' from './endpoints/flash/my.js';
 export * as 'flash/my-likes' from './endpoints/flash/my-likes.js';
+export * as 'flash/search' from './endpoints/flash/search.js';
 export * as 'flash/show' from './endpoints/flash/show.js';
 export * as 'flash/unlike' from './endpoints/flash/unlike.js';
 export * as 'flash/update' from './endpoints/flash/update.js';
+export * as 'followers/invalidate' from './endpoints/following/invalidate.js'; // alias
 export * as 'following/create' from './endpoints/following/create.js';
 export * as 'following/delete' from './endpoints/following/delete.js';
 export * as 'following/invalidate' from './endpoints/following/invalidate.js';
+export * as 'following/list' from './endpoints/following/list.js';
 export * as 'following/requests/accept' from './endpoints/following/requests/accept.js';
 export * as 'following/requests/cancel' from './endpoints/following/requests/cancel.js';
 export * as 'following/requests/list' from './endpoints/following/requests/list.js';
@@ -282,6 +286,8 @@ export * as 'i/export-mute' from './endpoints/i/export-mute.js';
 export * as 'i/export-notes' from './endpoints/i/export-notes.js';
 export * as 'i/export-user-lists' from './endpoints/i/export-user-lists.js';
 export * as 'i/favorites' from './endpoints/i/favorites.js';
+export * as 'i/flash-likes' from './endpoints/flash/my-likes.js'; // alias
+export * as 'i/flashes' from './endpoints/flash/my.js'; // alias
 export * as 'i/gallery/likes' from './endpoints/i/gallery/likes.js';
 export * as 'i/gallery/posts' from './endpoints/i/gallery/posts.js';
 export * as 'i/import-antennas' from './endpoints/i/import-antennas.js';
@@ -368,6 +374,7 @@ export * as 'notes/thread-muting/delete' from './endpoints/notes/thread-muting/d
 export * as 'notes/timeline' from './endpoints/notes/timeline.js';
 export * as 'notes/translate' from './endpoints/notes/translate.js';
 export * as 'notes/unrenote' from './endpoints/notes/unrenote.js';
+export * as 'notes/update' from './endpoints/notes/update.js';
 export * as 'notes/user-list-timeline' from './endpoints/notes/user-list-timeline.js';
 export * as 'notes/versions' from './endpoints/notes/versions.js';
 export * as 'notifications/create' from './endpoints/notifications/create.js';

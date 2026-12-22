@@ -137,6 +137,9 @@ _initialTutorial:
     description: "Hier kannst du die Grundlagen und Funktionen von Sharkey lernen."
   _note:
     description: "Beiträge auf Sharkey heißen \"Notizen\". Notizen werden chronologisch in der Chronik angeordnet und in Echtzeit aktualisiert."
+  _reaction:
+    letsTryReacting: "Reaktionen können durch Klicken auf die Schaltfläche „{reaction}“ in der Notiz hinzugefügt werden. Versuche, auf diese Beispielnotiz zu reagieren!"
+    reactDone: "Du kannst eine Reaktion zurücknehmen, indem du auf den '{undo}' Button drückst."
   _timeline:
     description1: "Sharkey verfügt über mehrere Chroniken (einige können je nach den Richtlinien des Servers nicht verfügbar sein)."
     bubble: "Du kannst Notizen von verbundenen Servern ansehen, die von den Administratoren ausgewählt wurden."

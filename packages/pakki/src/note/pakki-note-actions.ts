@@ -1,0 +1,488 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import * as Misskey from 'misskey-js';
+import { getScrollContainer, getScrollPosition, getStickyBottom, getStickyTop } from '@@/js/scroll.js';
+import { pakkiApi } from '../core/api-client.js';
+import { formatPakkiNumber } from '../core/locale-format.js';
+import { pakkiI18n } from '../core/runtime.js';
+import { getPakkiCachedThreadConversation } from '../timeline/thread-lookup.js';
+import { checkPakkiWordMute } from './note-context.js';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+
+export const PAKKI_DEFAULT_REACTION = '❤️';
+export const PAKKI_LONG_PRESS_MS = 450;
+export const PAKKI_MOVE_CANCEL_PX = 10;
+
+type Visibility = (typeof Misskey.noteVisibilities)[number];
+
+export { formatPakkiNumber };
+
+export function getPakkiAppearNote(note: Misskey.entities.Note): Misskey.entities.Note {
+	return Misskey.note.isPureRenote(note) && note.renote != null ? note.renote : note;
+}
+
+export function getPakkiNoteSummary(
+	note?: Misskey.entities.Note | Misskey.entities.NoteDraft | null,
+	opts?: {
+		showFiles?: boolean;
+		showPoll?: boolean;
+		showReply?: boolean;
+		showRenote?: boolean;
+	},
+): string {
+	const resolvedOpts = Object.assign({
+		showFiles: true,
+		showPoll: true,
+		showReply: true,
+		showRenote: true,
+	}, opts);
+
+	if (note == null) {
+		return '';
+	}
+
+	if ('deletedAt' in note && note.deletedAt) {
+		return `(${pakkiI18n.ts.deletedNote})`;
+	}
+
+	if ('isHidden' in note && note.isHidden) {
+		return `(${pakkiI18n.ts.invisibleNote})`;
+	}
+
+	let summary = '';
+
+	if (note.cw != null) {
+		summary += note.cw;
+	} else {
+		summary += note.text ? note.text : '';
+	}
+
+	if (resolvedOpts.showFiles && (note.files || []).length !== 0) {
+		summary += ` (${pakkiI18n.tsx.withNFiles({ n: note.files!.length })})`;
+	}
+
+	if (resolvedOpts.showPoll && note.poll) {
+		summary += ` (${pakkiI18n.ts.poll})`;
+	}
+
+	if (resolvedOpts.showReply && note.replyId) {
+		if (note.reply) {
+			summary += `\n\nRE: ${getPakkiNoteSummary(note.reply)}`;
+		} else {
+			summary += '\n\nRE: ...';
+		}
+	}
+
+	if (resolvedOpts.showRenote && note.renoteId) {
+		if (note.renote) {
+			summary += `\n\nRN: ${getPakkiNoteSummary(note.renote)}`;
+		} else {
+			summary += '\n\nRN: ...';
+		}
+	}
+
+	return summary.trim();
+}
+
+export function checkPakkiNoteWordMute(
+	noteToCheck: Misskey.entities.Note,
+	user: Pick<Misskey.entities.UserLite, 'id'> | null | undefined,
+	mutedWords: ReadonlyArray<string | readonly string[]> | null | undefined,
+): Array<string | readonly string[]> | false {
+	if (user && mutedWords && mutedWords.length > 0) {
+		const result = checkPakkiWordMute(noteToCheck, user, mutedWords);
+		if (Array.isArray(result)) return result;
+
+		if (noteToCheck.reply) {
+			const replyResult = checkPakkiWordMute(noteToCheck.reply, user, mutedWords);
+			if (Array.isArray(replyResult)) return replyResult;
+		}
+
+		if (noteToCheck.renote) {
+			const renoteResult = checkPakkiWordMute(noteToCheck.renote, user, mutedWords);
+			if (Array.isArray(renoteResult)) return renoteResult;
+		}
+	}
+	return false;
+}
+
+export function checkPakkiSensitiveSoftMute(
+	noteToCheck: Misskey.entities.Note,
+	checkForSensitiveMedia: boolean,
+): 'sensitiveMute' | false {
+	if (checkForSensitiveMedia && noteToCheck.files?.some((v) => v.isSensitive)) {
+		return 'sensitiveMute';
+	}
+	return false;
+}
+
+export { normalizeReactionKey, reactionComparisonKey, sameReactionKey } from '../core/note-reactions.js';
+
+export function isPakkiHeartReaction(reaction: string | null | undefined): boolean {
+	if (reaction == null) return false;
+	return reaction.replace(/\ufe0f/g, '') === '❤';
+}
+
+export type UsePakkiReactButtonOptions = {
+	getMyReaction: () => string | null | undefined;
+	canPickCustom?: () => boolean;
+	onQuickHeart: (event: MouseEvent) => void;
+	onUndo: () => void;
+	onOpenPicker?: () => void;
+};
+
+export function usePakkiReactButton(options: UsePakkiReactButtonOptions) {
+	const optionsRef = useRef(options);
+	optionsRef.current = options;
+
+	const onPointerDown = useCallback((_ev: ReactPointerEvent<HTMLElement>) => {}, []);
+	const onPointerMove = useCallback((_ev: ReactPointerEvent<HTMLElement>) => {}, []);
+	const onPointerEnd = useCallback(() => {}, []);
+	const onContextMenu = useCallback((_ev: ReactMouseEvent<HTMLElement>) => {}, []);
+
+	const onClick = useCallback((ev: ReactMouseEvent<HTMLElement>) => {
+		ev.stopPropagation();
+		if (optionsRef.current.getMyReaction() == null) {
+			optionsRef.current.onQuickHeart(ev.nativeEvent);
+		} else {
+			optionsRef.current.onUndo();
+		}
+	}, []);
+
+	return useMemo(() => ({
+		onPointerDown,
+		onPointerMove,
+		onPointerEnd,
+		onContextMenu,
+		onClick,
+	}), [onClick, onContextMenu, onPointerDown, onPointerEnd, onPointerMove]);
+}
+
+const MAX_TRACKED_RENOTES = 2000;
+const myRenotedMap = new Map<string, boolean>();
+const myRenoteIdMap = new Map<string, string>();
+const renoteTrackerListenersByNote = new Map<string, Set<() => void>>();
+
+function notifyRenoteTrackerForNote(noteId: string): void {
+	const set = renoteTrackerListenersByNote.get(noteId);
+	if (!set) return;
+	for (const listener of [...set]) {
+		listener();
+	}
+}
+
+function subscribeRenoteTracker(noteId: string, listener: () => void): () => void {
+	let set = renoteTrackerListenersByNote.get(noteId);
+	if (!set) {
+		set = new Set();
+		renoteTrackerListenersByNote.set(noteId, set);
+	}
+	set.add(listener);
+	return () => {
+		set.delete(listener);
+		if (set.size === 0) renoteTrackerListenersByNote.delete(noteId);
+	};
+}
+
+function capTrackedMap<V>(map: Map<string, V>): void {
+	while (map.size > MAX_TRACKED_RENOTES) {
+		const oldest = map.keys().next().value;
+		if (oldest === undefined) break;
+		map.delete(oldest);
+	}
+}
+
+export function getPakkiMyRenoted(noteId: string): boolean | undefined {
+	return myRenotedMap.get(noteId);
+}
+
+export function setPakkiMyRenoted(noteId: string, value: boolean): void {
+	if (myRenotedMap.get(noteId) === value) return;
+	myRenotedMap.delete(noteId);
+	myRenotedMap.set(noteId, value);
+	capTrackedMap(myRenotedMap);
+	notifyRenoteTrackerForNote(noteId);
+}
+
+export function getPakkiMyRenoteId(noteId: string): string | undefined {
+	return myRenoteIdMap.get(noteId);
+}
+
+export function setPakkiMyRenoteId(noteId: string, renoteId: string | null | undefined): void {
+	if (renoteId == null) {
+		myRenoteIdMap.delete(noteId);
+	} else {
+		myRenoteIdMap.delete(noteId);
+		myRenoteIdMap.set(noteId, renoteId);
+		capTrackedMap(myRenoteIdMap);
+	}
+}
+
+export function resetPakkiRenoteTracker(): void {
+	myRenotedMap.clear();
+	myRenoteIdMap.clear();
+	for (const set of [...renoteTrackerListenersByNote.values()]) {
+		for (const listener of [...set]) {
+			listener();
+		}
+	}
+}
+
+export function smallerPakkiRenoteVisibility(a: Visibility, b: Visibility): Visibility {
+	if (a === 'specified' || b === 'specified') return 'specified';
+	if (a === 'followers' || b === 'followers') return 'followers';
+	if (a === 'home' || b === 'home') return 'home';
+	return 'public';
+}
+
+export type UsePakkiRenoteOptions = {
+	noteId: string;
+	getRenoteCount: () => number;
+	canRenote: () => boolean;
+	initialIsMyPureRenote?: boolean;
+	checkServerRenoteState: () => Promise<boolean>;
+	onCreateRenote: () => Promise<boolean | void>;
+	onDeleteRenote: () => Promise<boolean | void>;
+};
+
+export function usePakkiRenote(options: UsePakkiRenoteOptions) {
+	const optionsRef = useRef(options);
+	optionsRef.current = options;
+
+	const { noteId, initialIsMyPureRenote } = options;
+	const [busy, setBusy] = useState(false);
+
+	useEffect(() => {
+		if (initialIsMyPureRenote && getPakkiMyRenoted(noteId) === undefined) {
+			setPakkiMyRenoted(noteId, true);
+		}
+	}, [initialIsMyPureRenote, noteId]);
+
+	const trackedState = useSyncExternalStore(
+		useCallback((cb) => subscribeRenoteTracker(noteId, cb), [noteId]),
+		() => getPakkiMyRenoted(noteId),
+		() => getPakkiMyRenoted(noteId),
+	);
+
+	const isRenoted = trackedState === true || (trackedState === undefined && Boolean(initialIsMyPureRenote));
+
+	const hydrateServerState = useCallback(async (): Promise<void> => {
+		const opts = optionsRef.current;
+		if (busy || getPakkiMyRenoted(opts.noteId) !== undefined || opts.getRenoteCount() <= 0) {
+			return;
+		}
+		const state = await opts.checkServerRenoteState();
+		if (getPakkiMyRenoted(opts.noteId) === undefined) {
+			setPakkiMyRenoted(opts.noteId, state);
+		}
+	}, [busy]);
+
+	const toggle = useCallback(async (): Promise<void> => {
+		const opts = optionsRef.current;
+		if (busy || !opts.canRenote()) {
+			return;
+		}
+		setBusy(true);
+		try {
+			let known = getPakkiMyRenoted(opts.noteId);
+			if (known === undefined) {
+				if (opts.getRenoteCount() > 0) {
+					known = await opts.checkServerRenoteState();
+					setPakkiMyRenoted(opts.noteId, known);
+				} else {
+					known = false;
+				}
+			}
+
+			if (known) {
+				const result = await opts.onDeleteRenote();
+				if (result !== false) {
+					setPakkiMyRenoted(opts.noteId, false);
+				}
+			} else {
+				const result = await opts.onCreateRenote();
+				if (result !== false) {
+					setPakkiMyRenoted(opts.noteId, true);
+				}
+			}
+		} finally {
+			setBusy(false);
+		}
+	}, [busy]);
+
+	return {
+		isRenoted,
+		busy,
+		hydrateServerState,
+		toggle,
+	};
+}
+
+const MAX_CONVERSATION_CACHE_ENTRIES = 200;
+const conversationCache = new Map<string, Misskey.entities.Note[]>();
+const inflightConversationRequests = new Map<string, Promise<Misskey.entities.Note[]>>();
+
+function normalizeConversationOrder(notes: readonly Misskey.entities.Note[]): Misskey.entities.Note[] {
+	const seen = new Set<string>();
+	const ordered: Misskey.entities.Note[] = [];
+	for (let i = notes.length - 1; i >= 0; i--) {
+		const item = notes[i];
+		if (!seen.has(item.id)) {
+			seen.add(item.id);
+			ordered.push(item);
+		}
+	}
+	return ordered;
+}
+
+export async function fetchPakkiThreadConversation(
+	noteId: string,
+	customFetcher?: (id: string) => Promise<Misskey.entities.Note[]>,
+): Promise<Misskey.entities.Note[]> {
+	const cached = conversationCache.get(noteId) ?? getPakkiCachedThreadConversation(noteId);
+	if (cached) return cached;
+
+	const existing = inflightConversationRequests.get(noteId);
+	if (existing) return existing;
+
+	const req = (
+		customFetcher
+			? customFetcher(noteId)
+			: pakkiApi<Misskey.entities.Note[]>('notes/conversation', {
+				noteId,
+				limit: 100,
+			})
+	).then((res) => {
+		const ordered = normalizeConversationOrder(res);
+		if (conversationCache.size >= MAX_CONVERSATION_CACHE_ENTRIES) {
+			const oldestKey = conversationCache.keys().next().value;
+			if (oldestKey !== undefined) {
+				conversationCache.delete(oldestKey);
+			}
+		}
+		conversationCache.set(noteId, ordered);
+		return ordered;
+	}).finally(() => {
+		inflightConversationRequests.delete(noteId);
+	});
+
+	inflightConversationRequests.set(noteId, req);
+	return req;
+}
+
+export function getPakkiThreadConversation(noteId: string): Misskey.entities.Note[] | null {
+	return conversationCache.get(noteId) ?? getPakkiCachedThreadConversation(noteId);
+}
+
+export function invalidatePakkiThreadConversationNote(noteId: string): void {
+	conversationCache.delete(noteId);
+	for (const [key, notes] of conversationCache.entries()) {
+		if (notes.some((item) => item.id === noteId)) {
+			conversationCache.delete(key);
+		}
+	}
+}
+
+export function clearPakkiThreadConversationCache(): void {
+	conversationCache.clear();
+	inflightConversationRequests.clear();
+}
+
+export function applyPakkiThreadLineDomStyle(el: HTMLElement, scale: number): void {
+	const clamped = Math.max(0, Math.min(1, scale));
+	if (clamped >= 0.999) {
+		el.style.transform = '';
+		el.style.opacity = '';
+		if (el.style.willChange) el.style.willChange = '';
+	} else {
+		const nextWillChange = clamped <= 0.005 ? '' : 'transform, opacity';
+		if (el.style.willChange !== nextWillChange) el.style.willChange = nextWillChange;
+		el.style.transform = `scaleY(${clamped.toFixed(4)})`;
+		el.style.opacity = clamped <= 0.005 ? '0' : Math.min(1, clamped / 0.35).toFixed(3);
+	}
+}
+
+function isFocusableElement(input: Element | null | undefined): input is HTMLElement {
+	if (input == null || !(input instanceof HTMLElement)) return false;
+	if (input.tabIndex < 0) return false;
+	if ('disabled' in input && (input as { disabled?: boolean }).disabled === true) return false;
+	if ('readOnly' in input && (input as { readOnly?: boolean }).readOnly === true) return false;
+	if (!input.ownerDocument.contains(input)) return false;
+
+	const style = window.getComputedStyle(input);
+	if (style.display === 'none') return false;
+	if (style.visibility === 'hidden') return false;
+	if (style.opacity === '0') return false;
+	if (style.pointerEvents === 'none') return false;
+
+	return true;
+}
+
+function tryVirtualListFocus(input: Element | null | undefined, direction: -1 | 1, scroll: boolean): boolean {
+	if (typeof window === 'undefined' || !input) return false;
+	const row = input.closest<HTMLElement>('[data-virtual-item]');
+	const fromId = row?.dataset.virtualItem;
+	if (!row || !fromId) return false;
+	const event = new window.CustomEvent('virtual-list-focus', {
+		bubbles: true,
+		cancelable: true,
+		detail: { fromId, direction, scroll },
+	});
+	row.dispatchEvent(event);
+	return event.defaultPrevented;
+}
+
+export function focusPakkiElement(element: HTMLElement, scroll = true): void {
+	if (scroll && typeof window !== 'undefined') {
+		const scrollContainer = getScrollContainer(element) ?? window.document.documentElement;
+		const scrollContainerTop = getScrollPosition(scrollContainer);
+		const stickyTop = getStickyTop(element, scrollContainer);
+		const stickyBottom = getStickyBottom(element, scrollContainer);
+		const top = element.getBoundingClientRect().top;
+		const bottom = element.getBoundingClientRect().bottom;
+
+		let scrollTo = scrollContainerTop;
+		if (top < stickyTop) {
+			scrollTo += top - stickyTop;
+		} else if (bottom > window.innerHeight - stickyBottom) {
+			scrollTo += bottom - window.innerHeight + stickyBottom;
+		}
+		if (typeof scrollContainer.scrollTo === 'function') {
+			scrollContainer.scrollTo({ top: scrollTo, behavior: 'instant' });
+		}
+	}
+
+	if (typeof window !== 'undefined' && window.document.activeElement !== element) {
+		element.focus({ preventScroll: true });
+	}
+}
+
+export function focusPrevPakkiNote(input: Element | null | undefined, self = false, scroll = true): void {
+	const element = self ? input : input?.previousElementSibling;
+	if (element == null) {
+		if (!self) tryVirtualListFocus(input, -1, scroll);
+		return;
+	}
+	if (isFocusableElement(element)) {
+		focusPakkiElement(element, scroll);
+	} else {
+		focusPrevPakkiNote(element, false, scroll);
+	}
+}
+
+export function focusNextPakkiNote(input: Element | null | undefined, self = false, scroll = true): void {
+	const element = self ? input : input?.nextElementSibling;
+	if (element == null) {
+		if (!self) tryVirtualListFocus(input, 1, scroll);
+		return;
+	}
+	if (isFocusableElement(element)) {
+		focusPakkiElement(element, scroll);
+	} else {
+		focusNextPakkiNote(element, false, scroll);
+	}
+}

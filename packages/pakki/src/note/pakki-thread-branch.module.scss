@@ -1,0 +1,204 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+.branchRoot {
+	display: flex;
+	flex-direction: column;
+}
+
+.subNode {
+	opacity: 1 !important;
+	margin-bottom: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	padding: 18px var(--pakki-thread-edge-px, 22px) 0 var(--pakki-thread-px, 22px) !important;
+}
+
+.subNodeNested {
+	padding-top: 4px !important;
+}
+
+.parallelBranches {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-left: calc(var(--pakki-thread-px, 22px) + var(--pakki-thread-avatar-col, 40px) / 2 - 1px);
+	padding: 4px 0 8px 0;
+}
+
+.parallelBranchItem {
+	position: relative;
+	min-width: 0;
+	padding-left: 16px;
+	--pakki-thread-px: 0px;
+
+	&:not(:last-child)::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: -8px;
+		width: 2px;
+		background: var(--pakki-thread-line);
+		pointer-events: none;
+	}
+
+	&:last-child::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		height: calc(4px + var(--pakki-thread-avatar-col, 40px) / 2);
+		width: 2px;
+		border-radius: 0 0 999px 999px;
+		background: var(--pakki-thread-line);
+		pointer-events: none;
+	}
+
+	&[data-pakki-has-fold='true']:last-child::before {
+		height: calc(48px + var(--pakki-thread-avatar-col, 40px) / 2);
+	}
+}
+
+.parallelBranches > .parallelBranchItem {
+	&:first-child:not(:last-child)::before {
+		top: -4px;
+	}
+
+	&:first-child:last-child::before {
+		top: -4px;
+		height: calc(8px + var(--pakki-thread-avatar-col, 40px) / 2);
+	}
+}
+
+.parallelBranchToggle {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding-inline: 16px var(--pakki-thread-edge-px, 22px);
+
+	&::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		height: 100%;
+		transform-origin: top;
+		transform: scaleY(var(--line-progress, 0.5));
+		width: 2px;
+		border-radius: 0 0 999px 999px;
+		background: var(--pakki-thread-line);
+		pointer-events: none;
+	}
+}
+
+.parallelBranchToggle[data-expanded='true'] {
+	--line-progress: 1;
+}
+
+.parallelCollapsedWrap {
+	margin-top: -8px;
+	overflow-anchor: none;
+}
+
+.parallelCollapsedAnimating {
+	mask-image: linear-gradient(to bottom, #000 calc(100% - var(--reveal-fade, 0px)), transparent);
+	overflow: clip;
+	pointer-events: none;
+}
+
+.parallelCollapsedInner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.fullDiscussionRow {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 var(--pakki-thread-edge-px, 22px) 0 calc(var(--pakki-thread-px, 22px) + var(--pakki-thread-avatar-col, 40px) + var(--pakki-thread-avatar-gap, 14px));
+}
+
+.fullDiscussionDots {
+	position: absolute;
+	left: var(--pakki-thread-px, 22px);
+	width: var(--pakki-thread-avatar-col, 40px);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	pointer-events: none;
+
+	> span {
+		width: 3.5px;
+		height: 3.5px;
+		border-radius: 999px;
+		background: var(--pakki-fg-muted);
+		opacity: 0.72;
+	}
+}
+
+@container (max-width: 450px) {
+	.subNode {
+		padding: 14px var(--pakki-thread-edge-px, 16px) 0 var(--pakki-thread-px, 16px) !important;
+	}
+
+	.subNodeNested {
+		padding-top: 4px !important;
+	}
+
+	.parallelBranches {
+		margin-left: calc(var(--pakki-thread-px, 16px) + var(--pakki-thread-avatar-col, 36px) / 2 - 1px);
+		padding: 4px 0 8px 0;
+	}
+
+	.parallelBranchItem {
+		padding-left: 12px;
+		--pakki-thread-px: 0px;
+
+		&:last-child::before {
+			height: calc(4px + var(--pakki-thread-avatar-col, 36px) / 2);
+		}
+
+		&[data-pakki-has-fold='true']:last-child::before {
+			height: calc(48px + var(--pakki-thread-avatar-col, 36px) / 2);
+		}
+	}
+
+	.parallelBranches > .parallelBranchItem {
+		&:first-child:last-child::before {
+			height: calc(8px + var(--pakki-thread-avatar-col, 36px) / 2);
+		}
+	}
+
+	.parallelBranchToggle {
+		padding-inline: 12px var(--pakki-thread-edge-px, 16px);
+	}
+
+	.fullDiscussionRow {
+		padding: 0 var(--pakki-thread-edge-px, 16px) 0 calc(var(--pakki-thread-px, 16px) + var(--pakki-thread-avatar-col, 36px) + var(--pakki-thread-avatar-gap, 10px));
+	}
+
+	.fullDiscussionDots {
+		left: var(--pakki-thread-px, 16px);
+		width: var(--pakki-thread-avatar-col, 36px);
+	}
+}
+
+@container (max-width: 375px) {
+	.parallelBranchItem {
+		--pakki-thread-avatar-col: 32px;
+		--pakki-thread-avatar-gap: 8px;
+		padding-left: 9px;
+	}
+
+	.parallelBranchToggle {
+		padding-left: 9px;
+	}
+}
