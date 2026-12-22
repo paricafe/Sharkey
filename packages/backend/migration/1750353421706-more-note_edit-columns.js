@@ -54,8 +54,6 @@ export class MoreNoteEditColumns1750353421706 {
 		await queryRunner.query(`ALTER TABLE "note_edit" DROP COLUMN "hasPoll"`);
 		await queryRunner.query(`ALTER TABLE "note_edit" DROP COLUMN "cw"`);
 
-		await queryRunner.query(`ALTER TABLE "note_edit" DROP COLUMN "userId"`);
-
 		await queryRunner.query(`ALTER TABLE "note_edit" DROP CONSTRAINT "FK_f34b53ab9b39774ca014972ad84"`);
 		await queryRunner.query(`ALTER TABLE "note_edit" DROP COLUMN "replyId"`);
 
