@@ -1,0 +1,82 @@
+packages/frontend/test/virtual-list.test.ts
+  581e1653980a5fb0 1-93
+packages/frontend/src/components/MkNotifications.vue
+  581e1653980a5fb0 12-19,26,36,62,91
+packages/frontend/src/components/MkVirtualList.vue
+  581e1653980a5fb0 1-635
+packages/frontend/src/pages/notifications.vue
+  581e1653980a5fb0 33
+packages/frontend/src/components/MkPagination.vue
+  581e1653980a5fb0 29,85,89,96-100
+packages/frontend/src/utility/virtual-list.ts
+  581e1653980a5fb0 1-131
+packages/frontend/src/components/MkTimeline.vue
+  581e1653980a5fb0 12-19,26-27,40,46,74,89-91,109-111,121,126,134,141,147,153,155,162,169,176,181,197,239,270,276
+packages/frontend/src/pages/antenna-timeline.vue
+  581e1653980a5fb0 9,13,45,52,61-64,72
+packages/frontend/test/virtual-list-component.test.ts
+  581e1653980a5fb0 1-664
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "7be903e9005bb2644a75a2163f5f8df521008b04",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 1588,
+      "total_deletions": 138,
+      "accepted_lines": 1588,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/utility/virtual-list.ts": {
+          "additions": 131,
+          "accepted_lines": 131
+        },
+        "packages/frontend/src/pages/antenna-timeline.vue": {
+          "additions": 9,
+          "deletions": 6,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/components/MkTimeline.vue": {
+          "additions": 34,
+          "deletions": 76,
+          "accepted_lines": 34
+        },
+        "packages/frontend/src/components/MkNotifications.vue": {
+          "additions": 12,
+          "deletions": 52,
+          "accepted_lines": 12
+        },
+        "packages/frontend/src/pages/notifications.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/test/virtual-list.test.ts": {
+          "additions": 93,
+          "accepted_lines": 93
+        },
+        "packages/frontend/test/virtual-list-component.test.ts": {
+          "additions": 664,
+          "accepted_lines": 664
+        },
+        "packages/frontend/src/components/MkPagination.vue": {
+          "additions": 9,
+          "deletions": 3,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/components/MkVirtualList.vue": {
+          "additions": 635,
+          "accepted_lines": 635
+        }
+      }
+    }
+  }
+}
