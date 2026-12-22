@@ -219,7 +219,9 @@ export class NotificationEntityService implements OnModuleInit {
 
 		validNotifications = await this.#filterValidNotifier(validNotifications, me.id);
 
-		const noteIds = validNotifications.map(x => 'noteId' in x ? x.noteId : null).filter(x => x != null);
+		const noteIds = [...new Set(validNotifications.flatMap(x =>
+			'noteId' in x && x.noteId != null ? [x.noteId] : [],
+		))];
 		const notes = noteIds.length > 0 ? await this.notesRepository.find({
 			where: { id: In(noteIds) },
 			relations: {
