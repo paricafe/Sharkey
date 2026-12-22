@@ -8,6 +8,7 @@
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { locales, localesVersion } from 'locales';
+import { getBuildVersion } from '../../scripts/build-version.js';
 import meta from '../../package.json' with { type: 'json' };
 const watch = process.argv[2]?.includes('watch');
 
@@ -25,7 +26,7 @@ const buildOptions = {
 		_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
 		_LANGS_VERSION_: JSON.stringify(localesVersion),
 		_PERF_PREFIX_: JSON.stringify('Misskey:'),
-		_VERSION_: JSON.stringify(meta.version),
+		_VERSION_: JSON.stringify(getBuildVersion(meta.version)),
 	},
 	entryPoints: [`${__dirname}/src/sw.ts`],
 	format: 'esm',

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import glob from 'fast-glob';
 import walk from 'ignore-walk';
 import { Pack } from 'tar/pack';
+import { getBuildVersion } from './build-version.js';
 import meta from '../package.json' with { type: 'json' };
 
 const cwd = fileURLToPath(new URL('..', import.meta.url));
@@ -35,5 +36,5 @@ export default async function build() {
 
 	await mkdirPromise;
 
-	pack.pipe(createWriteStream(resolve(cwd, 'built', 'tarball', `sharkey-${meta.version}.tar.gz`)));
+	pack.pipe(createWriteStream(resolve(cwd, 'built', 'tarball', `sharkey-${getBuildVersion(meta.version)}.tar.gz`)));
 }

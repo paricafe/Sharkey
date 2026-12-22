@@ -24,6 +24,7 @@ const preParseLocale = localStorage.getItem('locale');
 export let locale: Locale = preParseLocale ? JSON.parse(preParseLocale) : {};
 export const i18n = markRaw(new I18n<Locale>(locale, _DEV_));
 export const version = _VERSION_;
+export const releaseVersion = (v: string) => v.replace(/-[0-9a-f]{10,}$/, '');
 export const instanceName = (siteName === 'Sharkey' || siteName == null) ? host : siteName;
 export const ui = localStorage.getItem('ui');
 export const debug = localStorage.getItem('debug') === 'true';

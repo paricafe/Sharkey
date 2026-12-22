@@ -5,7 +5,7 @@
 
 import { watch, version as vueVersion } from 'vue';
 import { compareVersions } from 'compare-versions';
-import { version, lang, langsVersion, updateLocale, locale, apiUrl } from '@@/js/config.js';
+import { version, releaseVersion, lang, langsVersion, updateLocale, locale, apiUrl } from '@@/js/config.js';
 import defaultLightTheme from '@@/themes/l-light.json5';
 import defaultDarkTheme from '@@/themes/d-green-lime.json5';
 import type { App } from 'vue';
@@ -76,7 +76,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		miLocalStorage.removeItem('theme');
 
 		try { // 変なバージョン文字列来るとcompareVersionsでエラーになるため
-			if (lastVersion != null && compareVersions(version, lastVersion) === 1) {
+			if (lastVersion != null && compareVersions(releaseVersion(version), releaseVersion(lastVersion)) === 1) {
 				isClientUpdated = true;
 			}
 		} catch (err) { /* empty */ }

@@ -3,6 +3,7 @@ import pluginVue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { pluginReplace, pluginReplaceIcons } from 'frontend-shared/util/vite.replaceIcons.js';
 import { locales, localesVersion } from 'locales';
+import { getBuildVersion } from '../../scripts/build-version.js';
 import meta from '../../package.json' with { type: 'json' };
 import packageInfo from './package.json' with { type: 'json' };
 import pluginUnwindCssModuleClassName from './lib/rollup-plugin-unwind-css-module-class-name.js';
@@ -145,7 +146,7 @@ export function getConfig(): UserConfig {
 
 		dev: { sourcemap: { css: true } },
 		define: {
-			_VERSION_: JSON.stringify(meta.version),
+			_VERSION_: JSON.stringify(getBuildVersion(meta.version)),
 			_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
 			_LANGS_VERSION_: JSON.stringify(localesVersion),
 			_ENV_: JSON.stringify(process.env.NODE_ENV),

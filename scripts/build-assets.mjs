@@ -11,6 +11,7 @@ import * as terser from 'terser';
 import { localesVersion } from '../locales/version.js';
 import { build as buildLocales } from '../locales/index.js';
 import generateDTS from '../locales/generateDTS.js';
+import { getBuildVersion } from './build-version.js';
 import meta from '../package.json' with { type: 'json' };
 import buildTarball from './tarball.mjs';
 
@@ -34,6 +35,7 @@ async function copyFrontendFonts() {
 }
 
 async function copyFrontendTablerIcons() {
+	const version = getBuildVersion(meta.version);
 	await fs.cp('./packages/frontend/node_modules/@phosphor-icons/web/src', './built/_frontend_dist_/phosphor-icons', { dereference: true, recursive: true });
 
 	for (const file of [
@@ -45,7 +47,7 @@ async function copyFrontendTablerIcons() {
 		'./built/_frontend_dist_/phosphor-icons/thin/style.css',
 	]) {
 		let source = await fs.readFile(file, { encoding: 'utf-8' });
-		source = source.replaceAll(/(url\(.+?Phosphor.+?\.(?:[a-zA-Z0-9]+))/g, `$1?version=${meta.version}`);
+		source = source.replaceAll(/(url\(.+?Phosphor.+?\.(?:[a-zA-Z0-9]+))/g, `$1?version=${version}`);
 		await fs.writeFile(file, source);
 	}
 }
