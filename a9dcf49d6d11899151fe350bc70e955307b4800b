@@ -1,0 +1,28 @@
+Dockerfile
+  581e1653980a5fb0 122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "a9dcf49d6d11899151fe350bc70e955307b4800b",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "Dockerfile": {
+          "accepted_lines": 1
+        }
+      }
+    }
+  }
+}
