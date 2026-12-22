@@ -1,0 +1,92 @@
+packages/frontend/test/tsconfig.json
+  581e1653980a5fb0 5
+package.json
+  581e1653980a5fb0 72
+packages/frontend-shared/util/vite.replaceIcons.ts
+  581e1653980a5fb0 1,5,7-11,14
+packages/shared/tsconfig.web.jsonc
+  581e1653980a5fb0 8
+packages/frontend/package.json
+  581e1653980a5fb0 21,137
+packages/backend/package.json
+  581e1653980a5fb0 29
+packages/frontend-embed/package.json
+  581e1653980a5fb0 67
+packages/frontend-embed/vite.config.ts
+  581e1653980a5fb0 86-89,96,103,122,128-129,145
+packages/frontend/vite.config.ts
+  581e1653980a5fb0 4,113,126-132,139,146,169,175-176,192
+packages/frontend/lib/vite-plugin-create-search-index.ts
+  581e1653980a5fb0 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "3a2c5a9713be388ae9c8bdf3bbc8b1e976197d7e",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 42,
+      "total_deletions": 79,
+      "accepted_lines": 42,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/vite.config.ts": {
+          "additions": 15,
+          "deletions": 33,
+          "accepted_lines": 15
+        },
+        "package.json": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend-shared/util/vite.replaceIcons.ts": {
+          "additions": 9,
+          "deletions": 4,
+          "accepted_lines": 9
+        },
+        "packages/frontend-embed/package.json": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/test/tsconfig.json": {
+          "additions": 1,
+          "deletions": 14,
+          "accepted_lines": 1
+        },
+        "packages/frontend/package.json": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/shared/tsconfig.web.jsonc": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend-embed/vite.config.ts": {
+          "additions": 10,
+          "deletions": 22,
+          "accepted_lines": 10
+        },
+        "packages/frontend/lib/vite-plugin-create-search-index.ts": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/backend/package.json": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        }
+      }
+    }
+  }
+}
