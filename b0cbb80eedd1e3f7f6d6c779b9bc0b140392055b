@@ -1,0 +1,67 @@
+packages/backend/src/server/api/ApiCallService.ts
+  581e1653980a5fb0 29-30,42-46,70,110-112,182-189,460-478
+packages/backend/src/server/api/ApiIdempotencyService.ts
+  581e1653980a5fb0 1-287
+packages/backend/src/server/api/endpoint-list.ts
+  581e1653980a5fb0 461
+packages/backend/src/server/api/endpoints/chat/read-all.ts
+  581e1653980a5fb0 1-36
+packages/backend/src/core/ChatService.ts
+  581e1653980a5fb0 53-58,138,169,173,178,183,189,194,268,345-358
+packages/backend/src/core/GlobalEventService.ts
+  581e1653980a5fb0 66
+packages/backend/src/server/ServerModule.ts
+  581e1653980a5fb0 20,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "b0cbb80eedd1e3f7f6d6c779b9bc0b140392055b",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 395,
+      "total_deletions": 17,
+      "accepted_lines": 395,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/server/ServerModule.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/ApiCallService.ts": {
+          "additions": 38,
+          "deletions": 9,
+          "accepted_lines": 38
+        },
+        "packages/backend/src/core/GlobalEventService.ts": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/backend/src/core/ChatService.ts": {
+          "additions": 30,
+          "deletions": 8,
+          "accepted_lines": 30
+        },
+        "packages/backend/src/server/api/endpoints/chat/read-all.ts": {
+          "additions": 36,
+          "accepted_lines": 36
+        },
+        "packages/backend/src/server/api/ApiIdempotencyService.ts": {
+          "additions": 287,
+          "accepted_lines": 287
+        },
+        "packages/backend/src/server/api/endpoint-list.ts": {
+          "additions": 1,
+          "accepted_lines": 1
+        }
+      }
+    }
+  }
+}
