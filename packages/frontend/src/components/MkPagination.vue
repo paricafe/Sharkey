@@ -26,7 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkButton>
 			<MkLoading v-else/>
 		</div>
-		<slot :items="Array.from(items.values())" :fetching="fetching || moreFetching"></slot>
+		<slot :items="Array.from(items.values()) as PageItem[]" :fetching="fetching || moreFetching"></slot>
 		<div v-show="!pagination.reversed && more" key="_more_">
 			<MkButton v-if="!moreFetching" v-appear="(enableInfiniteScroll && !props.disableAutoLoad) ? appearFetchMore : null" :class="$style.more" :wait="moreFetching" primary rounded @click="fetchMore">
 				{{ i18n.ts.loadMore }}
@@ -82,16 +82,22 @@ function concatMapWithArray(map: MisskeyEntityMap, entities: MisskeyEntity[]): M
 }
 
 </script>
-<script lang="ts" setup>
+<script lang="ts" setup generic="E extends keyof Misskey.Endpoints">
 import MkButton from '@/components/MkButton.vue';
 
 const props = withDefaults(defineProps<{
-	pagination: Paging;
+	pagination: Paging & { endpoint: E };
 	disableAutoLoad?: boolean;
 	displayLimit?: number;
 }>(), {
 	displayLimit: 20,
 });
+
+type PageItem = Misskey.Endpoints[E]['res'] extends (infer T)[] ? T : MisskeyEntity;
+defineSlots<{
+	default(props: { items: PageItem[]; fetching: boolean }): unknown;
+	empty(): unknown;
+}>();
 
 const emit = defineEmits<{
 	(ev: 'queue', count: number): void;

@@ -9,27 +9,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template #empty><MkResult type="empty" :text="i18n.ts.noNotes"/></template>
 
 		<template #default="{ items: notes }">
-			<SkTransitionGroup
-				:class="[$style.root, { [$style.noGap]: noGap, '_gaps': !noGap, [$style.reverse]: paginationQuery.reversed }]"
-				:enterActiveClass="$style.transition_x_enterActive"
-				:leaveActiveClass="$style.transition_x_leaveActive"
-				:enterFromClass="$style.transition_x_enterFrom"
-				:leaveToClass="$style.transition_x_leaveTo"
-				:moveClass="$style.transition_x_move"
-				tag="div"
-			>
-				<div v-for="(note, i) in notes" :key="note.id" :class="{ '_gaps': !noGap }">
-					<DynamicNote :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id"/>
-					<MkAd v-if="note._shouldInsertAd_" :preferForms="['horizontal', 'horizontal-big']" :class="$style.ad"/>
-				</div>
-			</SkTransitionGroup>
+			<MkVirtualList :items="notes" :estimatedHeight="250" :gap="noGap ? 0 : 12" :class="[$style.root, { [$style.noGap]: noGap }]" :animate="prefer.s.animation">
+				<template #default="{ item: note }">
+					<div :class="{ '_gaps': !noGap }">
+						<DynamicNote @vue:mounted="markBootPhase('first_note')" :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id"/>
+						<MkAd v-if="(note as TimelineNote)._shouldInsertAd_" :preferForms="['horizontal', 'horizontal-big']" :class="$style.ad"/>
+					</div>
+				</template>
+			</MkVirtualList>
 		</template>
 	</MkPagination>
 </component>
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, onUnmounted, provide, useTemplateRef, TransitionGroup } from 'vue';
+import { markBootPhase } from '@@/js/telemetry/index.js';
+import { shallowRef, computed, watch, onUnmounted, provide, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { BasicTimelineType } from '@/timelines.js';
 import type { Paging } from '@/components/MkPagination.vue';
@@ -42,12 +37,13 @@ import { prefer } from '@/preferences.js';
 import DynamicNote from '@/components/DynamicNote.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import { i18n } from '@/i18n.js';
-import SkTransitionGroup from '@/components/SkTransitionGroup.vue';
+import MkVirtualList from '@/components/MkVirtualList.vue';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
 	list?: string;
 	antenna?: string;
+	untilDate?: number;
 	channel?: string;
 	role?: string;
 	sound?: boolean;
@@ -75,6 +71,7 @@ provide('inChannel', computed(() => props.src === 'channel'));
 
 type TimelineQueryType = {
 	antennaId?: string,
+	untilDate?: number,
 	withRenotes?: boolean,
 	withReplies?: boolean,
 	withFiles?: boolean,
@@ -89,7 +86,9 @@ const pagingComponent = useTemplateRef('pagingComponent');
 
 let tlNotesCount = 0;
 
-function prepend(note: Misskey.entities.Note) {
+type TimelineNote = Misskey.entities.Note & { _shouldInsertAd_?: boolean };
+
+function prepend(note: TimelineNote) {
 	if (pagingComponent.value == null) return;
 
 	tlNotesCount++;
@@ -107,9 +106,9 @@ function prepend(note: Misskey.entities.Note) {
 	}
 }
 
-let connection: Misskey.ChannelConnection | null = null;
-let connection2: Misskey.ChannelConnection | null = null;
-let paginationQuery: Paging | null = null;
+let connection: Pick<Misskey.IChannelConnection, 'dispose'> | null = null;
+let connection2: Pick<Misskey.IChannelConnection, 'dispose'> | null = null;
+const paginationQuery = shallowRef<Paging | null>(null);
 const noGap = !prefer.s.showGapBetweenNotesInTimeline;
 
 const stream = useStream();
@@ -119,12 +118,12 @@ function connectChannel() {
 		if (props.antenna == null) return;
 		connection = stream.useChannel('antenna', {
 			antennaId: props.antenna,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'home') {
 		connection = stream.useChannel('homeTimeline', {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
-		});
+		}).on('note', prepend);
 		connection2 = stream.useChannel('main');
 	} else if (props.src === 'local') {
 		connection = stream.useChannel('localTimeline', {
@@ -132,58 +131,55 @@ function connectChannel() {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'social') {
 		connection = stream.useChannel('hybridTimeline', {
 			withRenotes: props.withRenotes,
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'bubble') {
 		connection = stream.useChannel('bubbleTimeline', {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'global') {
 		connection = stream.useChannel('globalTimeline', {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			withBots: props.withBots,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'mentions') {
-		connection = stream.useChannel('main');
-		connection.on('mention', prepend);
+		connection = stream.useChannel('main').on('mention', prepend);
 	} else if (props.src === 'directs') {
 		const onNote = note => {
 			if (note.visibility === 'specified') {
 				prepend(note);
 			}
 		};
-		connection = stream.useChannel('main');
-		connection.on('mention', onNote);
+		connection = stream.useChannel('main').on('mention', onNote);
 	} else if (props.src === 'list') {
 		if (props.list == null) return;
 		connection = stream.useChannel('userList', {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			listId: props.list,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'channel') {
 		if (props.channel == null) return;
 		connection = stream.useChannel('channel', {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			channelId: props.channel,
-		});
+		}).on('note', prepend);
 	} else if (props.src === 'role') {
 		if (props.role == null) return;
 		connection = stream.useChannel('roleTimeline', {
 			roleId: props.role,
-		});
+		}).on('note', prepend);
 	}
-	if (props.src !== 'directs' && props.src !== 'mentions') connection?.on('note', prepend);
 }
 
 function disconnectChannel() {
@@ -198,6 +194,7 @@ function updatePaginationQuery() {
 	if (props.src === 'antenna') {
 		endpoint = 'antennas/notes';
 		query = {
+			untilDate: props.untilDate,
 			antennaId: props.antenna,
 		};
 	} else if (props.src === 'home') {
@@ -239,7 +236,7 @@ function updatePaginationQuery() {
 		};
 	} else if (props.src === 'mentions') {
 		endpoint = 'notes/mentions';
-		query = null;
+		query = {};
 	} else if (props.src === 'directs') {
 		endpoint = 'notes/mentions';
 		query = {
@@ -270,13 +267,13 @@ function updatePaginationQuery() {
 	}
 
 	if (endpoint && query) {
-		paginationQuery = {
+		paginationQuery.value = {
 			endpoint: endpoint,
 			limit: 10,
 			params: query,
 		};
 	} else {
-		paginationQuery = null;
+		paginationQuery.value = null;
 	}
 }
 
@@ -321,45 +318,6 @@ defineExpose({
 </script>
 
 <style lang="scss" module>
-.transition_x_move {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.transition_x_enterActive {
-	transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.7s cubic-bezier(0.23, 1, 0.32, 1);
-
-	&.note,
-	.note {
-		/* Skip Note Rendering有効時、TransitionGroupでnoteを追加するときに一瞬がくっとなる問題を抑制する */
-		content-visibility: visible !important;
-	}
-}
-
-.transition_x_leaveActive {
-	transition: height 0.2s cubic-bezier(0,.5,.5,1), opacity 0.2s cubic-bezier(0,.5,.5,1);
-}
-
-.transition_x_enterFrom {
-	opacity: 0;
-	transform: translateY(max(-64px, -100%));
-}
-
-@supports (interpolate-size: allow-keywords) {
-	.transition_x_leaveTo {
-		interpolate-size: allow-keywords; // heightのtransitionを動作させるために必要
-		height: 0;
-	}
-}
-
-.transition_x_leaveTo {
-	opacity: 0;
-}
-
-.reverse {
-	display: flex;
-	flex-direction: column-reverse;
-}
-
 .root {
 	container-type: inline-size;
 

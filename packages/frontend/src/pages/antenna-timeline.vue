@@ -6,11 +6,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader :actions="headerActions" :displayBackButton="true" :tabs="headerTabs">
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
-		<div ref="rootEl">
+		<div ref="rootEl" tabindex="-1">
 			<div v-if="queue > 0" :class="$style.new"><button class="_buttonPrimary" :class="$style.newButton" @click="top()">{{ i18n.ts.newNoteRecived }}</button></div>
 			<div :class="$style.tl">
 				<MkTimeline
-					ref="tlEl" :key="antennaId"
+					:untilDate="untilDate" :key="antennaId + (untilDate ?? '')"
 					src="antenna"
 					:antenna="antennaId"
 					:sound="true"
@@ -42,14 +42,14 @@ const props = defineProps<{
 const antenna = ref<Misskey.entities.Antenna | null>(null);
 const queue = ref(0);
 const rootEl = useTemplateRef('rootEl');
-const tlEl = useTemplateRef('tlEl');
+const untilDate = ref<number>();
 
 function queueUpdated(q) {
 	queue.value = q;
 }
 
 function top() {
-	scrollInContainer(rootEl.value, { top: 0 });
+	if (rootEl.value) scrollInContainer(rootEl.value, { top: 0 });
 }
 
 async function timetravel() {
@@ -58,7 +58,10 @@ async function timetravel() {
 	});
 	if (canceled) return;
 
-	tlEl.value.timetravel(date);
+	if (date) {
+		untilDate.value = new Date(date).getTime();
+		top();
+	}
 }
 
 function settings() {
@@ -66,7 +69,7 @@ function settings() {
 }
 
 function focus() {
-	tlEl.value.focus();
+	rootEl.value?.focus();
 }
 
 watch(() => props.antennaId, async () => {
