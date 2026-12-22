@@ -1,0 +1,77 @@
+packages/backend/src/server/api/endpoints/i/recap/available.ts
+  581e1653980a5fb0 1-32
+packages/backend/src/server/api/endpoint-list.ts
+  581e1653980a5fb0 463-464
+packages/backend/src/core/RecapService.ts
+  581e1653980a5fb0 1-695
+packages/backend/src/core/CoreModule.ts
+  581e1653980a5fb0 90,403,719
+packages/backend/src/server/api/endpoints/i/recap/show.ts
+  581e1653980a5fb0 1-49
+packages/backend/src/server/api/i-recap-schemas.ts
+  581e1653980a5fb0 1-150
+packages/backend/src/core/recap/recap-aggregator.ts
+  581e1653980a5fb0 1-571
+packages/backend/src/core/recap/recap-keywords.ts
+  581e1653980a5fb0 1-647
+packages/backend/test/unit/PariRecapAggregator.ts
+  581e1653980a5fb0 1-543
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "52f4161e21a08fe3c5df0a8301125149e9e2191c",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 2692,
+      "total_deletions": 0,
+      "accepted_lines": 2692,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/server/api/i-recap-schemas.ts": {
+          "additions": 150,
+          "accepted_lines": 150
+        },
+        "packages/backend/src/core/CoreModule.ts": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "packages/backend/src/core/recap/recap-keywords.ts": {
+          "additions": 647,
+          "accepted_lines": 647
+        },
+        "packages/backend/src/core/RecapService.ts": {
+          "additions": 695,
+          "accepted_lines": 695
+        },
+        "packages/backend/src/core/recap/recap-aggregator.ts": {
+          "additions": 571,
+          "accepted_lines": 571
+        },
+        "packages/backend/src/server/api/endpoints/i/recap/show.ts": {
+          "additions": 49,
+          "accepted_lines": 49
+        },
+        "packages/backend/test/unit/PariRecapAggregator.ts": {
+          "additions": 543,
+          "accepted_lines": 543
+        },
+        "packages/backend/src/server/api/endpoint-list.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/backend/src/server/api/endpoints/i/recap/available.ts": {
+          "additions": 32,
+          "accepted_lines": 32
+        }
+      }
+    }
+  }
+}
