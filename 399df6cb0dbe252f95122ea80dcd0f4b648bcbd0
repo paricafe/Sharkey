@@ -1,0 +1,64 @@
+packages/frontend/src/utility/event-tab.ts
+  581e1653980a5fb0 16-20
+packages/frontend/src/components/recap/MkRecapCover.vue
+  581e1653980a5fb0 7,40-41,54,172,257-264
+packages/frontend/src/pages/timeline.vue
+  581e1653980a5fb0 7-11,37,41,56,66-68,72-80,136,284,298,353-354,356,404-407
+packages/frontend/src/router.definition.ts
+  581e1653980a5fb0 31,621
+packages/frontend-shared/js/recap/recap-cover.css
+  581e1653980a5fb0 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "399df6cb0dbe252f95122ea80dcd0f4b648bcbd0",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 52,
+      "total_deletions": 52,
+      "accepted_lines": 54,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend-shared/js/recap/recap-cover.css": {
+          "additions": 1,
+          "deletions": 11,
+          "accepted_lines": 1
+        },
+        "packages/frontend/tsconfig.json": {
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/event.vue": {
+          "deletions": 23
+        },
+        "packages/frontend/src/components/recap/MkRecapCover.vue": {
+          "additions": 13,
+          "deletions": 4,
+          "accepted_lines": 13
+        },
+        "packages/frontend/src/router.definition.ts": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/event-tab.ts": {
+          "additions": 5,
+          "deletions": 2,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/timeline.vue": {
+          "additions": 31,
+          "deletions": 10,
+          "accepted_lines": 31
+        }
+      }
+    }
+  }
+}
