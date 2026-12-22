@@ -1144,6 +1144,7 @@ export default class Misskey implements MegalodonInterface {
       sensitive?: boolean
       spoiler_text?: string
       visibility?: 'public' | 'unlisted' | 'private' | 'direct'
+      visible_user_ids?: Array<string>
       scheduled_at?: string
       language?: string
       quote_id?: string
@@ -1153,6 +1154,7 @@ export default class Misskey implements MegalodonInterface {
       text: status
     }
     if (options) {
+      const hasMedia = Array.isArray(options.media_ids) && options.media_ids.length > 0
       if (options.media_ids) {
         params = Object.assign(params, {
           fileIds: options.media_ids
@@ -1178,7 +1180,7 @@ export default class Misskey implements MegalodonInterface {
           replyId: options.in_reply_to_id
         })
       }
-      if (options.sensitive) {
+      if (options.sensitive && !options.spoiler_text && !hasMedia) {
         params = Object.assign(params, {
           cw: ' '
         })
@@ -1191,6 +1193,11 @@ export default class Misskey implements MegalodonInterface {
       if (options.visibility) {
         params = Object.assign(params, {
           visibility: MisskeyAPI.Converter.encodeVisibility(options.visibility)
+        })
+      }
+      if (options.visible_user_ids !== undefined) {
+        params = Object.assign(params, {
+          visibleUserIds: options.visible_user_ids
         })
       }
       if (options.quote_id) {
@@ -1219,9 +1226,10 @@ export default class Misskey implements MegalodonInterface {
     _id: string,
     _options: {
       status?: string
-      spoiler_text?: string
+      spoiler_text?: string | null
       sensitive?: boolean
       media_ids?: Array<string> | null
+      visible_user_ids?: Array<string>
       poll?: { options?: Array<string>; expires_in?: number; multiple?: boolean; hide_totals?: boolean }
       visibility?: "public" | "unlisted" | "private" | "direct"
       in_reply_to_id?: string
@@ -1232,6 +1240,7 @@ export default class Misskey implements MegalodonInterface {
       text: _options.status
     }
     if (_options) {
+      const hasMedia = Array.isArray(_options.media_ids) && _options.media_ids.length > 0
       if (_options.media_ids) {
         params = Object.assign(params, {
           fileIds: _options.media_ids
@@ -1257,19 +1266,24 @@ export default class Misskey implements MegalodonInterface {
           poll: pollParam
         })
       }
-      if (_options.sensitive) {
+      if (_options.sensitive && !_options.spoiler_text && !hasMedia) {
         params = Object.assign(params, {
           cw: ' '
         })
       }
-      if (_options.spoiler_text) {
+      if (_options.spoiler_text !== undefined) {
         params = Object.assign(params, {
-          cw: _options.spoiler_text
+          cw: _options.spoiler_text || null
         })
       }
       if (_options.visibility) {
         params = Object.assign(params, {
           visibility: MisskeyAPI.Converter.encodeVisibility(_options.visibility)
+        })
+      }
+      if (_options.visible_user_ids !== undefined) {
+        params = Object.assign(params, {
+          visibleUserIds: _options.visible_user_ids
         })
       }
     }

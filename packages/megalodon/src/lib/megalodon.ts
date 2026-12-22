@@ -656,6 +656,7 @@ export interface MegalodonInterface {
       sensitive?: boolean
       spoiler_text?: string
       visibility?: 'public' | 'unlisted' | 'private' | 'direct'
+      visible_user_ids?: Array<string>
       scheduled_at?: string
       language?: string
       quote_id?: string
@@ -683,9 +684,10 @@ export interface MegalodonInterface {
     id: string,
     options: {
       status?: string
-      spoiler_text?: string
+      spoiler_text?: string | null
       sensitive?: boolean
       media_ids?: Array<string>
+      visible_user_ids?: Array<string>
       poll?: { options?: Array<string>; expires_in?: number; multiple?: boolean; hide_totals?: boolean }
     }
   ): Promise<Response<Entity.Status>>

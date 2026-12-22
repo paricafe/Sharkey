@@ -5,6 +5,7 @@
 
 import { Misskey } from 'megalodon';
 import { Injectable } from '@nestjs/common';
+import type { MiAccessToken } from '@/models/AccessToken.js';
 import { MiLocalUser } from '@/models/User.js';
 import { AuthenticateService } from '@/server/api/AuthenticateService.js';
 import type { FastifyRequest } from 'fastify';
@@ -15,16 +16,23 @@ export class MastodonClientService {
 		private readonly authenticateService: AuthenticateService,
 	) {}
 
+	public async getAuthContext(
+		request: FastifyRequest,
+		accessToken?: string | null,
+	): Promise<{ client: Misskey, me: MiLocalUser | null, token: MiAccessToken | null }> {
+		const authorization = request.headers.authorization;
+		const resolvedToken = accessToken !== undefined ? accessToken : getAccessToken(authorization);
+		const [me, token] = await this.authenticateService.authenticate(resolvedToken);
+		const client = this.getClient(request, resolvedToken);
+
+		return { client, me, token };
+	}
+
 	/**
 	 * Gets the authenticated user and API client for a request.
 	 */
 	public async getAuthClient(request: FastifyRequest, accessToken?: string | null): Promise<{ client: Misskey, me: MiLocalUser | null }> {
-		const authorization = request.headers.authorization;
-		accessToken = accessToken !== undefined ? accessToken : getAccessToken(authorization);
-
-		const me = await this.getAuth(request, accessToken);
-		const client = this.getClient(request, accessToken);
-
+		const { client, me } = await this.getAuthContext(request, accessToken);
 		return { client, me };
 	}
 

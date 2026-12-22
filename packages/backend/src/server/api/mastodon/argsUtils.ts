@@ -21,7 +21,8 @@ export interface TimelineArgs {
 }
 
 // Values taken from https://docs.joinmastodon.org/client/intro/#boolean
-export function toBoolean(value: string | undefined): boolean | undefined {
+export function toBoolean(value: string | boolean | undefined): boolean | undefined {
+	if (typeof value === 'boolean') return value;
 	if (!value) return undefined;
 	return !['0', 'f', 'F', 'false', 'FALSE', 'off', 'OFF'].includes(value);
 }
