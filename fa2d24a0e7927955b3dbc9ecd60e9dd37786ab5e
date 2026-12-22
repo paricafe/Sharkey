@@ -1,0 +1,92 @@
+packages/misskey-js/src/autogen/types.ts
+  581e1653980a5fb0 538-559,2328-2475,4013-4028,7011-7048,8931,8938-8944,8947,8952,8959,8969,8972,8974,8981,8991,8996,10968,11999-12008,13475-13476,14170,14177,14179-14180,14184-14283,15051-15054,16376,16969-16980,17019,20646,20656-20679,20684-20685,20689-20710,20759,20766,20768-20769,20773-20777,20826,20833,20835-20836,20840-20844,20893,20903-20924,20929-20930,20934-21104,21114-21135,21146-22195,22246,22256-22260,22271-22401,22987-22996,28118,28125,32318,38935,38993,39000,39008-39013,39063,39073-39077,39082-39083,39087-39220,46557,46567-46575,46580-46581,46585-46688,46746,46757-46762,46767-46768,46772-46786
+packages/misskey-js/src/autogen/endpoint.ts
+  581e1653980a5fb0 41,147-158,467-469,596-601,731,812-818,885,1018-1019,1104-1106
+packages/backend/src/models/json-schema/note-reaction.ts
+  581e1653980a5fb0 25-29
+packages/misskey-js/src/autogen/entities.ts
+  581e1653980a5fb0 44,150-161,470-472,599-604
+packages/backend/src/server/api/endpoints/admin/announcements/list.ts
+  581e1653980a5fb0 45-49
+packages/misskey-js/src/autogen/apiClientJSDoc.ts
+  581e1653980a5fb0 277-285,1174-1234,1242-1250,1978-1985,3471-3487,4427-4454
+packages/backend/src/server/api/endpoints/admin/drive/show-file.ts
+  581e1653980a5fb0 153-159
+packages/misskey-js/src/entities.ts
+  581e1653980a5fb0 98-102,311,344,354-355,366-367,381-382
+packages/misskey-js/src/streaming.types.ts
+  581e1653980a5fb0 48,169-170,225-229,304-367,369
+packages/misskey-js/etc/misskey-js.api.md
+  581e1653980a5fb0 155-156,472-494,497-507,766,886-887,942-950,1039-1094,1096-1106,1714,1820-1831,2140-2142,2269-2274,2910-2911,2914-2918,3151-3155,3345,3683-3693,3696-3700,3738,3917-3918,3961-3963,3970,3980-3981,4279-4280
+packages/misskey-js/src/consts.ts
+  581e1653980a5fb0 142-143,284-290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "fa2d24a0e7927955b3dbc9ecd60e9dd37786ab5e",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 3549,
+      "total_deletions": 72,
+      "accepted_lines": 3549,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/backend/src/server/api/endpoints/admin/drive/show-file.ts": {
+          "additions": 7,
+          "accepted_lines": 7
+        },
+        "packages/misskey-js/src/autogen/endpoint.ts": {
+          "additions": 36,
+          "accepted_lines": 36
+        },
+        "packages/backend/src/server/api/endpoints/admin/announcements/list.ts": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "packages/misskey-js/src/autogen/apiClientJSDoc.ts": {
+          "additions": 154,
+          "accepted_lines": 154
+        },
+        "packages/misskey-js/src/entities.ts": {
+          "additions": 14,
+          "deletions": 1,
+          "accepted_lines": 14
+        },
+        "packages/misskey-js/src/streaming.types.ts": {
+          "additions": 79,
+          "accepted_lines": 79
+        },
+        "packages/misskey-js/src/autogen/entities.ts": {
+          "additions": 22,
+          "accepted_lines": 22
+        },
+        "packages/misskey-js/src/autogen/types.ts": {
+          "additions": 3026,
+          "deletions": 67,
+          "accepted_lines": 3026
+        },
+        "packages/misskey-js/src/consts.ts": {
+          "additions": 10,
+          "accepted_lines": 10
+        },
+        "packages/backend/src/models/json-schema/note-reaction.ts": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "packages/misskey-js/etc/misskey-js.api.md": {
+          "additions": 191,
+          "deletions": 4,
+          "accepted_lines": 191
+        }
+      }
+    }
+  }
+}
