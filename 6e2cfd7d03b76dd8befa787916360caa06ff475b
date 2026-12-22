@@ -1,0 +1,99 @@
+packages/frontend/src/utility/misskey-api.ts
+  581e1653980a5fb0 9-20,22,25,27-34,58,62-64,66-69,71-98,100-107,109-122,124-127,140,142,144-191,194-212,215-239,241-243,246-263,265
+packages/frontend/src/utility/upload.ts
+  581e1653980a5fb0 38,97
+packages/frontend/src/use/use-note-capture.ts
+  581e1653980a5fb0 6-7,24,51-55,72-78
+packages/frontend/src/utility/cache.ts
+  581e1653980a5fb0 9,21,37,51-60
+packages/frontend-shared/js/note-reaction-outbox.ts
+  581e1653980a5fb0 1-395
+packages/frontend/src/pages/chat/room.form.vue
+  581e1653980a5fb0 37,47,186,193,197-200,203,214,218-221,224
+packages/frontend/test/persistent-intent-outbox.test.ts
+  581e1653980a5fb0 1-694
+packages/frontend-shared/js/persistent-intent-outbox.ts
+  581e1653980a5fb0 1-905
+packages/frontend/test/pari-network.test.ts
+  581e1653980a5fb0 1-329
+packages/frontend/src/signout.ts
+  581e1653980a5fb0 6,24
+packages/frontend-shared/js/network.ts
+  581e1653980a5fb0 1-846
+packages/frontend/src/utility/note-reactions.ts
+  581e1653980a5fb0 1-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "6e2cfd7d03b76dd8befa787916360caa06ff475b",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 3498,
+      "total_deletions": 100,
+      "accepted_lines": 3498,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/utility/upload.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/use/use-note-capture.ts": {
+          "additions": 15,
+          "deletions": 6,
+          "accepted_lines": 15
+        },
+        "packages/frontend-shared/js/persistent-intent-outbox.ts": {
+          "additions": 905,
+          "accepted_lines": 905
+        },
+        "packages/frontend/src/utility/note-reactions.ts": {
+          "additions": 76,
+          "accepted_lines": 76
+        },
+        "packages/frontend-shared/js/note-reaction-outbox.ts": {
+          "additions": 395,
+          "accepted_lines": 395
+        },
+        "packages/frontend/test/persistent-intent-outbox.test.ts": {
+          "additions": 694,
+          "accepted_lines": 694
+        },
+        "packages/frontend/src/utility/misskey-api.ts": {
+          "additions": 206,
+          "deletions": 86,
+          "accepted_lines": 206
+        },
+        "packages/frontend-shared/js/network.ts": {
+          "additions": 846,
+          "accepted_lines": 846
+        },
+        "packages/frontend/test/pari-network.test.ts": {
+          "additions": 329,
+          "accepted_lines": 329
+        },
+        "packages/frontend/src/pages/chat/room.form.vue": {
+          "additions": 15,
+          "deletions": 4,
+          "accepted_lines": 15
+        },
+        "packages/frontend/src/signout.ts": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/cache.ts": {
+          "additions": 13,
+          "deletions": 4,
+          "accepted_lines": 13
+        }
+      }
+    }
+  }
+}
