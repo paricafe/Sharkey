@@ -26,6 +26,7 @@ import type { Paging } from '@/components/MkPagination.vue';
 import type { FollowingFeedTab } from '@/types/following-feed.js';
 import { i18n } from '@/i18n.js';
 import MkDateSeparatedList from '@/components/MkDateSeparatedList.vue';
+import type { ComponentExposed } from 'vue-component-type-helpers';
 import MkPagination from '@/components/MkPagination.vue';
 import SkFollowingFeedEntry from '@/components/SkFollowingFeedEntry.vue';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
@@ -77,7 +78,7 @@ const latestNotesPagination: Paging<'notes/following'> = {
 	})),
 };
 
-const latestNotesPaging = shallowRef<InstanceType<typeof MkPagination>>();
+const latestNotesPaging = shallowRef<ComponentExposed<typeof MkPagination>>();
 </script>
 
 <style module lang="scss">

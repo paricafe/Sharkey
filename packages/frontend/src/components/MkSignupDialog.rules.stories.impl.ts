@@ -4,7 +4,7 @@
  */
 
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { expect, userEvent, waitFor, within } from '@storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { StoryObj } from '@storybook/vue3';
 import { onBeforeUnmount } from 'vue';
 import MkSignupServerRules from './MkSignupDialog.rules.vue';
@@ -59,13 +59,13 @@ export const Empty = {
 		(_, context) => ({
 			setup() {
 				// @ts-expect-error serverRules is for test
-				instance.serverRules = context.args.serverRules;
+				Object.assign(instance, { serverRules: context.args.serverRules });
 				// @ts-expect-error tosUrl is for test
-				instance.tosUrl = context.args.tosUrl;
+				Object.assign(instance, { tosUrl: context.args.tosUrl });
 				onBeforeUnmount(() => {
 					// FIXME: 呼び出されない
-					instance.serverRules = [];
-					instance.tosUrl = null;
+					Object.assign(instance, { serverRules: [] });
+					Object.assign(instance, { tosUrl: null });
 				});
 			},
 			template: '<story/>',

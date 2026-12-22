@@ -167,7 +167,7 @@ const stopWhenComputed = useInterval(() => {
 		}
 	}
 
-	if (done >= needToDo) stopWhenComputed();
+	if (done >= needToDo) stopWhenComputed?.();
 }, 100, {
 	immediate: true,
 	afterMounted: true,

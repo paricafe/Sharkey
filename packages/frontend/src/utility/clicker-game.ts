@@ -23,12 +23,12 @@ let prev = '';
 
 export async function load() {
 	try {
-		saveData.value = await misskeyApi('i/registry/get', {
+		saveData.value = await misskeyApi<SaveData>('i/registry/get', {
 			scope: ['clickerGame'],
 			key: 'saveData',
 		});
 	} catch (err) {
-		if (err.code === 'NO_SUCH_KEY') {
+		if (err && typeof err === 'object' && 'code' in err && err.code === 'NO_SUCH_KEY') {
 			saveData.value = {
 				gameVersion: 2,
 				cookies: 0,

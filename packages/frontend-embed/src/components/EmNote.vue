@@ -141,7 +141,7 @@ const emit = defineEmits<{
 	(ev: 'removeReaction', emoji: string): void;
 }>();
 
-const inChannel = inject('inChannel', null);
+const inChannel = inject<Readonly<import('vue').Ref<boolean>> | null>('inChannel', null);
 
 const note = ref((props.note));
 

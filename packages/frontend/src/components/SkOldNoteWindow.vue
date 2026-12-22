@@ -108,7 +108,7 @@ const emit = defineEmits<{
 	(ev: 'closed'): void;
 }>();
 
-const inChannel = inject('inChannel', null);
+const inChannel = inject<Readonly<import('vue').Ref<boolean>> | null>('inChannel', null);
 
 let note = ref(deepClone(props.note));
 

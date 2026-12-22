@@ -5,24 +5,32 @@
 
 /* eslint-disable */
 
-const ChiptuneAudioContext = window.AudioContext || window.webkitAudioContext;
+const ChiptuneAudioContext = window.AudioContext;
 
 let libopenmpt
 let libopenmptLoadPromise
 
 type ChiptuneJsConfig = {
-	repeatCount: number | null;
-	context: AudioContext | null;
+	repeatCount: number | undefined;
+	context: AudioContext | undefined;
 };
 
-export function ChiptuneJsConfig (repeatCount?: number, context?: AudioContext) {
+export function ChiptuneJsConfig (this: ChiptuneJsConfig, repeatCount?: number, context?: AudioContext) {
 	this.repeatCount = repeatCount;
 	this.context = context;
 }
 
 ChiptuneJsConfig.prototype.constructor = ChiptuneJsConfig;
 
-export function ChiptuneJsPlayer (config: ChiptuneJsConfig) {
+export function ChiptuneJsPlayer (this: {
+	config: ChiptuneJsConfig;
+	audioContext: AudioContext;
+	context: GainNode;
+	currentPlayingNode: ScriptProcessorNode | null;
+	handlers: unknown[];
+	touchLocked: boolean;
+	volume: number;
+}, config: ChiptuneJsConfig) {
 	this.config = config;
 	this.audioContext = config.context || new ChiptuneAudioContext();
 	this.context = this.audioContext.createGain();

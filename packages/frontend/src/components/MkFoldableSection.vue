@@ -86,6 +86,11 @@ function afterLeave(el: Element) {
 onMounted(() => {
 	parentBg.value = getBgColor(rootEl.value?.parentElement);
 });
+defineExpose({
+	toggleContent(expanded: boolean) {
+		showBody.value = expanded;
+	},
+});
 </script>
 
 <style lang="scss" module>

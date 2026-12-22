@@ -44,7 +44,7 @@ function getDateText(dateInstance: Date) {
 	return `${year.toString()}/${month.toString()}/${date.toString()} ${hour.toString().padStart(2, '0')}:00:00`;
 }
 
-const items = computed<({
+type TimelineItem = {
 	id: string;
 	type: 'event';
 	timestamp: number;
@@ -57,8 +57,10 @@ const items = computed<({
 	prevText: string;
 	next: Date | null;
 	nextText: string;
-})[]>(() => {
-		const results = [];
+};
+
+const items = computed(() => {
+		const results: TimelineItem[] = [];
 		for (let i = 0; i < events.value.length; i++) {
 			const item = events.value[i];
 

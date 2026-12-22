@@ -18,7 +18,7 @@ import { instance } from '@/instance.js';
 import SkUrlPreviewGroup from '@/components/SkUrlPreviewGroup.vue';
 
 defineProps<{
-	block: Misskey.entities.PageBlock,
+	block: Extract<Misskey.entities.PageBlock, { type: 'text' }>,
 	page: Misskey.entities.Page,
 }>();
 

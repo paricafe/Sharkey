@@ -103,11 +103,11 @@ import { initChart } from '@/utility/init-chart.js';
 
 initChart();
 
-const shouldShowFederation = computed(() => (instance.federation !== 'none' || $i?.isModerator) && policies.canViewFederation);
+const shouldShowFederation = computed(() => (instance.federation !== 'none' || $i?.isModerator) && policies.value.canViewFederation);
 
 const chartLimit = 500;
 const chartSpan = ref<'hour' | 'day'>('hour');
-const chartSrc = ref('active-users');
+const chartSrc = ref<InstanceType<typeof MkChart>['$props']['src']>('active-users');
 const heatmapSrc = ref<HeatmapSource>('active-users');
 const subDoughnutEl = useTemplateRef('subDoughnutEl');
 const pubDoughnutEl = useTemplateRef('pubDoughnutEl');

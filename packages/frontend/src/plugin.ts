@@ -8,6 +8,7 @@ import { Interpreter, Parser, utils, values } from '@syuilo/aiscript';
 import { compareVersions } from 'compare-versions';
 import { v4 as uuid } from 'uuid';
 import * as Misskey from 'misskey-js';
+import type { FormItem } from '@/utility/form.js';
 import { aiScriptReadline, createAiScriptEnv } from '@/aiscript/api.js';
 import { store } from '@/store.js';
 import * as os from '@/os.js';
@@ -17,11 +18,18 @@ import { prefer } from '@/preferences.js';
 import { warningExternalWebsite } from '@/utility/warning-external-website.js';
 import { deepClone } from '@/utility/clone.js';
 
+type PluginValue = string | number | boolean | null;
+type PluginField<T extends FormItem> = T extends { type: 'radio' }
+	? { type: 'radio'; label?: string; hidden?: boolean; default?: PluginValue; options: { label: string; value: PluginValue }[] }
+	: T extends { type: 'string' | 'number' | 'boolean' | 'enum' | 'range' }
+		? Omit<T, 'hidden' | 'textConverter'> & { hidden?: boolean }
+		: never;
+
 export type Plugin = {
 	installId: string;
 	name: string;
 	active: boolean;
-	config?: Record<string, { default: any }>;
+	config?: Record<string, PluginField<FormItem>>;
 	configData: Record<string, any>;
 	src: string | null;
 	version: string;
@@ -106,7 +114,7 @@ export async function authorizePlugin(plugin: Plugin) {
 			title: i18n.ts.tokenRequested,
 			information: i18n.ts.pluginTokenRequestedDescription,
 			initialName: plugin.name,
-			initialPermissions: plugin.permissions,
+			initialPermissions: Misskey.permissions.filter(permission => plugin.permissions?.includes(permission)),
 			withSharedAccess: false,
 		}, {
 			done: async result => {
@@ -241,6 +249,7 @@ async function launchPlugin(id: Plugin['installId']): Promise<void> {
 	pluginLogs.value.set(plugin.installId, []);
 
 	function systemLog(message: string, isError = false): void {
+		if (!plugin) return;
 		pluginLogs.value.get(plugin.installId)?.push({
 			at: Date.now(),
 			isSystem: true,

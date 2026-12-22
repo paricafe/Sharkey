@@ -85,8 +85,8 @@ async function editScheduleNote() {
 
 	await os.post({
 		initialNote: props.note,
-		renote: props.note.renote,
-		reply: props.note.reply,
+		renote: props.note.renote ?? undefined,
+		reply: props.note.reply ?? undefined,
 		channel: props.note.channel,
 	});
 	emit('editScheduleNote');

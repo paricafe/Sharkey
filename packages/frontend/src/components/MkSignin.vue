@@ -118,7 +118,7 @@ function onPasskeyLogin(): void {
 			.then((res) => {
 				passkeyContext.value = res.context ?? '';
 				credentialRequest.value = parseRequestOptionsFromJSON({
-					publicKey: res.option,
+					publicKey: res.option as Parameters<typeof parseRequestOptionsFromJSON>[0]["publicKey"],
 				});
 
 				page.value = 'passkey';
@@ -129,11 +129,17 @@ function onPasskeyLogin(): void {
 }
 
 function onPasskeyDone(credential: AuthenticationPublicKeyCredential): void {
+	const json = credential.toJSON();
+	const assertion = {
+		...json,
+		authenticatorAttachment: json.authenticatorAttachment ?? undefined,
+		response: { ...json.response, userHandle: json.response.userHandle ?? undefined },
+	};
 	waiting.value = true;
 
 	if (doingPasskeyFromInputPage.value) {
 		misskeyApi('signin-with-passkey', {
-			credential: credential.toJSON(),
+			credential: assertion,
 			context: passkeyContext.value,
 		}).then((res) => {
 			if (res.signinResponse == null) {
@@ -147,7 +153,7 @@ function onPasskeyDone(credential: AuthenticationPublicKeyCredential): void {
 		tryLogin({
 			username: userInfo.value.username,
 			password: password.value,
-			credential: credential.toJSON(),
+			credential: assertion,
 		});
 	}
 }
@@ -252,7 +258,7 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 				case 'passkey': {
 					if (webAuthnSupported()) {
 						credentialRequest.value = parseRequestOptionsFromJSON({
-							publicKey: res.authRequest,
+							publicKey: res.authRequest as Parameters<typeof parseRequestOptionsFromJSON>[0]["publicKey"],
 						});
 						page.value = 'passkey';
 					} else {

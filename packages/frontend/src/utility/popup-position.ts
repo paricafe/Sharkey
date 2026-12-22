@@ -12,6 +12,7 @@ export function calcPopupPosition(el: HTMLElement, props: {
 	x?: number;
 	y?: number;
 }): { top: number; left: number; transformOrigin: string; } {
+	const { x = window.scrollX, y = window.scrollY } = props;
 	const contentWidth = el.offsetWidth;
 	const contentHeight = el.offsetHeight;
 
@@ -31,8 +32,8 @@ export function calcPopupPosition(el: HTMLElement, props: {
 			left = rect.left + window.scrollX + (props.anchorElement.offsetWidth / 2);
 			top = (rect.top + window.scrollY - contentHeight) - props.innerMargin;
 		} else {
-			left = props.x;
-			top = (props.y - contentHeight) - props.innerMargin;
+			left = x;
+			top = (y - contentHeight) - props.innerMargin;
 		}
 
 		left -= (el.offsetWidth / 2);
@@ -54,8 +55,8 @@ export function calcPopupPosition(el: HTMLElement, props: {
 			left = rect.left + window.scrollX + (props.anchorElement.offsetWidth / 2);
 			top = (rect.top + window.scrollY + props.anchorElement.offsetHeight) + props.innerMargin;
 		} else {
-			left = props.x;
-			top = (props.y) + props.innerMargin;
+			left = x;
+			top = (y) + props.innerMargin;
 		}
 
 		left -= (el.offsetWidth / 2);
@@ -77,8 +78,8 @@ export function calcPopupPosition(el: HTMLElement, props: {
 			left = (rect.left + window.scrollX - contentWidth) - props.innerMargin;
 			top = rect.top + window.scrollY + (props.anchorElement.offsetHeight / 2);
 		} else {
-			left = (props.x - contentWidth) - props.innerMargin;
-			top = props.y;
+			left = (x - contentWidth) - props.innerMargin;
+			top = y;
 		}
 
 		left = Math.max(HORIZONTAL_MARGIN, left);
@@ -103,14 +104,14 @@ export function calcPopupPosition(el: HTMLElement, props: {
 				top = rect.top + window.scrollY;
 				if (props.alignOffset != null) top += props.alignOffset;
 			} else if (props.align === 'bottom') {
-				// TODO
+				top = rect.bottom + window.scrollY - contentHeight + (props.alignOffset ?? 0);
 			} else { // center
 				top = rect.top + window.scrollY + (props.anchorElement.offsetHeight / 2);
 				top -= (el.offsetHeight / 2);
 			}
 		} else {
-			left = props.x + props.innerMargin;
-			top = props.y;
+			left = x + props.innerMargin;
+			top = y;
 			top -= (el.offsetHeight / 2);
 		}
 

@@ -19,7 +19,7 @@ function safeURIDecode(str: string): string {
 
 interface RouteDefBase {
 	path: string;
-	query?: Record<string, string>;
+	query?: Partial<Record<string, string>>;
 	loginRequired?: boolean;
 	name?: string;
 	hash?: string;
@@ -58,7 +58,7 @@ export type RouterEvents = {
 		beforeFullPath: string;
 		fullPath: string;
 		route: RouteDef | null;
-		props: Map<string, string> | null;
+		props: Map<string, string | boolean> | null;
 	}) => void;
 	same: () => void;
 };
@@ -218,7 +218,7 @@ export class Nirax<DEF extends RouteDef[]> extends EventEmitter<RouterEvents> {
 
 						for (const q in route.query) {
 							const as = route.query[q];
-							if (queryObject[q]) {
+							if (as && queryObject[q]) {
 								props.set(as, safeURIDecode(queryObject[q]));
 							}
 						}
@@ -283,7 +283,7 @@ export class Nirax<DEF extends RouteDef[]> extends EventEmitter<RouterEvents> {
 		}
 
 		if (res.route.loginRequired && !this.isLoggedIn) {
-			res.route.component = this.notFoundPageComponent;
+			res.route = { ...res.route, component: this.notFoundPageComponent };
 			res.props.set('showLoginPopup', true);
 		}
 
@@ -340,7 +340,7 @@ export class Nirax<DEF extends RouteDef[]> extends EventEmitter<RouterEvents> {
 		});
 	}
 
-	public useListener<E extends keyof RouterEvents, L = RouterEvents[E]>(event: E, listener: L) {
+	public useListener<E extends keyof RouterEvents>(event: E, listener: EventEmitter.EventListener<RouterEvents, E>) {
 		this.addListener(event, listener);
 
 		onBeforeUnmount(() => {

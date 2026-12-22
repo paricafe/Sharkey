@@ -49,6 +49,13 @@ function doSucceeded(fileId: string, to: boolean) {
 const exampleNote = reactive<Misskey.entities.Note>({
 	id: '0000000000',
 	createdAt: '2019-04-14T17:30:49.181Z',
+	threadId: '0000000000',
+	userHost: null,
+	isMutingThread: false,
+	isMutingNote: false,
+	isFavorited: false,
+	isRenoted: false,
+	bypassSilence: false,
 	userId: '0000000001',
 	user: $i!,
 	text: i18n.ts._initialTutorial._howToMakeAttachmentsSensitive._exampleNote.note,

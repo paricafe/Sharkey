@@ -39,7 +39,7 @@ import * as Misskey from 'misskey-js';
 import { i18n } from '@/i18n.js';
 
 const props = withDefaults(defineProps<{
-	role: Misskey.entities.Role;
+	role: Pick<Misskey.entities.Role, 'id' | 'color' | 'iconUrl' | 'isAdministrator' | 'isModerator' | 'name' | 'description'> & Partial<Pick<Misskey.entities.Role, 'isPublic' | 'target' | 'usersCount'>>;
 	forModeration: boolean;
 	detailed?: boolean;
 }>(), {

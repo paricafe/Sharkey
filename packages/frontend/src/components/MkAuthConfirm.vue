@@ -155,7 +155,7 @@ async function init() {
 		users.value.set($i.id, $i);
 	}
 
-	const accounts = await getAccounts();
+	const accounts = (await getAccounts()).filter(a => a.token != null);
 
 	const accountIdsToFetch = accounts.map(a => a.id).filter(id => !users.value.has(id));
 
@@ -169,7 +169,7 @@ async function init() {
 
 			users.value.set(user.id, {
 				...user,
-				token: accounts.find(a => a.id === user.id)!.token,
+				token: accounts.find(a => a.id === user.id)!.token!,
 			});
 		}
 	}

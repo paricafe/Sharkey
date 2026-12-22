@@ -354,7 +354,7 @@ export function getNoteMenu(props: {
 				icon: 'ti ti-link',
 				text: i18n.ts.copyRemoteLink,
 				action: () => {
-					copyToClipboard(appearNote.url ?? appearNote.uri);
+					copyToClipboard(appearNote.url ?? appearNote.uri ?? `${url}/notes/${appearNote.id}`);
 				},
 			}, {
 				icon: 'ti ti-external-link',
@@ -543,7 +543,7 @@ export function getNoteMenu(props: {
 				icon: 'ti ti-link',
 				text: i18n.ts.copyRemoteLink,
 				action: () => {
-					copyToClipboard(appearNote.url ?? appearNote.uri);
+					copyToClipboard(appearNote.url ?? appearNote.uri ?? `${url}/notes/${appearNote.id}`);
 				},
 			}, {
 				icon: 'ti ti-external-link',

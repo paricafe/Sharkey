@@ -62,11 +62,12 @@ const history = ref<{ path: string; }[]>([{
 	path: windowRouter.getCurrentFullPath(),
 }]);
 const buttonsLeft = computed(() => {
-	const buttons: Record<string, unknown>[] = [];
+	const buttons: { title: string; icon: string; onClick: () => void }[] = [];
 
 	if (history.value.length > 1) {
 		buttons.push({
 			icon: 'ti ti-arrow-left',
+			title: i18n.ts.goBack,
 			onClick: back,
 		});
 	}

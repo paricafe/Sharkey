@@ -7,7 +7,7 @@ import * as Misskey from 'misskey-js';
 
 type EnumItem = string | {
 	label: string;
-	value: string;
+	value: string | null;
 };
 
 type Hidden = boolean | ((v: any) => boolean);
@@ -91,10 +91,10 @@ type GetItemType<Item extends FormItem> =
 	Item['type'] extends 'string' ? string :
 	Item['type'] extends 'number' ? number :
 	Item['type'] extends 'boolean' ? boolean :
-	Item['type'] extends 'radio' ? unknown :
+	Item extends { type: 'radio'; options: { value: infer T }[] } ? T :
 	Item['type'] extends 'range' ? number :
 	Item['type'] extends 'enum' ? string :
-	Item['type'] extends 'array' ? unknown[] :
+	Item['type'] extends 'array' ? Item extends { default: infer T extends unknown[] } ? T : unknown[] :
 	Item['type'] extends 'object' ? Record<string, unknown> :
 	Item['type'] extends 'drive-file' ? Misskey.entities.DriveFile | undefined :
 	never;

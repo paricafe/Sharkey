@@ -12,7 +12,7 @@ export async function lookupUser() {
 	const { canceled, result } = await os.inputText({
 		title: i18n.ts.usernameOrUserId,
 	});
-	if (canceled) return;
+	if (canceled || !result) return;
 
 	const show = (user) => {
 		os.pageWindow(`/admin/user/${user.id}`);
@@ -46,14 +46,14 @@ export async function lookupUserByEmail() {
 		title: i18n.ts.emailAddress,
 		type: 'email',
 	});
-	if (canceled) return;
+	if (canceled || !result) return;
 
 	try {
 		const user = await os.apiWithDialog('admin/accounts/find-by-email', { email: result });
 
 		os.pageWindow(`/admin/user/${user.id}`);
 	} catch (err) {
-		if (err.code === 'USER_NOT_FOUND') {
+		if (err && typeof err === 'object' && 'code' in err && err.code === 'USER_NOT_FOUND') {
 			os.alert({
 				type: 'error',
 				text: i18n.ts.noSuchUser,
@@ -69,7 +69,7 @@ export async function lookupFile() {
 		title: i18n.ts.fileIdOrUrl,
 		minLength: 1,
 	});
-	if (canceled) return;
+	if (canceled || !q) return;
 
 	const show = (file) => {
 		os.pageWindow(`/admin/file/${file.id}`);

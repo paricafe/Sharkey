@@ -100,6 +100,7 @@ async function renderChart() {
 				borderRadius: 3,
 				backgroundColor(c) {
 					const v = c.dataset.data[c.dataIndex] as unknown as typeof data[0];
+					if (!v) return alpha(color, 0);
 					const value = v.v;
 					const m = max(v.y);
 					if (m === 0) {
@@ -180,7 +181,7 @@ async function renderChart() {
 					callbacks: {
 						title(context) {
 							const v = context[0].dataset.data[context[0].dataIndex];
-							return getYYYYMMDD(new Date(new Date(v.y).getTime() + (v.x * 86400000)));
+							return getYYYYMMDD(new Date(new Date(v.y).getTime() + (Number(v.x) * 86400000)));
 						},
 						label(context) {
 							const v = context.dataset.data[context.dataIndex] as unknown as typeof data[0];

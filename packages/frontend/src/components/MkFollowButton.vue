@@ -48,7 +48,7 @@ import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 
 const props = withDefaults(defineProps<{
-	user: Misskey.entities.UserDetailed,
+	user: Misskey.entities.UserLite & Partial<Pick<Misskey.entities.UserDetailed, 'isFollowing' | 'hasPendingFollowRequestFromYou' | 'isLocked'>>,
 	full?: boolean,
 	large?: boolean,
 	disabled?: boolean,
@@ -62,6 +62,10 @@ const emit = defineEmits<{
 	(_: 'update:user', value: Misskey.entities.UserDetailed): void,
 	(_: 'update:wait', value: boolean): void,
 }>();
+
+function isDetailed(user: Misskey.entities.User): user is Misskey.entities.UserDetailed {
+	return 'isLocked' in user;
+}
 
 const isFollowing = ref(props.user.isFollowing);
 const hasPendingFollowRequestFromYou = ref(props.user.hasPendingFollowRequestFromYou);
@@ -138,10 +142,12 @@ async function onClick() {
 					userId: props.user.id,
 					withReplies: prefer.s.defaultFollowWithReplies,
 				});
-				emit('update:user', {
-					...props.user,
-					withReplies: prefer.s.defaultFollowWithReplies,
-				});
+				if (isDetailed(props.user)) {
+					emit('update:user', {
+						...props.user,
+						withReplies: prefer.s.defaultFollowWithReplies,
+					});
+				}
 				hasPendingFollowRequestFromYou.value = true;
 
 				if ($i == null) {

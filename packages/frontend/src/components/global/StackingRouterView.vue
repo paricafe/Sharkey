@@ -53,11 +53,12 @@ const props = defineProps<{
 	router?: Router;
 }>();
 
-const router = props.router ?? inject(DI.router);
+const providedRouter = props.router ?? inject(DI.router);
 
-if (router == null) {
+if (providedRouter == null) {
 	throw new Error('no router provided');
 }
+const router = providedRouter;
 
 const currentDepth = inject(DI.routerCurrentDepth, 0);
 provide(DI.routerCurrentDepth, currentDepth + 1);
@@ -88,7 +89,7 @@ router.useListener('change', ({ resolved }) => {
 	const fullPath = router.getCurrentFullPath();
 
 	if (tabs.value.some(tab => tab.routePath === routePath && deepEqual(resolved.props, tab.props))) {
-		const newTabs = [];
+		const newTabs: typeof tabs.value = [];
 		for (const tab of tabs.value) {
 			newTabs.push(tab);
 

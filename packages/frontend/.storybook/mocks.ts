@@ -4,15 +4,14 @@
  */
 
 import { http, HttpResponse } from 'msw';
-import type { SharedOptions } from 'msw';
 
-export const onUnhandledRequest = ((req, print) => {
+export const onUnhandledRequest = (req: Request, print: { warning(): void }) => {
 	const url = new URL(req.url);
 	if (url.hostname !== 'localhost' || /^\/(?:client-assets\/|fluent-emojis?\/|iframe.html$|node_modules\/|src\/|sb-|static-assets\/|vite\/)/.test(url.pathname)) {
 		return;
 	}
 	print.warning();
-}) satisfies SharedOptions['onUnhandledRequest'];
+};
 
 export const commonHandlers = [
 	http.get('/fluent-emoji/:codepoints.png', async ({ params }) => {
