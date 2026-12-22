@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		style="pointer-events: none;"
 	/>
 	<rect
-		class="today"
+		v-if="activity.length" class="today"
 		width="1" height="1"
 		:x="activity[0].x" :y="activity[0].date.weekday"
 		rx="1" ry="1"
@@ -35,45 +35,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
+
 const props = defineProps<{
-	activity: {
-		total: number;
-		notes: number;
-		replies: number;
-		renotes: number;
-	}[]
+	activity: { notes: number; replies: number; renotes: number }[];
 }>();
 
-for (const d of props.activity) {
-	d.total = d.notes + d.replies + d.renotes;
-}
-const peak = Math.max(...props.activity.map(d => d.total));
-
-const now = new Date();
-const year = now.getFullYear();
-const month = now.getMonth();
-const day = now.getDate();
-
-let x = 20;
-props.activity.slice().forEach((d, i) => {
-	d.x = x;
-
-	const date = new Date(year, month, day - i);
-	d.date = {
-		year: date.getFullYear(),
-		month: date.getMonth(),
-		day: date.getDate(),
-		weekday: date.getDay(),
-	};
-
-	d.v = peak === 0 ? 0 : d.total / (peak / 2);
-	if (d.v > 1) d.v = 1;
-	const ch = d.date.weekday === 0 || d.date.weekday === 6 ? 275 : 170;
-	const cs = d.v * 100;
-	const cl = 15 + ((1 - d.v) * 80);
-	d.color = `hsl(${ch}, ${cs}%, ${cl}%)`;
-
-	if (d.date.weekday === 0) x--;
+const activity = computed(() => {
+	const totals = props.activity.map(d => d.notes + d.replies + d.renotes);
+	const peak = Math.max(0, ...totals);
+	const now = new Date();
+	let x = 20;
+	return totals.map((total, i) => {
+		const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+		const weekday = day.getDay();
+		const v = peak === 0 ? 0 : Math.min(1, 2 * total / peak);
+		const hue = weekday === 0 || weekday === 6 ? 275 : 170;
+		return {
+			x: weekday === 0 ? x-- : x,
+			date: { year: day.getFullYear(), month: day.getMonth(), day: day.getDate(), weekday },
+			v,
+			color: `hsl(${hue}, ${v * 100}%, ${15 + ((1 - v) * 80)}%)`,
+		};
+	});
 });
 </script>
 

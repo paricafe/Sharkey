@@ -92,7 +92,7 @@ async function run() {
 		os.alert({
 			type: 'error',
 			title: 'AiScript Error',
-			text: err.message,
+			text: (err instanceof Error ? err.message : String(err)),
 		});
 	}
 }

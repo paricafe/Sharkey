@@ -38,10 +38,10 @@ export const useWidgetPropsManager = <F extends Form & Record<string, { default:
 	save: () => void;
 	configure: () => void;
 } => {
-	const widgetProps = reactive(props.widget ? deepClone(props.widget.data) : {});
+	const widgetProps = reactive(props.widget ? deepClone(props.widget.data) : {}) as GetFormResultType<F>;
 
 	const mergeProps = () => {
-		for (const prop of Object.keys(propsDef)) {
+		for (const prop of Object.keys(propsDef) as (keyof F)[]) {
 			if (typeof widgetProps[prop] === 'undefined') {
 				widgetProps[prop] = propsDef[prop].default;
 			}
@@ -63,7 +63,7 @@ export const useWidgetPropsManager = <F extends Form & Record<string, { default:
 		const { canceled, result } = await os.form(name, form);
 		if (canceled) return;
 
-		for (const key of Object.keys(result)) {
+		for (const key of Object.keys(result) as (keyof F)[]) {
 			widgetProps[key] = result[key];
 		}
 

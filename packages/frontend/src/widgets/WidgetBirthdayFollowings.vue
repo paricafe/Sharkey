@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.bdayFRoot">
 		<MkLoading v-if="fetching"/>
 		<div v-else-if="users.length > 0" :class="$style.bdayFGrid">
-			<MkAvatar v-for="user in users" :key="user.id" :user="user.followee" link preview></MkAvatar>
+			<MkAvatar v-for="user in users" :key="user.id" :user="user" link preview></MkAvatar>
 		</div>
 		<div v-else :class="$style.bdayFFallback">
 			<MkResult type="empty"/>
@@ -53,7 +53,7 @@ const { widgetProps, configure } = useWidgetPropsManager(name,
 	emit,
 );
 
-const users = ref<Misskey.Endpoints['users/following']['res']>([]);
+const users = ref<Misskey.entities.User[]>([]);
 const fetching = ref(true);
 let lastFetchedAt = '1970-01-01';
 
@@ -91,7 +91,7 @@ function actualFetch() {
 		birthday: `${now.getFullYear().toString().padStart(4, '0')}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`,
 		userId: $i.id,
 	}).then(res => {
-		users.value = res;
+		users.value = res.map(follow => follow.followee).filter(user => user != null);
 		window.setTimeout(() => {
 			// 早すぎるとチカチカする
 			fetching.value = false;

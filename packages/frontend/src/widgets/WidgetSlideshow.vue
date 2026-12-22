@@ -63,16 +63,16 @@ const change = () => {
 	const index = Math.floor(Math.random() * images.value.length);
 	const img = `url(${ images.value[index].url })`;
 
-	slideB.value.style.backgroundImage = img;
+	slideB.value!.style.backgroundImage = img;
 
-	slideB.value.classList.add('anime');
+	slideB.value!.classList.add('anime');
 	window.setTimeout(() => {
 		// 既にこのウィジェットがunmountされていたら要素がない
 		if (slideA.value == null) return;
 
-		slideA.value.style.backgroundImage = img;
+		slideA.value!.style.backgroundImage = img;
 
-		slideB.value.classList.remove('anime');
+		slideB.value!.classList.remove('anime');
 	}, 1000);
 };
 
@@ -86,8 +86,8 @@ const fetch = () => {
 	}).then(res => {
 		images.value = res;
 		fetching.value = false;
-		slideA.value.style.backgroundImage = '';
-		slideB.value.style.backgroundImage = '';
+		slideA.value!.style.backgroundImage = '';
+		slideB.value!.style.backgroundImage = '';
 		change();
 	});
 };

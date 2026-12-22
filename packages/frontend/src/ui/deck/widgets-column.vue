@@ -37,7 +37,8 @@ function removeWidget(widget) {
 	removeColumnWidget(props.column.id, widget);
 }
 
-function updateWidget({ id, data }) {
+function updateWidget({ id, data }: { id?: string; data?: object }) {
+	if (id == null || data == null) return;
 	updateColumnWidget(props.column.id, id, data);
 }
 

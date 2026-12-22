@@ -39,7 +39,7 @@ const widgetPropsDef = {
 	excludeTypes: {
 		type: 'array' as const,
 		hidden: true,
-		default: [],
+		default: [] as typeof import('@@/js/const.js').notificationTypes[number][],
 	},
 };
 

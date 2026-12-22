@@ -47,7 +47,8 @@ function removeWidget(widget) {
 	prefer.commit('widgets', prefer.s.widgets.filter(w => w.id !== widget.id));
 }
 
-function updateWidget({ id, data }) {
+function updateWidget({ id, data }: { id?: string; data?: object }) {
+	if (id == null || data == null) return;
 	prefer.commit('widgets', prefer.s.widgets.map(w => w.id === id ? {
 		...w,
 		data,
