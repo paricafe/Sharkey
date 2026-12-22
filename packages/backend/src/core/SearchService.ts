@@ -4,7 +4,8 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import type { SelectQueryBuilder } from 'typeorm';
+import type { Index, Meilisearch } from 'meilisearch';
 import { DI } from '@/di-symbols.js';
 import { type Config, FulltextSearchProvider } from '@/config.js';
 import { bindThis } from '@/decorators.js';
@@ -12,27 +13,20 @@ import { MiNote } from '@/models/Note.js';
 import type { NotesRepository } from '@/models/_.js';
 import { MiUser } from '@/models/_.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
-import { isUserRelated } from '@/misc/is-user-related.js';
 import { CacheService } from '@/core/CacheService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { IdService } from '@/core/IdService.js';
 import { LoggerService } from '@/core/LoggerService.js';
-import type { Index, Meilisearch } from 'meilisearch';
+import { TimeService } from '@/global/TimeService.js';
 
 type K = string;
 type V = string | number | boolean;
 type Q =
-	{ op: '=', k: K, v: V } |
-	{ op: '!=', k: K, v: V } |
-	{ op: '>', k: K, v: number } |
-	{ op: '<', k: K, v: number } |
-	{ op: '>=', k: K, v: number } |
-	{ op: '<=', k: K, v: number } |
-	{ op: 'is null', k: K } |
-	{ op: 'is not null', k: K } |
-	{ op: 'and', qs: Q[] } |
-	{ op: 'or', qs: Q[] } |
-	{ op: 'not', q: Q };
+	{ op: '=' | '!='; k: K; v: V } |
+	{ op: '>' | '<' | '>=' | '<='; k: K; v: number } |
+	{ op: 'is null' | 'is not null'; k: K } |
+	{ op: 'and' | 'or'; qs: Q[] } |
+	{ op: 'not'; q: Q };
 
 // Sync with consts.ts and const.ts
 const fileTypes = {
@@ -106,6 +100,8 @@ export type SearchOpts = {
 	host?: string | null;
 	filetype?: FileTypeCategory;
 	order?: string | null;
+	rangeStartAt?: number | null;
+	rangeEndAt?: number | null;
 	disableMeili?: boolean | null;
 };
 
@@ -115,12 +111,25 @@ export type SearchPagination = {
 	limit: number;
 };
 
+const INITIAL_SEARCH_WINDOW_MS = 1000 * 60 * 60 * 24;
+const SEARCH_WINDOW_GROWTH = 4;
+const EARLIEST_SEARCH_WINDOW_TIME = 946_684_800_000; // 2000-01-01T00:00:00.000Z
+const MAX_PGROONGA_SEARCH_BATCHES = 50;
+const REPLY_LEADING_MENTION_PATTERN = '^[[:space:]]*(@[A-Za-z0-9_]([A-Za-z0-9_.-]*[A-Za-z0-9_])?(@[A-Za-z0-9_]([A-Za-z0-9_.-]*[A-Za-z0-9_])?(:[0-9]+)?)?([[:space:]]+|$))+';
+
+export function isPgroongaQuerySyntaxError(err: unknown): boolean {
+	if (err == null || typeof err !== 'object') return false;
+	const message = 'message' in err && typeof err.message === 'string' ? err.message : '';
+	const driverCode = 'driverError' in err && err.driverError != null && typeof err.driverError === 'object' && 'code' in err.driverError
+		? String(err.driverError.code)
+		: ('code' in err ? String(err.code) : '');
+	return driverCode === '42601' || (/pgroonga/i.test(message) && /syntax|parse|unclosed|invalid/i.test(message));
+}
+
 function compileValue(value: V): string {
 	if (typeof value === 'string') {
-		return `'${value}'`; // TODO: escape
-	} else if (typeof value === 'number') {
-		return value.toString();
-	} else if (typeof value === 'boolean') {
+		return `'${value.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`;
+	} else if (typeof value === 'number' || typeof value === 'boolean') {
 		return value.toString();
 	}
 	throw new Error('unrecognized value');
@@ -128,14 +137,14 @@ function compileValue(value: V): string {
 
 function compileQuery(q: Q): string {
 	switch (q.op) {
-		case '=': return `(${q.k} = ${compileValue(q.v)})`;
-		case '!=': return `(${q.k} != ${compileValue(q.v)})`;
-		case '>': return `(${q.k} > ${compileValue(q.v)})`;
-		case '<': return `(${q.k} < ${compileValue(q.v)})`;
-		case '>=': return `(${q.k} >= ${compileValue(q.v)})`;
-		case '<=': return `(${q.k} <= ${compileValue(q.v)})`;
-		case 'and': return q.qs.length === 0 ? '' : `(${ q.qs.map(_q => compileQuery(_q)).join(' AND ') })`;
-		case 'or': return q.qs.length === 0 ? '' : `(${ q.qs.map(_q => compileQuery(_q)).join(' OR ') })`;
+		case '=':
+		case '!=':
+		case '>':
+		case '<':
+		case '>=':
+		case '<=': return `(${q.k} ${q.op} ${compileValue(q.v)})`;
+		case 'and': return q.qs.length === 0 ? '' : `(${q.qs.map(_q => compileQuery(_q)).join(' AND ')})`;
+		case 'or': return q.qs.length === 0 ? '' : `(${q.qs.map(_q => compileQuery(_q)).join(' OR ')})`;
 		case 'is null': return `(${q.k} IS NULL)`;
 		case 'is not null': return `(${q.k} IS NOT NULL)`;
 		case 'not': return `(NOT ${compileQuery(q.q)})`;
@@ -163,6 +172,7 @@ export class SearchService {
 		private queryService: QueryService,
 		private idService: IdService,
 		private loggerService: LoggerService,
+		private readonly timeService: TimeService,
 	) {
 		if (meilisearch) {
 			this.meilisearchNoteIndex = meilisearch.index(`${this.config.meilisearch?.index}---notes`);
@@ -197,6 +207,15 @@ export class SearchService {
 
 		this.provider = config.fulltextSearch?.provider ?? 'sqlLike';
 		this.loggerService.getLogger('SearchService').info(`-- Provider: ${this.provider}`);
+	}
+
+	private joinNoteRelations(qb: SelectQueryBuilder<MiNote>) {
+		return qb
+			.innerJoinAndSelect('note.user', 'user')
+			.leftJoinAndSelect('note.reply', 'reply')
+			.leftJoinAndSelect('note.renote', 'renote')
+			.leftJoinAndSelect('reply.user', 'replyUser')
+			.leftJoinAndSelect('renote.user', 'renoteUser');
 	}
 
 	@bindThis
@@ -254,9 +273,7 @@ export class SearchService {
 			case 'sqlLike':
 			case 'sqlPgroonga':
 			case 'sqlTsvector': {
-				// ほとんど内容に差がないのでsqlLikeとsqlPgroongaを同じ処理にしている.
-				// 今後の拡張で差が出る用であれば関数を分ける.
-				return await this.searchNoteByLike(q, me, opts, pagination);
+				return await this.searchNoteBySql(q, me, opts, pagination);
 			}
 			case 'meilisearch': {
 				return await this.searchNoteByMeiliSearch(q, me, opts, pagination);
@@ -270,33 +287,22 @@ export class SearchService {
 	}
 
 	@bindThis
-	private async searchNoteByLike(
+	private async searchNoteBySql(
 		q: string,
 		me: MiUser | null,
 		opts: SearchOpts,
 		pagination: SearchPagination,
 	): Promise<MiNote[]> {
-		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), pagination.sinceId, pagination.untilId);
+		const query = this.queryService.makePaginationQuery(
+			this.notesRepository.createQueryBuilder('note'),
+			pagination.sinceId,
+			pagination.untilId,
+		);
 
 		if (opts.userId) {
 			query.andWhere('note.userId = :userId', { userId: opts.userId });
 		} else if (opts.channelId) {
 			query.andWhere('note.channelId = :channelId', { channelId: opts.channelId });
-		}
-
-		query
-			.innerJoinAndSelect('note.user', 'user')
-			.leftJoinAndSelect('note.reply', 'reply')
-			.leftJoinAndSelect('note.renote', 'renote')
-			.leftJoinAndSelect('reply.user', 'replyUser')
-			.leftJoinAndSelect('renote.user', 'renoteUser');
-
-		if (this.config.fulltextSearch?.provider === 'sqlPgroonga') {
-			query.andWhere('note.text &@~ :q', { q });
-		} else if (this.config.fulltextSearch?.provider === 'sqlTsvector') {
-			query.andWhere('note.tsvector_embedding @@ websearch_to_tsquery(:q)', { q });
-		} else {
-			query.andWhere('note.text ILIKE :q', { q: `%${ sqlLikeEscape(q) }%` });
 		}
 
 		if (opts.host) {
@@ -307,10 +313,33 @@ export class SearchService {
 			}
 		}
 
+		if (opts.rangeStartAt != null) {
+			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: this.idService.gen(opts.rangeStartAt - 1) });
+		}
+		if (opts.rangeEndAt != null) {
+			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: this.idService.gen(opts.rangeEndAt + 1) });
+		}
+
 		if (opts.filetype) {
 			query.andWhere('note."attachedFileTypes" && :types', { types: fileTypes[opts.filetype] });
 		}
 
+		let matches: SelectQueryBuilder<MiNote> | undefined;
+		if (this.provider === 'sqlPgroonga') {
+			matches = query.clone()
+				.select('note.id', 'id')
+				.orderBy()
+				.andWhere('note_search_text(note.text, note.replyId) &@~ (:q, NULL, \'"IDX_note_search_text"\')::pgroonga_full_text_search_condition', { q });
+		} else if (this.provider === 'sqlTsvector') {
+			query.andWhere('note.tsvector_embedding @@ websearch_to_tsquery(:q)', { q });
+		} else {
+			query.andWhere(
+				`LOWER(CASE WHEN note.replyId IS NULL THEN note.text ELSE regexp_replace(note.text, '${REPLY_LEADING_MENTION_PATTERN}', '') END) LIKE :q`,
+				{ q: `%${sqlLikeEscape(q.toLowerCase())}%` },
+			);
+		}
+
+		this.joinNoteRelations(query);
 		this.queryService.generateVisibilityQuery(query, me);
 		this.queryService.generateBlockedHostQueryForNote(query);
 		this.queryService.generateSuspendedUserQueryForNote(query);
@@ -318,7 +347,70 @@ export class SearchService {
 		if (me) this.queryService.generateMutedUserQueryForNotes(query, me);
 		if (me) this.queryService.generateBlockedUserQueryForNotes(query, me);
 
-		return await query.limit(pagination.limit).getMany();
+		return matches
+			? await this.fetchPgroongaNotes(matches, query, opts, pagination)
+			: await query.limit(pagination.limit).getMany();
+	}
+
+	@bindThis
+	private async fetchPgroongaNotes(
+		matches: SelectQueryBuilder<MiNote>,
+		query: SelectQueryBuilder<MiNote>,
+		opts: SearchOpts,
+		pagination: SearchPagination,
+	): Promise<MiNote[]> {
+		const ascending = Boolean(pagination.sinceId && !pagination.untilId);
+		const batchSize = Math.max(100, pagination.limit);
+		const notes: MiNote[] = [];
+		let cursor: MiNote['id'] | undefined;
+		const now = this.timeService.now;
+		const startId = ascending ? pagination.sinceId : pagination.untilId;
+		let edge = startId != null ? this.idService.parse(startId).date.getTime() : now;
+		if (!ascending && opts.rangeEndAt != null) edge = Math.min(edge, opts.rangeEndAt);
+		if (ascending && opts.rangeStartAt != null) edge = Math.max(edge, opts.rangeStartAt);
+		const floor = Math.max(opts.rangeStartAt ?? EARLIEST_SEARCH_WINDOW_TIME, EARLIEST_SEARCH_WINDOW_TIME);
+		const ceiling = opts.rangeEndAt ?? now;
+		let span = INITIAL_SEARCH_WINDOW_MS;
+		let batches = 0;
+
+		try {
+			while (batches < MAX_PGROONGA_SEARCH_BATCHES) {
+				const farTime = ascending ? edge + span : edge - span;
+				const far = (ascending ? farTime >= ceiling : farTime <= floor) ? undefined : this.idService.gen(farTime);
+				while (batches < MAX_PGROONGA_SEARCH_BATCHES) {
+					batches++;
+					const batchMatches = matches.clone();
+					if (cursor != null) batchMatches.andWhere(`note.id ${ascending ? '>' : '<'} :searchCursor`, { searchCursor: cursor });
+					if (far != null) batchMatches.andWhere(`note.id ${ascending ? '<=' : '>='} :searchWindow`, { searchWindow: far });
+
+					const candidates = await this.notesRepository.manager.createQueryBuilder()
+						.addCommonTableExpression(batchMatches, 'matched_note', { materialized: true })
+						.select('matched_note.id', 'id')
+						.from('matched_note', 'matched_note')
+						.orderBy('matched_note.id', ascending ? 'ASC' : 'DESC')
+						.limit(batchSize)
+						.getRawMany<{ id: MiNote['id'] }>();
+
+					if (candidates.length > 0) {
+						notes.push(...await query.clone()
+							.andWhere('note.id IN (:...searchResultIds)', { searchResultIds: candidates.map(n => n.id) })
+							.limit(pagination.limit - notes.length)
+							.getMany());
+						if (notes.length >= pagination.limit) return notes;
+					}
+					if (candidates.length < batchSize) break;
+					cursor = candidates[candidates.length - 1].id;
+				}
+				if (far == null) return notes;
+				cursor = far;
+				edge = farTime;
+				span *= SEARCH_WINDOW_GROWTH;
+			}
+			return notes;
+		} catch (err) {
+			if (isPgroongaQuerySyntaxError(err)) return [];
+			throw err;
+		}
 	}
 
 	@bindThis
@@ -341,10 +433,20 @@ export class SearchService {
 			k: 'createdAt',
 			v: this.idService.parse(pagination.untilId).date.getTime(),
 		});
+		if (opts.rangeEndAt != null) filter.qs.push({
+			op: '<=',
+			k: 'createdAt',
+			v: opts.rangeEndAt,
+		});
 		if (pagination.sinceId) filter.qs.push({
 			op: '>',
 			k: 'createdAt',
 			v: this.idService.parse(pagination.sinceId).date.getTime(),
+		});
+		if (opts.rangeStartAt != null) filter.qs.push({
+			op: '>=',
+			k: 'createdAt',
+			v: opts.rangeStartAt,
 		});
 		if (opts.userId) filter.qs.push({ op: '=', k: 'userId', v: opts.userId });
 		if (opts.channelId) filter.qs.push({ op: '=', k: 'channelId', v: opts.channelId });
@@ -372,12 +474,7 @@ export class SearchService {
 			return [];
 		}
 
-		const query = this.notesRepository.createQueryBuilder('note')
-			.innerJoinAndSelect('note.user', 'user')
-			.leftJoinAndSelect('note.reply', 'reply')
-			.leftJoinAndSelect('note.renote', 'renote')
-			.leftJoinAndSelect('reply.user', 'replyUser')
-			.leftJoinAndSelect('renote.user', 'renoteUser');
+		const query = this.joinNoteRelations(this.notesRepository.createQueryBuilder('note'));
 
 		query.where('note.id IN (:...noteIds)', { noteIds: res.hits.map(x => x.id) });
 
