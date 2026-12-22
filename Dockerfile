@@ -119,7 +119,7 @@ COPY --chown=sharkey:sharkey --from=build /sharkey/packages/stub/index.js ./pack
 # (not needed, build artifacts are copied into root)
 
 # re-install pnpm into the final image
-RUN corepack install
+RUN corepack install && pnpm --version
 
 ENV LD_PRELOAD=/usr/lib/libjemalloc.so.2
 ENV NODE_ENV=production
