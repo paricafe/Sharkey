@@ -1,0 +1,190 @@
+packages/frontend/src/custom-emojis.ts
+  581e1653980a5fb0 6,8-10,12-14,22-60,62-64,66-67,70-125,127,129-156,160-239,241-245,249-254,258-263,268-308,310-312,314-316,318-326,328-331,334-335,339-349
+packages/frontend/src/components/MkPostForm.vue
+  581e1653980a5fb0 75-90,113-114,125,128,147,168,474-551,553,557,656,693,762,821,847,1064-1066,1068-1072,1085-1088,1149,1185-1186,1217,1223-1228,1232,1238-1239,1242-1257,1277,1306-1311,1322-1324
+packages/frontend-shared/js/emoji-name.ts
+  581e1653980a5fb0 1-42
+packages/frontend/src/components/MkPostFormEmojiEditor.vue
+  581e1653980a5fb0 1-630
+packages/frontend/src/components/SkNoteSub.vue
+  581e1653980a5fb0 96,222,252,284
+packages/frontend/src/components/SkInstanceTicker.vue
+  581e1653980a5fb0 9,18-19,33-42,50
+packages/frontend/src/utility/autocomplete.ts
+  581e1653980a5fb0 12,14-15,19-41,47,50-51,65,72,81,85,93-95,111-112,114,116,123-138,174-179,195-212,225-226,258,263,266,268,270,279,282,284,286,290,293,295,297-318,320-326,333,337,340,343,345,347,351,354,358-362,365,369
+packages/frontend/test/autocomplete.test.ts
+  581e1653980a5fb0 6-7,11-17
+packages/frontend/src/components/SkNote.vue
+  581e1653980a5fb0 116,152,156,158,160,178,256,295,374,436,497,620,659,678
+packages/frontend/src/components/SkNoteDetailed.vue
+  581e1653980a5fb0 136,166,170,172,174,239,307,385,448,469,485,627,657,689
+packages/frontend/src/components/SkNoteHeader.vue
+  581e1653980a5fb0 28,31,62,65,94
+packages/frontend/src/types/post-form.ts
+  581e1653980a5fb0 11,25
+packages/frontend/src/utility/post-form-emoji-editor.ts
+  581e1653980a5fb0 1-546
+packages/frontend/src/components/MkNoteSub.vue
+  581e1653980a5fb0 84,205,235,267
+packages/frontend/src/components/MkNoteHeader.vue
+  581e1653980a5fb0 21,24,39,49
+packages/frontend/test/custom-emojis.test.ts
+  581e1653980a5fb0 1-201
+packages/frontend/src/components/MkNoteDetailed.vue
+  581e1653980a5fb0 131,160,164,166,168,233,300,377,440,461,477,619,649,681
+packages/frontend/src/utility/mfm-function-picker.ts
+  581e1653980a5fb0 6,10,14,16-20
+packages/frontend/src/components/MkReactionsViewer.reaction.vue
+  581e1653980a5fb0 21,84,102,162
+packages/frontend/src/components/MkAutocomplete.stories.impl.ts
+  581e1653980a5fb0 7-8
+packages/frontend/src/boot/common.ts
+  581e1653980a5fb0 27-29,34-37,259-273,337-342,344,383
+packages/frontend/src/components/MkNote.vue
+  581e1653980a5fb0 114,150,154,156,158,176,254,293,372,434,495,618,657,676
+packages/frontend/src/components/MkAutocomplete.vue
+  581e1653980a5fb0 169
+packages/frontend/src/components/MkInstanceTicker.vue
+  581e1653980a5fb0 7,14-15,38,54-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "f3b5686656ea2ad034146779cc5c01d29de1d2b1",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 2185,
+      "total_deletions": 367,
+      "accepted_lines": 2185,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/components/SkInstanceTicker.vue": {
+          "additions": 14,
+          "deletions": 2,
+          "accepted_lines": 14
+        },
+        "packages/frontend-shared/js/emoji-name.ts": {
+          "additions": 42,
+          "accepted_lines": 42
+        },
+        "packages/frontend/src/components/MkPostFormDialog.vue": {
+          "deletions": 1
+        },
+        "packages/frontend/src/components/MkNoteHeader.vue": {
+          "additions": 4,
+          "deletions": 2,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/utility/autocomplete.ts": {
+          "additions": 141,
+          "deletions": 117,
+          "accepted_lines": 141
+        },
+        "packages/frontend/src/boot/common.ts": {
+          "additions": 30,
+          "deletions": 5,
+          "accepted_lines": 30
+        },
+        "packages/frontend/src/components/MkNote.vue": {
+          "additions": 14,
+          "deletions": 21,
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/SkNoteDetailed.vue": {
+          "additions": 14,
+          "deletions": 21,
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/MkNoteSub.vue": {
+          "additions": 4,
+          "deletions": 9,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkNoteDetailed.vue": {
+          "additions": 14,
+          "deletions": 21,
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/MkPostFormEmojiEditor.vue": {
+          "additions": 630,
+          "accepted_lines": 630
+        },
+        "packages/frontend/src/components/SkNoteHeader.vue": {
+          "additions": 5,
+          "deletions": 4,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/components/MkInstanceTicker.vue": {
+          "additions": 9,
+          "deletions": 2,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/custom-emojis.ts": {
+          "additions": 314,
+          "deletions": 33,
+          "accepted_lines": 314
+        },
+        "packages/frontend/src/components/SkNote.vue": {
+          "additions": 14,
+          "deletions": 21,
+          "accepted_lines": 14
+        },
+        "packages/frontend/src/components/MkAutocomplete.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/SkNoteSub.vue": {
+          "additions": 4,
+          "deletions": 9,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/components/MkReactionsViewer.reaction.vue": {
+          "additions": 4,
+          "deletions": 15,
+          "accepted_lines": 4
+        },
+        "packages/frontend/test/custom-emojis.test.ts": {
+          "additions": 201,
+          "accepted_lines": 201
+        },
+        "packages/frontend/src/components/MkAutocomplete.stories.impl.ts": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/utility/post-form-emoji-editor.ts": {
+          "additions": 546,
+          "accepted_lines": 546
+        },
+        "packages/frontend/test/autocomplete.test.ts": {
+          "additions": 9,
+          "deletions": 1,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/utility/mfm-function-picker.ts": {
+          "additions": 8,
+          "deletions": 44,
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/components/MkPostForm.vue": {
+          "additions": 159,
+          "deletions": 35,
+          "accepted_lines": 159
+        },
+        "packages/frontend/src/types/post-form.ts": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        }
+      }
+    }
+  }
+}
