@@ -140,6 +140,7 @@ function move() {
 	if (!file.value) return;
 
 	os.selectDriveFolder(false).then(folder => {
+		if (!file.value) return;
 		misskeyApi('drive/files/update', {
 			fileId: file.value.id,
 			folderId: folder[0] ? folder[0].id : null,
@@ -167,16 +168,17 @@ function toggleSensitive() {
 }
 
 function rename() {
-	if (!file.value) return;
+	const current = file.value;
+	if (!current) return;
 
 	os.inputText({
 		title: i18n.ts.renameFile,
 		placeholder: i18n.ts.inputNewFileName,
-		default: file.value.name,
+		default: current.name,
 	}).then(({ canceled, result: name }) => {
 		if (canceled) return;
 		os.apiWithDialog('drive/files/update', {
-			fileId: file.value.id,
+			fileId: current.id,
 			name: name,
 		}).then(async () => {
 			await fetch();
@@ -185,15 +187,16 @@ function rename() {
 }
 
 function describe() {
-	if (!file.value) return;
+	const current = file.value;
+	if (!current) return;
 
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkFileCaptionEditWindow.vue')), {
-		default: file.value.comment ?? '',
-		file: file.value,
+		default: current.comment ?? '',
+		file: current,
 	}, {
 		done: caption => {
 			os.apiWithDialog('drive/files/update', {
-				fileId: file.value.id,
+				fileId: current.id,
 				comment: caption.length === 0 ? null : caption,
 			}).then(async () => {
 				await fetch();

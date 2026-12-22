@@ -71,7 +71,6 @@ const sort = ref('+pubSub');
 const pagination = {
 	endpoint: 'federation/instances' as const,
 	limit: 10,
-	displayLimit: 50,
 	offsetMode: true,
 	params: computed(() => ({
 		sort: sort.value,

@@ -26,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+	(ev: 'remove'): void;
 	(ev: 'update:modelValue', value: Misskey.entities.PageBlock & { type: 'text' }): void;
 }>();
 
@@ -42,7 +43,7 @@ watch(text, () => {
 });
 
 onMounted(() => {
-	autocomplete = new Autocomplete(inputEl.value, text);
+	autocomplete = new Autocomplete(inputEl.value!, text);
 });
 
 onUnmounted(() => {

@@ -53,7 +53,7 @@ import { instance } from '@/instance.js';
 
 const $i = ensureSignin();
 
-const emailAddress = ref($i.email);
+const emailAddress = ref($i.email ?? null);
 
 const onChangeReceiveAnnouncementEmail = (v) => {
 	misskeyApi('i/update', {

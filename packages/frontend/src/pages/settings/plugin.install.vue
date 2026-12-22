@@ -44,7 +44,7 @@ async function install() {
 		os.alert({
 			type: 'error',
 			title: 'Install failed',
-			text: err.toString() ?? null,
+			text: String(err),
 		});
 	}
 }

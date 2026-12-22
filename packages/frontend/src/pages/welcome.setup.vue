@@ -57,7 +57,7 @@ function submit() {
 	if (submitting.value) return;
 	submitting.value = true;
 
-	misskeyApi('admin/accounts/create', {
+	misskeyApi<{ token: string }>('admin/accounts/create', {
 		username: username.value,
 		password: password.value,
 		setupPassword: setupPassword.value === '' ? null : setupPassword.value,

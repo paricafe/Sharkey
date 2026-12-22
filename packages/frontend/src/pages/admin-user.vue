@@ -63,10 +63,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<template #key>{{ i18n.ts.lastFetchedFeaturedAt }}</template>
 							<template #value><span class="_monospace"><MkTime :time="info.lastFetchedFeaturedAt" mode="detail"/></span></template>
 						</MkKeyValue>
-						<MkKeyValue v-if="user.host != null" oneline>
-							<template #key>{{ i18n.ts.lastFetchedOutboxAt }}</template>
-							<template #value><span class="_monospace"><MkTime :time="info.lastFetchedOutboxAt" mode="detail"/></span></template>
-						</MkKeyValue>
 						<MkKeyValue v-if="user.isDeleted" oneline>
 							<template #key>{{ i18n.ts.deletedAt }}</template>
 							<template #value>
@@ -256,8 +252,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div v-if="expandedRoles.includes(role.id)" :class="$style.roleItemSub">
 						<template v-if="info.roleAssigns.some(a => a.roleId === role.id)">
-							<div>{{ i18n.ts.roleAssigned }}: <MkTime :time="info.roleAssigns.find(a => a.roleId === role.id).createdAt" mode="detail"/></div>
-							<div v-if="info.roleAssigns.find(a => a.roleId === role.id).expiresAt">{{ i18n.ts.rolePeriod }}: {{ new Date(info.roleAssigns.find(a => a.roleId === role.id).expiresAt).toLocaleString() }}</div>
+							<div>{{ i18n.ts.roleAssigned }}: <MkTime :time="info.roleAssigns.find(a => a.roleId === role.id)?.createdAt ?? null" mode="detail"/></div>
+							<div v-if="info.roleAssigns.find(a => a.roleId === role.id)?.expiresAt">{{ i18n.ts.rolePeriod }}: {{ new Date(info.roleAssigns.find(a => a.roleId === role.id)!.expiresAt!).toLocaleString() }}</div>
 							<div v-else>{{ i18n.ts.rolePeriod }}: {{ i18n.ts.indefinitely }}</div>
 						</template>
 						<template v-else>
@@ -581,6 +577,7 @@ function createFetcher(withHint = true) {
 				userId: props.userId,
 			}).catch(() => null) : null],
 	).then(async ([_user, _info, _ips, _ap]) => {
+		if (!_user || !_info) return;
 		user.value = _user;
 		info.value = _info;
 		ips.value = _ips;

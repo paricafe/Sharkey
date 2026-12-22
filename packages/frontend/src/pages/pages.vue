@@ -49,6 +49,7 @@ const tab = ref('featured');
 
 const featuredPagesPagination = {
 	endpoint: 'pages/featured' as const,
+	limit: 10,
 	noPaging: true,
 };
 const myPagesPagination = {

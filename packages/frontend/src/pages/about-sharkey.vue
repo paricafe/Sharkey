@@ -304,7 +304,7 @@ function fisher_yates<T>(array: T[]): T[] {
 
 function iconLoaded() {
 	const emojis = store.s.reactions;
-	const containerWidth = containerEl.value.offsetWidth;
+	const containerWidth = containerEl.value!.offsetWidth;
 	for (let i = 0; i < 32; i++) {
 		easterEggEmojis.value.push({
 			id: i.toString(),
@@ -322,7 +322,7 @@ function iconLoaded() {
 function gravity() {
 	if (!easterEggReady) return;
 	easterEggReady = false;
-	easterEggEngine.value = physics(containerEl.value);
+	easterEggEngine.value = physics(containerEl.value!);
 }
 
 function iLoveMisskey() {

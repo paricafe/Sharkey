@@ -42,10 +42,10 @@ function fetch() {
 	let promise: Promise<unknown>;
 
 	if (uri.startsWith('https://')) {
-		promise = misskeyApi('ap/show', {
+		const result = misskeyApi('ap/show', {
 			uri,
 		});
-		promise.then(res => {
+		promise = result.then(res => {
 			if (res.type === 'User') {
 				mainRouter.replace(res.object.host ? `/@${res.object.username}@${res.object.host}` : `/@${res.object.username}`);
 			} else if (res.type === 'Note') {
@@ -61,8 +61,7 @@ function fetch() {
 		if (uri.startsWith('acct:')) {
 			uri = uri.slice(5);
 		}
-		promise = misskeyApi('users/show', Misskey.acct.parse(uri));
-		promise.then(user => {
+		promise = misskeyApi('users/show', Misskey.acct.parse(uri)).then(user => {
 			mainRouter.replace(user.host ? `/@${user.username}@${user.host}` : `/@${user.username}`);
 		});
 	}

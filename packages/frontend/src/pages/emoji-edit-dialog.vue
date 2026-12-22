@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInput v-model="name" autocapitalize="off">
 					<template #label>{{ i18n.ts.name }}</template>
 				</MkInput>
-				<MkInput v-model="category" :datalist="customEmojiCategories">
+				<MkInput v-model="category" :datalist="customEmojiCategories.filter(category => category != null)">
 					<template #label>{{ i18n.ts.category }}</template>
 				</MkInput>
 				<MkInput v-model="aliases" autocapitalize="off">
@@ -146,6 +146,7 @@ async function removeRole(role: Misskey.entities.RoleLite, ev: Event) {
 
 async function done() {
 	const params = {
+		...(file.value ? { fileId: file.value.id } : {}),
 		name: name.value,
 		category: category.value === '' ? null : category.value,
 		aliases: aliases.value.split(' ').filter(x => x !== ''),
@@ -155,9 +156,6 @@ async function done() {
 		roleIdsThatCanBeUsedThisEmojiAsReaction: rolesThatCanBeUsedThisEmojiAsReaction.value.map(x => x.id),
 	};
 
-	if (file.value) {
-		params.fileId = file.value.id;
-	}
 
 	if (props.emoji) {
 		await os.apiWithDialog('admin/emoji/update', {

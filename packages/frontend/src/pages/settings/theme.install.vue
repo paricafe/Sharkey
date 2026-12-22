@@ -27,7 +27,7 @@ import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 
 const router = useRouter();
-const installThemeCode = ref<string | null>(null);
+const installThemeCode = ref('');
 
 async function install(code: string): Promise<void> {
 	try {
@@ -37,10 +37,10 @@ async function install(code: string): Promise<void> {
 			type: 'success',
 			text: i18n.tsx._theme.installed({ name: theme.name }),
 		});
-		installThemeCode.value = null;
+		installThemeCode.value = '';
 		router.push('/settings/theme');
 	} catch (err) {
-		switch (err.message.toLowerCase()) {
+		switch ((err instanceof Error ? err.message : String(err)).toLowerCase()) {
 			case 'this theme is already installed':
 				os.alert({
 					type: 'info',

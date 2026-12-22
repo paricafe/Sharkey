@@ -104,7 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkTextarea>
 				</MkFolder>
 
-				<FormSection v-if="instance.description">
+				<FormSection v-if="instance?.description">
 					<template #label>{{ i18n.ts.description }}</template>
 					{{ instance.description }}
 				</FormSection>
@@ -113,14 +113,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label>{{ i18n.ts.moderation }}</template>
 					<div class="_gaps">
 						<MkInfo v-if="isBaseSilenced" warn>{{ i18n.ts.silencedByBase }}</MkInfo>
-						<MkSwitch v-model="isSilenced" :disabled="!meta || !instance || isBaseSilenced" @update:modelValue="toggleSilenced">{{ i18n.ts.silenceThisInstance }}</MkSwitch>
+						<MkSwitch v-model="isSilenced" :disabled="!meta || !instance || !!isBaseSilenced" @update:modelValue="toggleSilenced">{{ i18n.ts.silenceThisInstance }}</MkSwitch>
 						<MkSwitch v-model="isSuspended" :disabled="!instance || suspensionState == 'softwareSuspended'" @update:modelValue="toggleSuspended">{{ i18n.ts._delivery.stop }}</MkSwitch>
 						<MkInfo v-if="isBaseBlocked" warn>{{ i18n.ts.blockedByBase }}</MkInfo>
-						<MkSwitch v-model="isBlocked" :disabled="!meta || !instance || isBaseBlocked" @update:modelValue="toggleBlock">{{ i18n.ts.blockThisInstance }}</MkSwitch>
+						<MkSwitch v-model="isBlocked" :disabled="!meta || !instance || !!isBaseBlocked" @update:modelValue="toggleBlock">{{ i18n.ts.blockThisInstance }}</MkSwitch>
 						<MkSwitch v-model="rejectQuotes" :disabled="!instance" @update:modelValue="toggleRejectQuotes">{{ i18n.ts.rejectQuotesInstance }}</MkSwitch>
 						<MkSwitch v-model="rejectReports" :disabled="!instance" @update:modelValue="toggleRejectReports">{{ i18n.ts.rejectReports }}</MkSwitch>
 						<MkInfo v-if="isBaseMediaSilenced" warn>{{ i18n.ts.mediaSilencedByBase }}</MkInfo>
-						<MkSwitch v-model="isMediaSilenced" :disabled="!meta || !instance || isBaseMediaSilenced" @update:modelValue="toggleMediaSilenced">{{ i18n.ts.mediaSilenceThisInstance }}</MkSwitch>
+						<MkSwitch v-model="isMediaSilenced" :disabled="!meta || !instance || !!isBaseMediaSilenced" @update:modelValue="toggleMediaSilenced">{{ i18n.ts.mediaSilenceThisInstance }}</MkSwitch>
 
 						<MkInput v-model="mandatoryCW" type="text" manualSave @update:modelValue="onMandatoryCWChanged">
 							<template #label>{{ i18n.ts.mandatoryCW }}</template>
@@ -162,7 +162,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div v-else-if="tab === 'users'" class="_gaps_m">
 				<MkPagination v-slot="{items}" :pagination="usersPagination" style="display: grid; grid-template-columns: repeat(auto-fill,minmax(270px,1fr)); grid-gap: 12px;">
-					<MkA v-for="user in items" :key="user.id" v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(user.updatedAt) })" class="user" :to="`/admin/user/${user.id}`">
+					<MkA v-for="user in items" :key="user.id" v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(user.updatedAt ?? user.createdAt) })" class="user" :to="`/admin/user/${user.id}`">
 						<MkUserCardMini :user="user"/>
 					</MkA>
 				</MkPagination>
@@ -170,13 +170,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-else-if="tab === 'following'" class="_gaps_m">
 				<MkPagination v-slot="{items}" :pagination="followingPagination">
 					<div class="follow-relations-list">
-						<div v-for="followRelationship in items" :key="followRelationship.id" class="follow-relation">
-							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.followee.updatedAt) })" :to="`/admin/user/${followRelationship.followee.id}`" class="user">
-								<MkUserCardMini :user="followRelationship.followee" :withChart="false"/>
+						<div v-for="followRelationship in items.filter(row => row.followee && row.follower)" :key="followRelationship.id" class="follow-relation">
+							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.followee!.updatedAt ?? followRelationship.followee!.createdAt) })" :to="`/admin/user/${followRelationship.followee!.id}`" class="user">
+								<MkUserCardMini :user="followRelationship.followee!" :withChart="false"/>
 							</MkA>
 							<span class="arrow">→</span>
-							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.follower.updatedAt) })" :to="`/admin/user/${followRelationship.follower.id}`" class="user">
-								<MkUserCardMini :user="followRelationship.follower" :withChart="false"/>
+							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.follower!.updatedAt ?? followRelationship.follower!.createdAt) })" :to="`/admin/user/${followRelationship.follower!.id}`" class="user">
+								<MkUserCardMini :user="followRelationship.follower!" :withChart="false"/>
 							</MkA>
 						</div>
 					</div>
@@ -185,20 +185,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-else-if="tab === 'followers'" class="_gaps_m">
 				<MkPagination v-slot="{items}" :pagination="followersPagination">
 					<div class="follow-relations-list">
-						<div v-for="followRelationship in items" :key="followRelationship.id" class="follow-relation">
-							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.followee.updatedAt) })" :to="`/admin/user/${followRelationship.followee.id}`" class="user">
-								<MkUserCardMini :user="followRelationship.followee" :withChart="false"/>
+						<div v-for="followRelationship in items.filter(row => row.followee && row.follower)" :key="followRelationship.id" class="follow-relation">
+							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.followee!.updatedAt ?? followRelationship.followee!.createdAt) })" :to="`/admin/user/${followRelationship.followee!.id}`" class="user">
+								<MkUserCardMini :user="followRelationship.followee!" :withChart="false"/>
 							</MkA>
 							<span class="arrow">←</span>
-							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.follower.updatedAt) })" :to="`/admin/user/${followRelationship.follower.id}`" class="user">
-								<MkUserCardMini :user="followRelationship.follower" :withChart="false"/>
+							<MkA v-tooltip.mfm="i18n.tsx.lastPosted({ at: dateString(followRelationship.follower!.updatedAt ?? followRelationship.follower!.createdAt) })" :to="`/admin/user/${followRelationship.follower!.id}`" class="user">
+								<MkUserCardMini :user="followRelationship.follower!" :withChart="false"/>
 							</MkA>
 						</div>
 					</div>
 				</MkPagination>
 			</div>
 			<div v-else-if="tab === 'raw'" class="_gaps_m">
-				<MkObjectView tall :value="instance">
+				<MkObjectView v-if="instance" tall :value="instance">
 				</MkObjectView>
 			</div>
 		</div>

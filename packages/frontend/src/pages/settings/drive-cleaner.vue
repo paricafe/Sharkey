@@ -55,6 +55,7 @@ import * as Misskey from 'misskey-js';
 import type { MenuItem } from '@/types/menu.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import type { ComponentExposed } from 'vue-component-type-helpers';
 import MkPagination from '@/components/MkPagination.vue';
 import MkDriveFileThumbnail from '@/components/MkDriveFileThumbnail.vue';
 import { i18n } from '@/i18n.js';
@@ -63,7 +64,7 @@ import { definePage } from '@/page.js';
 import MkSelect from '@/components/MkSelect.vue';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 
-const paginationComponent = useTemplateRef<InstanceType<typeof MkPagination>>('paginationComponent');
+const paginationComponent = useTemplateRef<ComponentExposed<typeof MkPagination>>('paginationComponent');
 
 const sortMode = ref('+size');
 const pagination = {

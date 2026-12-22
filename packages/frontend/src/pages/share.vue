@@ -99,11 +99,11 @@ async function init() {
 		await Promise.all(
 			[
 				...(visibleUserIds ? visibleUserIds.split(',').map(userId => ({ userId })) : []),
-				...(visibleAccts ? visibleAccts.split(',').map(Misskey.acct.parse) : []),
+				...(visibleAccts ? visibleAccts.split(',').map(acct => Misskey.acct.parse(acct)) : []),
 			]
-			// TypeScriptの指示通りに変換する
-				.map(q => 'username' in q ? { username: q.username, host: q.host === null ? undefined : q.host } : q)
-				.map(q => misskeyApi('users/show', q)
+				.map(q => ('userId' in q
+					? misskeyApi('users/show', { userId: q.userId })
+					: misskeyApi('users/show', { username: q.username, host: q.host ?? undefined }))
 					.then(user => {
 						visibleUsers.value.push(user);
 					}, () => {

@@ -11,7 +11,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!--<MkButton @click="refreshAllAccounts"><i class="ti ti-refresh"></i></MkButton>-->
 		</div>
 
-		<MkUserCardMini v-for="x in accounts" :key="x[0] + x[1].id" :user="x[1]" :class="$style.user" @click.prevent="menu(x[0], x[1], $event)"/>
+		<template v-for="{ host, account, profile } in accounts" :key="host + account.id">
+			<MkUserCardMini v-if="profile" :user="profile" :class="$style.user" @click.prevent="menu(host, account, $event)"/>
+			<button v-else class="_button" @click="menu(host, account, $event)">@{{ account.username }}@{{ host }}</button>
+		</template>
 	</div>
 </SearchMarker>
 </template>
@@ -24,19 +27,24 @@ import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+import { store } from '@/store.js';
 import { switchAccount, removeAccount, login, getAccountWithSigninDialog, getAccountWithSignupDialog, getAccountWithSharedAccessDialog } from '@/accounts.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import { prefer } from '@/preferences.js';
 
-const accounts = prefer.r.accounts;
+const accounts = computed(() => prefer.s.accounts.map(([host, account]) => ({
+	host,
+	account,
+	profile: store.s.accountInfos[host + '/' + account.id],
+})));
 
 function refreshAllAccounts() {
 	// TODO
 }
 
-function menu(host: string, account: Misskey.entities.UserDetailed, ev: MouseEvent) {
+function menu(host: string, account: { id: string }, ev: MouseEvent) {
 	let menu: MenuItem[];
 
 	menu = [{

@@ -36,7 +36,7 @@ const props = withDefaults(defineProps<{
 	collapsed: false,
 });
 
-const chartSrc = ref('per-user-notes');
+const chartSrc = ref<InstanceType<typeof MkChart>['$props']['src']>('per-user-notes');
 
 function showMenu(ev: MouseEvent) {
 	os.popupMenu([{

@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div class="body">
 						<div class="title">{{ post.title }}</div>
-						<div class="description"><Mfm :text="post.description" :isBlock="true"/></div>
+						<div class="description"><Mfm :text="post.description ?? ''" :isBlock="true"/></div>
 						<div class="info">
 							<i class="ti ti-clock"></i> <MkTime :time="post.createdAt" mode="detail"/>
 						</div>
@@ -93,7 +93,7 @@ const otherPostsPagination = {
 	endpoint: 'users/gallery/posts' as const,
 	limit: 6,
 	params: computed(() => ({
-		userId: post.value.user.id,
+		userId: post.value?.user.id,
 	})),
 };
 
@@ -109,33 +109,43 @@ function fetchPost() {
 }
 
 function copyLink() {
-	copyToClipboard(`${url}/gallery/${post.value.id}`);
+	const current = post.value;
+	if (!current) return;
+	copyToClipboard(`${url}/gallery/${current.id}`);
 }
 
 function share() {
+	const current = post.value;
+	if (!current) return;
 	navigator.share({
-		title: post.value.title,
-		text: post.value.description,
-		url: `${url}/gallery/${post.value.id}`,
+		title: current.title,
+		text: current.description ?? undefined,
+		url: `${url}/gallery/${current.id}`,
 	});
 }
 
 function shareWithNote() {
+	const current = post.value;
+	if (!current) return;
 	os.post({
-		initialText: `${post.value.title} ${url}/gallery/${post.value.id}`,
+		initialText: `${current.title} ${url}/gallery/${current.id}`,
 	});
 }
 
 function like() {
+	const current = post.value;
+	if (!current) return;
 	os.apiWithDialog('gallery/posts/like', {
 		postId: props.postId,
 	}).then(() => {
-		post.value.isLiked = true;
-		post.value.likedCount++;
+		current.isLiked = true;
+		current.likedCount++;
 	});
 }
 
 async function unlike() {
+	const current = post.value;
+	if (!current) return;
 	const confirm = await os.confirm({
 		type: 'warning',
 		text: i18n.ts.unlikeConfirm,
@@ -144,13 +154,15 @@ async function unlike() {
 	os.apiWithDialog('gallery/posts/unlike', {
 		postId: props.postId,
 	}).then(() => {
-		post.value.isLiked = false;
-		post.value.likedCount--;
+		current.isLiked = false;
+		current.likedCount--;
 	});
 }
 
 function edit() {
-	router.push(`/gallery/${post.value.id}/edit`);
+	const current = post.value;
+	if (!current) return;
+	router.push(`/gallery/${current.id}/edit`);
 }
 
 function reportAbuse() {
@@ -191,7 +203,7 @@ function showMenu(ev: MouseEvent) {
 				}).then(({ canceled }) => {
 					if (canceled || !post.value) return;
 
-					os.apiWithDialog('gallery/posts/delete', { postId: post.value.id });
+					os.apiWithDialog('gallery/posts/delete', { postId: props.postId });
 				}),
 			});
 		}

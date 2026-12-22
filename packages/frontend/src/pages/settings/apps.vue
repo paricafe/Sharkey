@@ -11,18 +11,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_gaps">
 				<MkFolder v-for="token in items" :key="token.id" :defaultOpen="true">
 					<template #icon>
-						<img v-if="token.iconUrl" :class="$style.appIcon" :src="token.iconUrl" alt=""/>
-						<i v-else class="ti ti-plug"/>
+
+						<i class="ti ti-plug"/>
 					</template>
 					<template #label>{{ token.name }}</template>
-					<template #caption>{{ token.description }}</template>
-					<template #suffix><MkTime :time="token.lastUsedAt"/></template>
+
+					<template #suffix><MkTime v-if="token.lastUsedAt" :time="token.lastUsedAt"/></template>
 					<template #footer>
 						<MkButton danger @click="revoke(token)"><i class="ti ti-trash"></i> {{ i18n.ts.delete }}</MkButton>
 					</template>
 
 					<div class="_gaps_s">
-						<div v-if="token.description">{{ token.description }}</div>
+
 						<div>
 							<MkKeyValue oneline>
 								<template #key>{{ i18n.ts.installedDate }}</template>
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</MkKeyValue>
 							<MkKeyValue oneline>
 								<template #key>{{ i18n.ts.lastUsedDate }}</template>
-								<template #value><MkTime :time="token.lastUsedAt" :mode="'detail'"/></template>
+								<template #value><MkTime v-if="token.lastUsedAt" :time="token.lastUsedAt" :mode="'detail'"/></template>
 							</MkKeyValue>
 							<MkKeyValue v-if="token.rank" oneline>
 								<template #key>{{ i18n.ts.rank }}</template>
@@ -78,7 +78,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
 
-const list = ref<InstanceType<typeof FormPagination>>();
+const list = ref<NonNullable<Parameters<typeof FormPagination>[2]> extends (exposed: infer T) => void ? T : never>();
 
 const props = withDefaults(defineProps<{
 	onlySharedAccess?: boolean,

@@ -136,7 +136,7 @@ const otherPostsPagination = {
 	endpoint: 'users/pages' as const,
 	limit: 6,
 	params: computed(() => ({
-		userId: page.value.user.id,
+		userId: page.value?.user.id,
 	})),
 };
 const path = computed(() => props.username + '/' + props.pageName);
@@ -154,7 +154,7 @@ function fetchPage() {
 		if (pageViewInterruptors.length > 0) {
 			let result = deepClone(_page);
 			for (const interruptor of pageViewInterruptors) {
-				result = await interruptor.handler(result);
+				result = await interruptor.handler(result) as Misskey.entities.Page;
 			}
 			page.value = result;
 		}
@@ -267,7 +267,7 @@ function showMenu(ev: MouseEvent) {
 		menuItems.push({
 			icon: 'ti ti-pencil',
 			text: i18n.ts.edit,
-			action: () => router.push(`/pages/edit/${page.value.id}`),
+			action: () => router.push(`/pages/edit/${page.value!.id}`),
 		});
 
 		if ($i.pinnedPageId === page.value.id) {

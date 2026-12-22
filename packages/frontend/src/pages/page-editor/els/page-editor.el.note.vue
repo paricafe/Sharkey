@@ -40,6 +40,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+	(ev: 'remove'): void;
 	(ev: 'update:modelValue', value: Misskey.entities.PageBlock & { type: 'note' }): void;
 }>();
 
