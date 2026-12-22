@@ -11,14 +11,14 @@ html(class='embed')
 		meta(charset='utf-8')
 		meta(name='application-name' content='Sharkey')
 		meta(name='referrer' content='origin')
-		meta(name='theme-color' content= themeColor || '#86b300')
-		meta(name='theme-color-orig' content= themeColor || '#86b300')
+		meta(name='theme-color' content= themeColor || '#c0d1ff')
+		meta(name='theme-color-orig' content= themeColor || '#c0d1ff')
 		meta(property='og:site_name' content= instanceName || 'Sharkey')
 		meta(property='instance_url' content= instanceUrl)
 		meta(name='viewport' content='width=device-width, initial-scale=1')
 		meta(name='format-detection' content='telephone=no,date=no,address=no,email=no,url=no')
-		link(rel='icon' href= icon || '/favicon.ico')
-		link(rel='apple-touch-icon' href= appleTouchIcon || '/apple-touch-icon.png')
+		link(rel='icon' href= icon || '/static-assets/icons/shweet.png')
+		link(rel='apple-touch-icon' href= appleTouchIcon || '/static-assets/icons/shweet-512.png')
 		link(rel='stylesheet' href=`/assets/phosphor-icons/bold/style.css?version=${version}`)
 		link(rel='stylesheet' href=`/static-assets/fonts/sharkey-icons/style.css?version=${version}`)
 		link(rel='modulepreload' href=`/embed_vite/${entry.file}`)
@@ -59,7 +59,7 @@ html(class='embed')
 			br
 			| Please turn on your JavaScript
 		div#splash
-			img#splashIcon(src= icon || '/static-assets/splash.png')
+			img#splashIcon(src= icon || '/static-assets/icons/shweet.png')
 			div#splashSpinner
 				<svg class="spinner bg" viewBox="0 0 152 152" xmlns="http://www.w3.org/2000/svg">
 					<g transform="matrix(1,0,0,1,12,12)">

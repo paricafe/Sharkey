@@ -28,14 +28,14 @@ html
 		meta(charset='utf-8')
 		meta(name='application-name' content='Sharkey')
 		meta(name='referrer' content='origin')
-		meta(name='theme-color' content= themeColor || '#86b300')
-		meta(name='theme-color-orig' content= themeColor || '#86b300')
+		meta(name='theme-color' content= themeColor || '#c0d1ff')
+		meta(name='theme-color-orig' content= themeColor || '#c0d1ff')
 		meta(property='og:site_name' content= instanceName || 'Sharkey')
 		meta(property='instance_url' content= instanceUrl)
 		meta(name='viewport' content='width=device-width, initial-scale=1')
 		meta(name='format-detection' content='telephone=no,date=no,address=no,email=no,url=no')
-		link(rel='icon' href= icon || '/favicon.ico')
-		link(rel='apple-touch-icon' href= appleTouchIcon || '/apple-touch-icon.png')
+		link(rel='icon' href= icon || '/static-assets/icons/shweet.png')
+		link(rel='apple-touch-icon' href= appleTouchIcon || '/static-assets/icons/shweet-512.png')
 		link(rel='manifest' href='/manifest.json')
 		link(rel='search' type='application/opensearchdescription+xml' title=(title || "Sharkey") href=`${baseUrl}/opensearch.xml`)
 		link(rel='prefetch' href=serverErrorImageUrl)
@@ -94,7 +94,7 @@ html
 			br
 			| Please turn on your JavaScript
 		div#splash
-			img#splashIcon(src= icon || '/static-assets/splash.png')
+			img#splashIcon(src= icon || '/static-assets/icons/shweet.png')
 			span#splashText
 				block randomMOTD
 					!= randomMOTD

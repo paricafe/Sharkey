@@ -3011,3 +3011,9 @@ _search:
   pleaseEnterServerHost: "請輸入伺服器的主機名稱"
   pleaseSelectUser: "請選擇使用者"
   serverHostPlaceholder: "例：misskey.example.com"
+
+_pariDash:
+  title: "Shweet Dash"
+  subtitle: "駕駛糖果小貓車狂飆高架高速，貼身擦車衝刺全站週榜與總榜！"
+  weekly: "週榜"
+  allTime: "總榜"
