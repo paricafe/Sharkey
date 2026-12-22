@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { clearNoteReactionOutboxForAccount } from '@@/js/note-reaction-outbox.js';
 import { apiUrl } from '@@/js/config.js';
 import { cloudBackup } from '@/preferences/utility.js';
 import { store } from '@/store.js';
@@ -20,6 +21,7 @@ export async function signout() {
 		await cloudBackup();
 	}
 
+	clearNoteReactionOutboxForAccount($i.id);
 	localStorage.clear();
 
 	const idbAbortController = new AbortController();

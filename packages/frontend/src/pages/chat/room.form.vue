@@ -34,6 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { ensureSignin } from '@/i.js';
 import { onMounted, watch, ref, shallowRef, computed, nextTick, readonly, onBeforeUnmount } from 'vue';
 import * as Misskey from 'misskey-js';
 //import insertTextAtCursor from 'insert-text-at-cursor';
@@ -43,6 +44,7 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { uploadFile } from '@/utility/upload.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { createSubmissionIdempotencyTracker, isIdempotencyKeyTerminalError } from '@@/js/network.js';
 import { misskeyApi, printError } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
@@ -181,19 +183,24 @@ function upload(fileToUpload: File, name?: string) {
 	});
 }
 
+const submissionIdempotency = createSubmissionIdempotencyTracker();
 function send() {
 	if (!canSend.value) return;
 
 	sending.value = true;
 
 	if (props.user) {
-		misskeyApi('chat/messages/create-to-user', {
+		const payload = {
 			toUserId: props.user.id,
 			text: text.value ? text.value : undefined,
 			fileId: file.value ? file.value.id : undefined,
-		}).then(message => {
+		};
+		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-user', payload, ensureSignin().id);
+		misskeyApi('chat/messages/create-to-user', payload, undefined, undefined, { idempotencyKey }).then(() => {
+			submissionIdempotency.reset();
 			clear();
 		}).catch(err => {
+			if (isIdempotencyKeyTerminalError(err)) submissionIdempotency.reset();
 			console.error('Error in chat:', err);
 			return os.alert({
 				type: 'error',
@@ -204,13 +211,17 @@ function send() {
 			sending.value = false;
 		});
 	} else if (props.room) {
-		misskeyApi('chat/messages/create-to-room', {
+		const payload = {
 			toRoomId: props.room.id,
 			text: text.value ? text.value : undefined,
 			fileId: file.value ? file.value.id : undefined,
-		}).then(message => {
+		};
+		const idempotencyKey = submissionIdempotency.resolveKey('chat/messages/create-to-room', payload, ensureSignin().id);
+		misskeyApi('chat/messages/create-to-room', payload, undefined, undefined, { idempotencyKey }).then(() => {
+			submissionIdempotency.reset();
 			clear();
 		}).catch(err => {
+			if (isIdempotencyKeyTerminalError(err)) submissionIdempotency.reset();
 			console.error('Error in chat:', err);
 			return os.alert({
 				type: 'error',

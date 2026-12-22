@@ -35,6 +35,7 @@ export function uploadFile(
 	folder?: string | Misskey.entities.DriveFolder | null,
 	name?: string,
 	keepOriginal = false,
+	comment?: string,
 ): Promise<Misskey.entities.DriveFile> {
 	if ($i == null) throw new Error('Not logged in');
 
@@ -93,6 +94,7 @@ export function uploadFile(
 			formData.append('force', 'true');
 			formData.append('file', resizedImage ?? file);
 			formData.append('name', ctx.name);
+			if (comment) formData.append('comment', comment);
 			if (_folder) formData.append('folderId', _folder);
 
 			const xhr = new XMLHttpRequest();

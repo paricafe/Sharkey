@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 
 export class Cache<T> {
+	private inFlight: Promise<T> | null = null;
 	private cachedAt: number | null = null;
 	public value = ref<T | undefined>();
 	private lifetime: number;
@@ -17,6 +18,7 @@ export class Cache<T> {
 	}
 
 	public set(value: T): void {
+		this.inFlight = null;
 		this.cachedAt = Date.now();
 		this.value.value = value;
 	}
@@ -32,6 +34,7 @@ export class Cache<T> {
 	}
 
 	public delete() {
+		this.inFlight = null;
 		this.cachedAt = null;
 	}
 
@@ -45,9 +48,15 @@ export class Cache<T> {
 			return cachedValue;
 		}
 
-		// Cache MISS
-		const value = await this.fetcher();
-		this.set(value);
-		return value;
+		if (this.inFlight) return this.inFlight;
+		const pending = this.fetcher();
+		this.inFlight = pending;
+		try {
+			const value = await pending;
+			if (this.inFlight === pending) this.set(value);
+			return value;
+		} finally {
+			if (this.inFlight === pending) this.inFlight = null;
+		}
 	}
 }

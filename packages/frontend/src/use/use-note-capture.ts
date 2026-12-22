@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { applyOverlayNoteReaction, areNoteReactionsEqual } from '@@/js/note-reaction-outbox.js';
+import { captureReactions, outbox } from '@/utility/note-reactions.js';
 import { onUnmounted } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
@@ -19,6 +21,7 @@ export function useNoteCapture(props: {
 	onDeleteCallback?: (id: Misskey.entities.Note['id']) => void | Promise<void>;
 }) {
 	const note = props.note;
+	if ($i) onUnmounted(captureReactions(() => note.value));
 	const pureNote = props.pureNote !== undefined ? props.pureNote : props.note;
 	const connection = $i ? useStream() : null;
 
@@ -45,6 +48,11 @@ export function useNoteCapture(props: {
 
 			case 'reacted': {
 				const reaction = body.reaction;
+				if ($i && body.userId === $i.id) {
+					if (outbox.isPending(id)) break;
+					Object.assign(note.value, applyOverlayNoteReaction(note.value, reaction, { emoji: body.emoji ?? undefined }));
+					break;
+				}
 
 				if (body.emoji && !(body.emoji.name in note.value.reactionEmojis)) {
 					note.value.reactionEmojis[body.emoji.name] = body.emoji.url;
@@ -56,14 +64,18 @@ export function useNoteCapture(props: {
 				note.value.reactions[reaction] = currentCount + 1;
 				note.value.reactionCount += 1;
 
-				if ($i && (body.userId === $i.id)) {
-					note.value.myReaction = reaction;
-				}
 				break;
 			}
 
 			case 'unreacted': {
 				const reaction = body.reaction;
+				if ($i && body.userId === $i.id) {
+					if (outbox.isPending(id)) break;
+					if (areNoteReactionsEqual(note.value.myReaction, reaction)) {
+						Object.assign(note.value, applyOverlayNoteReaction(note.value, null));
+					}
+					break;
+				}
 
 				// TODO: reactionsプロパティがない場合ってあったっけ？ なければ || {} は消せる
 				const currentCount = (note.value.reactions || {})[reaction] || 0;
@@ -72,9 +84,6 @@ export function useNoteCapture(props: {
 				note.value.reactionCount = Math.max(0, note.value.reactionCount - 1);
 				if (note.value.reactions[reaction] === 0) delete note.value.reactions[reaction];
 
-				if ($i && (body.userId === $i.id)) {
-					note.value.myReaction = null;
-				}
 				break;
 			}
 
