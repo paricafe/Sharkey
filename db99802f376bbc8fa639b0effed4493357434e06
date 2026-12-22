@@ -1,0 +1,95 @@
+packages/frontend-shared/js/telemetry/export-format.ts
+  581e1653980a5fb0 1-237
+packages/frontend-shared/js/client-telemetry.ts
+  581e1653980a5fb0 1-101
+packages/frontend/test/experience-telemetry.test.ts
+  581e1653980a5fb0 1-416
+packages/frontend/test/client-telemetry.test.ts
+  581e1653980a5fb0 1-152
+packages/frontend-shared/js/telemetry/buffer.ts
+  581e1653980a5fb0 1-213
+packages/frontend-shared/js/telemetry/collectors.ts
+  581e1653980a5fb0 1-579
+packages/frontend-shared/js/telemetry/index.ts
+  581e1653980a5fb0 1-510
+packages/frontend-shared/js/telemetry/protocol.ts
+  581e1653980a5fb0 1-458
+packages/frontend/src/pages/admin/overview.stats.vue
+  581e1653980a5fb0 60-75,80,90-91,99-105,204-211
+packages/frontend/src/pages/admin/telemetry.vue
+  581e1653980a5fb0 1-1117
+packages/frontend/src/stream.ts
+  581e1653980a5fb0 6,25,30-33
+packages/frontend/src/router.ts
+  581e1653980a5fb0 6,34-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "db99802f376bbc8fa639b0effed4493357434e06",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 3831,
+      "total_deletions": 0,
+      "accepted_lines": 3831,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend-shared/js/telemetry/collectors.ts": {
+          "additions": 579,
+          "accepted_lines": 579
+        },
+        "packages/frontend/src/pages/admin/overview.stats.vue": {
+          "additions": 35,
+          "accepted_lines": 35
+        },
+        "packages/frontend/test/experience-telemetry.test.ts": {
+          "additions": 416,
+          "accepted_lines": 416
+        },
+        "packages/frontend/test/client-telemetry.test.ts": {
+          "additions": 152,
+          "accepted_lines": 152
+        },
+        "packages/frontend-shared/js/telemetry/protocol.ts": {
+          "additions": 458,
+          "accepted_lines": 458
+        },
+        "packages/frontend-shared/js/telemetry/index.ts": {
+          "additions": 510,
+          "accepted_lines": 510
+        },
+        "packages/frontend/src/router.ts": {
+          "additions": 6,
+          "accepted_lines": 6
+        },
+        "packages/frontend-shared/js/telemetry/export-format.ts": {
+          "additions": 237,
+          "accepted_lines": 237
+        },
+        "packages/frontend-shared/js/telemetry/buffer.ts": {
+          "additions": 213,
+          "accepted_lines": 213
+        },
+        "packages/frontend/src/stream.ts": {
+          "additions": 7,
+          "accepted_lines": 7
+        },
+        "packages/frontend-shared/js/client-telemetry.ts": {
+          "additions": 101,
+          "accepted_lines": 101
+        },
+        "packages/frontend/src/pages/admin/telemetry.vue": {
+          "additions": 1117,
+          "accepted_lines": 1117
+        }
+      }
+    }
+  }
+}
