@@ -228,6 +228,31 @@ function parseIpOrMask(ipOrMask: string): CIDR | null {
 	return null;
 }
 
+type ViteChunk = {
+	file: string;
+	css?: string[];
+	imports?: string[];
+};
+
+export function resolveFrontendEntry(manifest: Record<string, ViteChunk>, key: string): ViteChunk {
+	const entry = manifest[key];
+	const css = new Set(entry.css);
+	const seen = new Set([key]);
+
+	function collectImports(chunk: ViteChunk): void {
+		for (const id of chunk.imports ?? []) {
+			if (seen.has(id)) continue;
+			seen.add(id);
+			const dependency = manifest[id];
+			collectImports(dependency);
+			for (const file of dependency.css ?? []) css.add(file);
+		}
+	}
+
+	collectImports(entry);
+	return { ...entry, css: [...css] };
+}
+
 export type Config = QueueConfig & {
 	url: string;
 	port: number;
@@ -308,9 +333,9 @@ export type Config = QueueConfig & {
 	authUrl: string;
 	driveUrl: string;
 	userAgent: string;
-	frontendEntry: string;
+	frontendEntry: ViteChunk;
 	frontendManifestExists: boolean;
-	frontendEmbedEntry: string;
+	frontendEmbedEntry: ViteChunk;
 	frontendEmbedManifestExists: boolean;
 	mediaDirectory: string;
 	mediaProxy: string;
@@ -501,9 +526,9 @@ export function loadConfig(logger?: Logger): Config {
 			config.videoThumbnailGenerator.endsWith('/') ? config.videoThumbnailGenerator.substring(0, config.videoThumbnailGenerator.length - 1) : config.videoThumbnailGenerator
 			: null,
 		userAgent: `Misskey/${version} (${config.url})`,
-		frontendEntry: frontendManifest['src/_boot_.ts'],
+		frontendEntry: resolveFrontendEntry(frontendManifest, 'src/_boot_.ts'),
 		frontendManifestExists: frontendManifestExists,
-		frontendEmbedEntry: frontendEmbedManifest['src/boot.ts'],
+		frontendEmbedEntry: resolveFrontendEntry(frontendEmbedManifest, 'src/boot.ts'),
 		frontendEmbedManifestExists: frontendEmbedManifestExists,
 		perChannelMaxNoteCacheCount: config.perChannelMaxNoteCacheCount ?? 1000,
 		perUserNotificationsMaxCount: config.perUserNotificationsMaxCount ?? 500,
