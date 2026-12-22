@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkSwitch>
 
 			<div>
-				<MkButton v-if="bannerId == null" @click="setBannerImage"><i class="ti ti-plus"></i> {{ i18n.ts._channel.setBanner }}</MkButton>
+				<MkButton v-if="!bannerUrl" @click="setBannerImage"><i class="ti ti-plus"></i> {{ i18n.ts._channel.setBanner }}</MkButton>
 				<div v-else-if="bannerUrl">
 					<img :src="bannerUrl" style="width: 100%;"/>
 					<MkButton @click="removeBannerImage()"><i class="ti ti-trash"></i> {{ i18n.ts._channel.removeBanner }}</MkButton>
@@ -92,10 +92,10 @@ const props = defineProps<{
 }>();
 
 const channel = ref<Misskey.entities.Channel | null>(null);
-const name = ref<string | null>(null);
+const name = ref('');
 const description = ref<string | null>(null);
 const bannerUrl = ref<string | null>(null);
-const bannerId = ref<string | null>(null);
+const bannerId = ref<string | null>();
 const color = ref('#000');
 const isSensitive = ref(false);
 const allowRenoteToExternal = ref(true);
@@ -114,19 +114,19 @@ watch(() => bannerId.value, async () => {
 async function fetchChannel() {
 	if (props.channelId == null) return;
 
-	channel.value = await misskeyApi('channels/show', {
+	const loaded = await misskeyApi('channels/show', {
 		channelId: props.channelId,
 	});
+	channel.value = loaded;
 
-	name.value = channel.value.name;
-	description.value = channel.value.description;
-	bannerId.value = channel.value.bannerId;
-	bannerUrl.value = channel.value.bannerUrl;
-	isSensitive.value = channel.value.isSensitive;
-	pinnedNotes.value = channel.value.pinnedNoteIds.map(id => ({
+	name.value = loaded.name;
+	description.value = loaded.description;
+	bannerUrl.value = loaded.bannerUrl;
+	isSensitive.value = loaded.isSensitive;
+	pinnedNotes.value = loaded.pinnedNoteIds.map(id => ({
 		id,
 	}));
-	color.value = channel.value.color;
+	color.value = loaded.color;
 	allowRenoteToExternal.value = channel.value.allowRenoteToExternal;
 }
 
@@ -136,9 +136,9 @@ async function addPinnedNote() {
 	const { canceled, result: value } = await os.inputText({
 		title: i18n.ts.noteIdOrUrl,
 	});
-	if (canceled) return;
+	if (canceled || !value) return;
 	const note = await os.apiWithDialog('notes/show', {
-		noteId: value.includes('/') ? value.split('/').pop() : value,
+		noteId: value.includes('/') ? value.split('/').pop()! : value,
 	});
 	pinnedNotes.value = [{
 		id: note.id,
@@ -161,8 +161,7 @@ function save() {
 	};
 
 	if (props.channelId) {
-		params.channelId = props.channelId;
-		os.apiWithDialog('channels/update', params);
+		os.apiWithDialog('channels/update', { ...params, channelId: props.channelId });
 	} else {
 		os.apiWithDialog('channels/create', params).then(created => {
 			router.push(`/channels/${created.id}`);
