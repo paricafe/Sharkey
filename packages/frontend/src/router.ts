@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { recordNavSwitch } from '@@/js/telemetry/index.js';
 import { inject } from 'vue';
 import { page } from '@/router.definition.js';
 import { $i } from '@/i.js';
@@ -28,6 +29,11 @@ mainRouter.addListener('push', ctx => {
 
 mainRouter.addListener('replace', ctx => {
 	window.history.replaceState({ }, '', ctx.fullPath);
+});
+
+mainRouter.addListener('change', ctx => {
+	const start = performance.now();
+	requestAnimationFrame(() => recordNavSwitch(ctx.fullPath, performance.now() - start));
 });
 
 mainRouter.init();

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { recordStreamTelemetry } from '@@/js/telemetry/index.js';
 import * as Misskey from 'misskey-js';
 import { markRaw } from 'vue';
 import { $i } from '@/i.js';
@@ -21,9 +22,15 @@ export function useStream(): Misskey.IStream {
 	if (stream) return stream;
 
 	// TODO: No Websocketモードもここで判定
+	const started = performance.now();
 	stream = markRaw(new Misskey.Stream(wsOrigin, $i ? {
 		token: $i.token,
 	} : null));
+
+	stream.once('_connected_', () => recordStreamTelemetry({ type: 'connect', durationMs: performance.now() - started }));
+	stream.on('_disconnected_', () => {
+		if (document.visibilityState === 'visible') recordStreamTelemetry({ type: 'fg_disconnect' });
+	});
 
 	if (timeoutHeartBeat) window.clearTimeout(timeoutHeartBeat);
 	timeoutHeartBeat = window.setTimeout(heartbeat, HEART_BEAT_INTERVAL);

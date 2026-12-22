@@ -57,10 +57,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</Transition>
+	<section v-if="usage" class="_panel _gaps_s" style="margin-top: var(--MI-margin); padding: 16px;">
+		<strong>{{ i18n.ts._telemetry.client }}</strong>
+		<div style="overflow: auto;">
+			<table :class="$style.clientStats">
+				<thead><tr><th></th><th>Web</th><th>PWA</th><th>App</th><th>{{ i18n.ts._telemetry.devicePc }}</th><th>{{ i18n.ts._telemetry.deviceMobile }}</th></tr></thead>
+				<tbody>
+					<tr v-for="window in ['online', 'dau', 'wau'] as const" :key="window">
+						<th>{{ window === 'online' ? i18n.ts.online : window.toUpperCase() }}</th>
+						<td>{{ usage[window].platform.web }}</td><td>{{ usage[window].platform.pwa }}</td><td>{{ usage[window].platform.app }}</td>
+						<td>{{ usage[window].device.pc }}</td><td>{{ usage[window].device.mobile }}</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<MkA v-if="summary" class="_link" to="/admin/telemetry">{{ i18n.ts._telemetry.title }} · 24h · {{ i18n.tsx._telemetry.regressedCount({ count: summary.regressedCount }) }} →</MkA>
+	</section>
 </div>
 </template>
 
 <script lang="ts" setup>
+import { iAmAdmin } from '@/i.js';
 import { onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
@@ -70,6 +87,8 @@ import { i18n } from '@/i18n.js';
 import { customEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 
+const usage = ref<Misskey.entities.AdminClientUsageStatsResponse | null>(null);
+const summary = ref<Misskey.entities.AdminTelemetrySummaryResponse | null>(null);
 const stats = ref<Misskey.entities.StatsResponse | null>(null);
 const usersComparedToThePrevDay = ref<number>(0);
 const notesComparedToThePrevDay = ref<number>(0);
@@ -77,6 +96,13 @@ const onlineUsersCount = ref(0);
 const fetching = ref(true);
 
 onMounted(async () => {
+	void misskeyApi('admin/client-usage-stats').then(data => {
+		usage.value = data;
+	}).catch(error => console.error('Failed to fetch client usage', error));
+	if (iAmAdmin) void misskeyApi('admin/telemetry/summary', { range: '24h' }).then(data => {
+		summary.value = data;
+	}).catch(error => console.error('Failed to fetch telemetry summary', error));
+
 	const [_stats, _onlineUsersCount] = await Promise.all([
 		misskeyApi('stats', {}),
 		misskeyApiGet('get-online-users-count').then(res => res.count),
@@ -174,5 +200,14 @@ onMounted(async () => {
 			}
 		}
 	}
+}
+
+.clientStats {
+	width: 100%;
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+
+	td, th { padding: 6px; }
+	th:first-child { text-align: start; }
 }
 </style>
