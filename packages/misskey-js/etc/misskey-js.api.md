@@ -152,6 +152,9 @@ type AdminCaptchaCurrentResponse = operations['admin___captcha___current']['resp
 type AdminCaptchaSaveRequest = operations['admin___captcha___save']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type AdminClientUsageStatsResponse = operations['admin___client-usage-stats']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type AdminCwInstanceRequest = operations['admin___cw-instance']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -467,6 +470,42 @@ type AdminSystemWebhookUpdateRequest = operations['admin___system-webhook___upda
 type AdminSystemWebhookUpdateResponse = operations['admin___system-webhook___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type AdminTelemetryBreakdownRequest = operations['admin___telemetry___breakdown']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryBreakdownResponse = operations['admin___telemetry___breakdown']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryClearFrontendErrorsResponse = operations['admin___telemetry___clear-frontend-errors']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryClearServerErrorsResponse = operations['admin___telemetry___clear-server-errors']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryCompareVersionsRequest = operations['admin___telemetry___compare-versions']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryCompareVersionsResponse = operations['admin___telemetry___compare-versions']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryExportRequest = operations['admin___telemetry___export']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryExportResponse = operations['admin___telemetry___export']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryOverviewRequest = operations['admin___telemetry___overview']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetryOverviewResponse = operations['admin___telemetry___overview']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetrySummaryRequest = operations['admin___telemetry___summary']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTelemetrySummaryResponse = operations['admin___telemetry___summary']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type AdminUnnsfwUserRequest = operations['admin___unnsfw-user']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -724,6 +763,7 @@ export type Channels = {
                 marker: string;
                 file: DriveFile;
             }) => void;
+            readAllChatMessages: () => void;
             readAllNotifications: () => void;
             unreadNotification: (payload: Notification) => void;
             notificationFlushed: () => void;
@@ -843,6 +883,8 @@ export type Channels = {
     channel: {
         params: {
             channelId: string;
+            withFiles?: boolean;
+            withRenotes?: boolean;
         };
         events: {
             note: (payload: Note) => void;
@@ -894,6 +936,18 @@ export type Channels = {
                 reporterId: string;
                 comment: string;
             };
+        };
+        receives: null;
+    };
+    reversi: {
+        params: null;
+        events: {
+            matched: (payload: {
+                game: ReversiGameDetailed;
+            }) => void;
+            invited: (payload: {
+                user: User;
+            }) => void;
         };
         receives: null;
     };
@@ -980,6 +1034,76 @@ export type Channels = {
             read: {
                 id: ChatMessageLite['id'];
             };
+        };
+    };
+    pariDash: {
+        params: null;
+        events: {
+            welcome: (payload: {
+                playerId: string;
+                serverNow: number;
+                worldSeed: number;
+                claimedPickups: number[];
+            }) => void;
+            state: (payload: {
+                playerId: string;
+                name: string;
+                x: number;
+                trackPos: number;
+                speed: number;
+                themeId: number;
+                nitro: boolean;
+                playing: boolean;
+                ts: number;
+            }) => void;
+            hit: (payload: {
+                fromPlayerId: string;
+                fromName: string;
+                targetPlayerId: string;
+                kind: 'side' | 'nitro' | 'rear';
+            }) => void;
+            pickup: (payload: {
+                pickupId: number;
+                playerId: string;
+                name: string;
+            }) => void;
+            ram: (payload: {
+                carKey: string;
+                fromX: number;
+                playerId: string;
+            }) => void;
+            pong: (payload: {
+                ts: number;
+                serverNow: number;
+            }) => void;
+            leave: (payload: {
+                playerId: string;
+            }) => void;
+        };
+        receives: {
+            state: {
+                x: number;
+                trackPos: number;
+                speed: number;
+                themeId: number;
+                nitro: boolean;
+                playing: boolean;
+            };
+            hit: {
+                targetPlayerId: string;
+                kind: 'side' | 'nitro' | 'rear';
+            };
+            pickup: {
+                pickupId: number;
+            };
+            ram: {
+                carKey: string;
+                fromX: number;
+            };
+            ping: {
+                ts: number;
+            };
+            leave: null | Record<string, never>;
         };
     };
 };
@@ -1587,6 +1711,7 @@ declare namespace entities {
         AdminAvatarDecorationsUpdateRequest,
         AdminCaptchaCurrentResponse,
         AdminCaptchaSaveRequest,
+        AdminClientUsageStatsResponse,
         AdminCwInstanceRequest,
         AdminCwNoteRequest,
         AdminCwUserRequest,
@@ -1692,6 +1817,18 @@ declare namespace entities {
         AdminSystemWebhookTestRequest,
         AdminSystemWebhookUpdateRequest,
         AdminSystemWebhookUpdateResponse,
+        AdminTelemetryBreakdownRequest,
+        AdminTelemetryBreakdownResponse,
+        AdminTelemetryClearFrontendErrorsResponse,
+        AdminTelemetryClearServerErrorsResponse,
+        AdminTelemetryCompareVersionsRequest,
+        AdminTelemetryCompareVersionsResponse,
+        AdminTelemetryExportRequest,
+        AdminTelemetryExportResponse,
+        AdminTelemetryOverviewRequest,
+        AdminTelemetryOverviewResponse,
+        AdminTelemetrySummaryRequest,
+        AdminTelemetrySummaryResponse,
         AdminUnnsfwUserRequest,
         AdminUnsetUserAvatarRequest,
         AdminUnsetUserBannerRequest,
@@ -2000,6 +2137,9 @@ declare namespace entities {
         IPinRequest,
         IPinResponse,
         IReadAnnouncementRequest,
+        IRecapAvailableResponse,
+        IRecapShowRequest,
+        IRecapShowResponse,
         IRegenerateTokenRequest,
         IRegistryGetRequest,
         IRegistryGetAllRequest,
@@ -2126,6 +2266,12 @@ declare namespace entities {
         PagesShowResponse,
         PagesUnlikeRequest,
         PagesUpdateRequest,
+        PariGamesRankingRequest,
+        PariGamesRankingResponse,
+        PariGamesStartRequest,
+        PariGamesStartResponse,
+        PariGamesSubmitRequest,
+        PariGamesSubmitResponse,
         PingResponse,
         PinnedUsersRequest,
         PinnedUsersResponse,
@@ -2762,6 +2908,15 @@ type IPinResponse = operations['i___pin']['responses']['200']['content']['applic
 type IReadAnnouncementRequest = operations['i___read-announcement']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type IRecapAvailableResponse = operations['i___recap___available']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type IRecapShowRequest = operations['i___recap___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IRecapShowResponse = operations['i___recap___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type IRegenerateTokenRequest = operations['i___regenerate-token']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -2993,6 +3148,12 @@ type ModerationLog = {
     type: 'createRole';
     info: ModerationLogPayloads['createRole'];
 } | {
+    type: 'updateProxyAccountDescription';
+    info: ModerationLogPayloads['updateProxyAccountDescription'];
+} | {
+    type: 'setRoot';
+    info: ModerationLogPayloads['setRoot'];
+} | {
     type: 'updateRole';
     info: ModerationLogPayloads['updateRole'];
 } | {
@@ -3181,7 +3342,7 @@ type ModerationLog = {
 });
 
 // @public (undocumented)
-export const moderationLogTypes: readonly ["updateServerSettings", "suspend", "approve", "decline", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "setMandatoryCW", "setMandatoryCWForNote", "setMandatoryCWForInstance", "suspendRemoteInstance", "unsuspendRemoteInstance", "rejectRemoteInstanceReports", "acceptRemoteInstanceReports", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom"];
+export const moderationLogTypes: readonly ["updateServerSettings", "suspend", "approve", "decline", "unsuspend", "updateUserNote", "addCustomEmoji", "updateCustomEmoji", "deleteCustomEmoji", "assignRole", "unassignRole", "createRole", "updateProxyAccountDescription", "setRoot", "updateRole", "deleteRole", "clearQueue", "promoteQueue", "deleteDriveFile", "deleteNote", "createGlobalAnnouncement", "createUserAnnouncement", "updateGlobalAnnouncement", "updateUserAnnouncement", "deleteGlobalAnnouncement", "deleteUserAnnouncement", "resetPassword", "setMandatoryCW", "setMandatoryCWForNote", "setMandatoryCWForInstance", "suspendRemoteInstance", "unsuspendRemoteInstance", "rejectRemoteInstanceReports", "acceptRemoteInstanceReports", "updateRemoteInstanceNote", "markSensitiveDriveFile", "unmarkSensitiveDriveFile", "resolveAbuseReport", "forwardAbuseReport", "updateAbuseReportNote", "createInvitation", "createAd", "updateAd", "deleteAd", "createAvatarDecoration", "updateAvatarDecoration", "deleteAvatarDecoration", "unsetUserAvatar", "unsetUserBanner", "createSystemWebhook", "updateSystemWebhook", "deleteSystemWebhook", "createAbuseReportNotificationRecipient", "updateAbuseReportNotificationRecipient", "deleteAbuseReportNotificationRecipient", "deleteAccount", "deletePage", "deleteFlash", "deleteGalleryPost", "deleteChatRoom"];
 
 // @public (undocumented)
 type MuteCreateRequest = operations['mute___create']['requestBody']['content']['application/json'];
@@ -3520,6 +3681,24 @@ type PagesUnlikeRequest = operations['pages___unlike']['requestBody']['content']
 type PagesUpdateRequest = operations['pages___update']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type PariGamesRankingRequest = operations['pari-games___ranking']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type PariGamesRankingResponse = operations['pari-games___ranking']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type PariGamesStartRequest = operations['pari-games___start']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type PariGamesStartResponse = operations['pari-games___start']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type PariGamesSubmitRequest = operations['pari-games___submit']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type PariGamesSubmitResponse = operations['pari-games___submit']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 function parse(acct: string, lower?: boolean): Acct;
 
 // Warning: (ae-forgotten-export) The symbol "Values" needs to be exported by the entry point index.d.ts
@@ -3556,7 +3735,7 @@ type PureRenote = Omit<Note, 'renote' | 'renoteId' | 'reply' | 'replyId' | 'text
 } & NonNullableRecord<Pick<Note, 'renote' | 'renoteId'>>;
 
 // @public (undocumented)
-const QUEUE_TYPES: readonly ["system", "endedPollNotification", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "scheduleNotePost", "backgroundTask"];
+const QUEUE_TYPES: readonly ["daemon", "system", "endedPollNotification", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "scheduleNotePost", "backgroundTask"];
 
 // @public (undocumented)
 type QueueCount = components['schemas']['QueueCount'];
@@ -3735,6 +3914,8 @@ type SigninFlowRequest = {
     'g-recaptcha-response'?: string | null;
     'turnstile-response'?: string | null;
     'm-captcha-response'?: string | null;
+    'frc-captcha-solution'?: string | null;
+    'testcaptcha-response'?: string | null;
 };
 
 // @public (undocumented)
@@ -3777,12 +3958,16 @@ type SignupPendingRequest = {
 
 // @public (undocumented)
 type SignupPendingResponse = {
+    pendingApproval: true;
+} | {
+    pendingApproval?: false;
     id: User['id'];
     i: string;
 };
 
 // @public (undocumented)
 type SignupRequest = {
+    reason?: string | null;
     username: string;
     password: string;
     host?: string;
@@ -3792,6 +3977,8 @@ type SignupRequest = {
     'g-recaptcha-response'?: string | null;
     'turnstile-response'?: string | null;
     'm-captcha-response'?: string | null;
+    'frc-captcha-solution'?: string | null;
+    'testcaptcha-response'?: string | null;
 };
 
 // @public (undocumented)
@@ -4089,8 +4276,8 @@ type V2AdminEmojiListResponse = operations['v2___admin___emoji___list']['respons
 // Warnings were encountered during analysis:
 //
 // built/entities.d.ts:32:5 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
-// built/streaming.types.d.ts:217:13 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// built/streaming.types.d.ts:231:13 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// built/streaming.types.d.ts:232:13 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// built/streaming.types.d.ts:246:13 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

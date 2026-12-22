@@ -45,6 +45,7 @@ export type Channels = {
 			meUpdated: (payload: UserDetailed) => void;
 			pageEvent: (payload: PageEvent) => void;
 			urlUploadFinished: (payload: { marker: string; file: DriveFile; }) => void;
+			readAllChatMessages: () => void;
 			readAllNotifications: () => void;
 			unreadNotification: (payload: Notification) => void;
 			notificationFlushed: () => void;
@@ -165,6 +166,8 @@ export type Channels = {
 	channel: {
 		params: {
 			channelId: string;
+			withFiles?: boolean;
+			withRenotes?: boolean;
 		};
 		events: {
 			note: (payload: Note) => void;
@@ -216,6 +219,14 @@ export type Channels = {
 				reporterId: string;
 				comment: string;
 			}
+		};
+		receives: null;
+	};
+	reversi: {
+		params: null;
+		events: {
+			matched: (payload: { game: ReversiGameDetailed }) => void;
+			invited: (payload: { user: User }) => void;
 		};
 		receives: null;
 	};
@@ -288,6 +299,74 @@ export type Channels = {
 			read: {
 				id: ChatMessageLite['id'];
 			};
+		};
+	};
+	pariDash: {
+		params: null;
+		events: {
+			welcome: (payload: {
+				playerId: string;
+				serverNow: number;
+				worldSeed: number;
+				claimedPickups: number[];
+			}) => void;
+			state: (payload: {
+				playerId: string;
+				name: string;
+				x: number;
+				trackPos: number;
+				speed: number;
+				themeId: number;
+				nitro: boolean;
+				playing: boolean;
+				ts: number;
+			}) => void;
+			hit: (payload: {
+				fromPlayerId: string;
+				fromName: string;
+				targetPlayerId: string;
+				kind: 'side' | 'nitro' | 'rear';
+			}) => void;
+			pickup: (payload: {
+				pickupId: number;
+				playerId: string;
+				name: string;
+			}) => void;
+			ram: (payload: {
+				carKey: string;
+				fromX: number;
+				playerId: string;
+			}) => void;
+			pong: (payload: {
+				ts: number;
+				serverNow: number;
+			}) => void;
+			leave: (payload: { playerId: string }) => void;
+		};
+		receives: {
+			state: {
+				x: number;
+				trackPos: number;
+				speed: number;
+				themeId: number;
+				nitro: boolean;
+				playing: boolean;
+			};
+			hit: {
+				targetPlayerId: string;
+				kind: 'side' | 'nitro' | 'rear';
+			};
+			pickup: {
+				pickupId: number;
+			};
+			ram: {
+				carKey: string;
+				fromX: number;
+			};
+			ping: {
+				ts: number;
+			};
+			leave: null | Record<string, never>;
 		};
 	};
 };

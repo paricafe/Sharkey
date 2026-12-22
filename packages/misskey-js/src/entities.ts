@@ -95,6 +95,12 @@ export type ModerationLog = {
 	type: 'createRole';
 	info: ModerationLogPayloads['createRole'];
 } | {
+	type: 'updateProxyAccountDescription';
+	info: ModerationLogPayloads['updateProxyAccountDescription'];
+} | {
+	type: 'setRoot';
+	info: ModerationLogPayloads['setRoot'];
+} | {
 	type: 'updateRole';
 	info: ModerationLogPayloads['updateRole'];
 } | {
@@ -302,6 +308,7 @@ export type ServerStatsLog = ServerStats[];
 
 // sync with backend src/queue/const.ts
 export const QUEUE_TYPES = [
+	'daemon',
 	'system',
 	'endedPollNotification',
 	'deliver',
@@ -334,6 +341,7 @@ export type AnnouncementCreated = {
 };
 
 export type SignupRequest = {
+	reason?: string | null;
 	username: string;
 	password: string;
 	host?: string;
@@ -343,6 +351,8 @@ export type SignupRequest = {
 	'g-recaptcha-response'?: string | null;
 	'turnstile-response'?: string | null;
 	'm-captcha-response'?: string | null;
+	'frc-captcha-solution'?: string | null;
+	'testcaptcha-response'?: string | null;
 };
 
 export type SignupResponse = MeDetailed & {
@@ -353,7 +363,8 @@ export type SignupPendingRequest = {
 	code: string;
 };
 
-export type SignupPendingResponse = {
+export type SignupPendingResponse = { pendingApproval: true } | {
+	pendingApproval?: false;
 	id: User['id'],
 	i: string,
 };
@@ -367,6 +378,8 @@ export type SigninFlowRequest = {
 	'g-recaptcha-response'?: string | null;
 	'turnstile-response'?: string | null;
 	'm-captcha-response'?: string | null;
+	'frc-captcha-solution'?: string | null;
+	'testcaptcha-response'?: string | null;
 };
 
 export type SigninFlowResponse = {

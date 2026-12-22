@@ -38,6 +38,7 @@ import type {
 	AdminAvatarDecorationsUpdateRequest,
 	AdminCaptchaCurrentResponse,
 	AdminCaptchaSaveRequest,
+	AdminClientUsageStatsResponse,
 	AdminCwInstanceRequest,
 	AdminCwNoteRequest,
 	AdminCwUserRequest,
@@ -143,6 +144,18 @@ import type {
 	AdminSystemWebhookTestRequest,
 	AdminSystemWebhookUpdateRequest,
 	AdminSystemWebhookUpdateResponse,
+	AdminTelemetryBreakdownRequest,
+	AdminTelemetryBreakdownResponse,
+	AdminTelemetryClearFrontendErrorsResponse,
+	AdminTelemetryClearServerErrorsResponse,
+	AdminTelemetryCompareVersionsRequest,
+	AdminTelemetryCompareVersionsResponse,
+	AdminTelemetryExportRequest,
+	AdminTelemetryExportResponse,
+	AdminTelemetryOverviewRequest,
+	AdminTelemetryOverviewResponse,
+	AdminTelemetrySummaryRequest,
+	AdminTelemetrySummaryResponse,
 	AdminUnnsfwUserRequest,
 	AdminUnsetUserAvatarRequest,
 	AdminUnsetUserBannerRequest,
@@ -451,6 +464,9 @@ import type {
 	IPinRequest,
 	IPinResponse,
 	IReadAnnouncementRequest,
+	IRecapAvailableResponse,
+	IRecapShowRequest,
+	IRecapShowResponse,
 	IRegenerateTokenRequest,
 	IRegistryGetRequest,
 	IRegistryGetAllRequest,
@@ -577,6 +593,12 @@ import type {
 	PagesShowResponse,
 	PagesUnlikeRequest,
 	PagesUpdateRequest,
+	PariGamesRankingRequest,
+	PariGamesRankingResponse,
+	PariGamesStartRequest,
+	PariGamesStartResponse,
+	PariGamesSubmitRequest,
+	PariGamesSubmitResponse,
 	PingResponse,
 	PinnedUsersRequest,
 	PinnedUsersResponse,
@@ -706,6 +728,7 @@ export type Endpoints = {
 	'admin/avatar-decorations/update': { req: AdminAvatarDecorationsUpdateRequest; res: EmptyResponse };
 	'admin/captcha/current': { req: EmptyRequest; res: AdminCaptchaCurrentResponse };
 	'admin/captcha/save': { req: AdminCaptchaSaveRequest; res: EmptyResponse };
+	'admin/client-usage-stats': { req: EmptyRequest; res: AdminClientUsageStatsResponse };
 	'admin/cw-instance': { req: AdminCwInstanceRequest; res: EmptyResponse };
 	'admin/cw-note': { req: AdminCwNoteRequest; res: EmptyResponse };
 	'admin/cw-user': { req: AdminCwUserRequest; res: EmptyResponse };
@@ -786,6 +809,13 @@ export type Endpoints = {
 	'admin/system-webhook/show': { req: AdminSystemWebhookShowRequest; res: AdminSystemWebhookShowResponse };
 	'admin/system-webhook/test': { req: AdminSystemWebhookTestRequest; res: EmptyResponse };
 	'admin/system-webhook/update': { req: AdminSystemWebhookUpdateRequest; res: AdminSystemWebhookUpdateResponse };
+	'admin/telemetry/breakdown': { req: AdminTelemetryBreakdownRequest; res: AdminTelemetryBreakdownResponse };
+	'admin/telemetry/clear-frontend-errors': { req: EmptyRequest; res: AdminTelemetryClearFrontendErrorsResponse };
+	'admin/telemetry/clear-server-errors': { req: EmptyRequest; res: AdminTelemetryClearServerErrorsResponse };
+	'admin/telemetry/compare-versions': { req: AdminTelemetryCompareVersionsRequest; res: AdminTelemetryCompareVersionsResponse };
+	'admin/telemetry/export': { req: AdminTelemetryExportRequest; res: AdminTelemetryExportResponse };
+	'admin/telemetry/overview': { req: AdminTelemetryOverviewRequest; res: AdminTelemetryOverviewResponse };
+	'admin/telemetry/summary': { req: AdminTelemetrySummaryRequest; res: AdminTelemetrySummaryResponse };
 	'admin/unnsfw-user': { req: AdminUnnsfwUserRequest; res: EmptyResponse };
 	'admin/unset-user-avatar': { req: AdminUnsetUserAvatarRequest; res: EmptyResponse };
 	'admin/unset-user-banner': { req: AdminUnsetUserBannerRequest; res: EmptyResponse };
@@ -852,6 +882,7 @@ export type Endpoints = {
 	'chat/messages/show': { req: ChatMessagesShowRequest; res: ChatMessagesShowResponse };
 	'chat/messages/unreact': { req: ChatMessagesUnreactRequest; res: EmptyResponse };
 	'chat/messages/user-timeline': { req: ChatMessagesUserTimelineRequest; res: ChatMessagesUserTimelineResponse };
+	'chat/read-all': { req: EmptyRequest; res: EmptyResponse };
 	'chat/rooms/create': { req: ChatRoomsCreateRequest; res: ChatRoomsCreateResponse };
 	'chat/rooms/delete': { req: ChatRoomsDeleteRequest; res: EmptyResponse };
 	'chat/rooms/invitations/create': { req: ChatRoomsInvitationsCreateRequest; res: ChatRoomsInvitationsCreateResponse };
@@ -984,6 +1015,8 @@ export type Endpoints = {
 	'i/pages': { req: IPagesRequest; res: IPagesResponse };
 	'i/pin': { req: IPinRequest; res: IPinResponse };
 	'i/read-announcement': { req: IReadAnnouncementRequest; res: EmptyResponse };
+	'i/recap/available': { req: EmptyRequest; res: IRecapAvailableResponse };
+	'i/recap/show': { req: IRecapShowRequest; res: IRecapShowResponse };
 	'i/regenerate-token': { req: IRegenerateTokenRequest; res: EmptyResponse };
 	'i/registry/get': { req: IRegistryGetRequest; res: EmptyResponse };
 	'i/registry/get-all': { req: IRegistryGetAllRequest; res: IRegistryGetAllResponse };
@@ -1068,6 +1101,9 @@ export type Endpoints = {
 	'pages/show': { req: PagesShowRequest; res: PagesShowResponse };
 	'pages/unlike': { req: PagesUnlikeRequest; res: EmptyResponse };
 	'pages/update': { req: PagesUpdateRequest; res: EmptyResponse };
+	'pari-games/ranking': { req: PariGamesRankingRequest; res: PariGamesRankingResponse };
+	'pari-games/start': { req: PariGamesStartRequest; res: PariGamesStartResponse };
+	'pari-games/submit': { req: PariGamesSubmitRequest; res: PariGamesSubmitResponse };
 	'ping': { req: EmptyRequest; res: PingResponse };
 	'pinned-users': { req: PinnedUsersRequest; res: PinnedUsersResponse };
 	'promo/read': { req: PromoReadRequest; res: EmptyResponse };

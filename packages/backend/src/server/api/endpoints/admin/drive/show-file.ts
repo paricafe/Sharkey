@@ -150,6 +150,13 @@ export const meta = {
 				format: 'id',
 				example: 'xxxxxxxxxx',
 			},
+			requestIp: {
+				type: 'string', nullable: true, optional: false,
+			},
+			requestHeaders: {
+				type: 'object', nullable: true, optional: false,
+				additionalProperties: { type: 'string' },
+			},
 			isSensitive: {
 				type: 'boolean',
 				optional: false, nullable: false,

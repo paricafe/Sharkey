@@ -42,6 +42,11 @@ export const meta = {
 					optional: false, nullable: true,
 					format: 'date-time',
 				},
+				icon: {
+					type: 'string',
+					optional: false, nullable: false,
+					enum: ['info', 'warning', 'error', 'success'],
+				},
 				text: {
 					type: 'string',
 					optional: false, nullable: false,

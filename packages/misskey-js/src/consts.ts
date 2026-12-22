@@ -139,6 +139,8 @@ export const moderationLogTypes = [
 	'assignRole',
 	'unassignRole',
 	'createRole',
+	'updateProxyAccountDescription',
+	'setRoot',
 	'updateRole',
 	'deleteRole',
 	'clearQueue',
@@ -278,6 +280,14 @@ export type ModerationLogPayloads = {
 	createRole: {
 		roleId: string;
 		role: Role;
+	};
+	updateProxyAccountDescription: {
+		before: string | null;
+		after: string | null;
+	};
+	setRoot: {
+		before: { userId: string; userUsername: string };
+		after: { userId: string; userUsername: string };
 	};
 	updateRole: {
 		roleId: string;

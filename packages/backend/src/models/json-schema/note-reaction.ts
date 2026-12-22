@@ -22,6 +22,11 @@ export const packedNoteReactionSchema = {
 			optional: false, nullable: false,
 			ref: 'UserLite',
 		},
+		note: {
+			type: 'object',
+			optional: true, nullable: false,
+			ref: 'Note',
+		},
 		type: {
 			type: 'string',
 			optional: false, nullable: false,
