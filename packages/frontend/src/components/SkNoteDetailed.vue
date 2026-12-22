@@ -237,10 +237,11 @@ Detailed view of a note in the Sharkey style. Used when opening a note onto its 
 
 <script lang="ts" setup>
 import { submitNoteReaction } from '@/utility/note-reactions.js';
-import { computed, inject, onMounted, onUnmounted, onUpdated, provide, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useTemplateRef, watch } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { isLink } from '@@/js/is-link.js';
+import { getScrollContainer } from '@@/js/scroll.js';
 import * as config from '@@/js/config.js';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { Paging } from '@/components/MkPagination.vue';
@@ -764,7 +765,7 @@ function showRenoteMenu(): void {
 }
 
 function focus() {
-	noteEl.value?.focus();
+	noteEl.value?.focus({ preventScroll: true });
 }
 
 function blur() {
@@ -802,19 +803,66 @@ function loadQuotes() {
 loadQuotes();
 
 const conversationLoaded = ref(false);
+let isConversationUnmounted = false;
+let conversationRequestToken = 0;
 
-function loadConversation() {
+async function loadConversation(): Promise<void> {
 	conversationLoaded.value = true;
-	if (appearNote.value.replyId == null) return;
-	misskeyApi('notes/conversation', {
-		noteId: appearNote.value.replyId,
-	}).then(res => {
-		conversation.value = res.reverse();
+	if (appearNote.value.replyId == null || appearNote.value.reply?.replyId == null) return;
+	const token = ++conversationRequestToken;
+	let res: Misskey.entities.Note[];
+	try {
+		res = await misskeyApi('notes/conversation', {
+			noteId: appearNote.value.replyId,
+		});
+	} catch {
+		if (!isConversationUnmounted && token === conversationRequestToken) {
+			conversationLoaded.value = false;
+		}
+		return;
+	}
+	if (isConversationUnmounted || token !== conversationRequestToken) return;
+	const ordered = [...res].reverse();
+	if (ordered.length === 0) {
+		conversation.value = ordered;
 		focus();
-	});
+		return;
+	}
+
+	const anchor = noteEl.value;
+	const canMeasure = anchor != null && anchor.isConnected;
+	const container = canMeasure ? getScrollContainer(anchor) : null;
+	const containerRect = container?.getBoundingClientRect() ?? null;
+	const beforeRect = canMeasure ? anchor.getBoundingClientRect() : null;
+	const viewportBottom = containerRect != null ? containerRect.bottom : window.innerHeight;
+	const shouldCompensate = beforeRect != null
+		&& (beforeRect.height > 0 || beforeRect.width > 0)
+		&& (containerRect == null || containerRect.height > 0)
+		&& beforeRect.top < viewportBottom;
+
+	conversation.value = ordered;
+	focus();
+	if (!shouldCompensate || !anchor || !beforeRect) return;
+
+	await nextTick();
+	if (isConversationUnmounted || token !== conversationRequestToken || !anchor.isConnected) return;
+
+	const afterRect = anchor.getBoundingClientRect();
+	if (afterRect.height === 0 && afterRect.width === 0) return;
+
+	const delta = afterRect.top - beforeRect.top;
+	if (delta <= 0.5) return;
+
+	if (container) {
+		container.scrollTop += delta;
+	} else if (typeof window.scrollBy === 'function') {
+		window.scrollBy({ top: delta, behavior: 'instant' });
+	} else {
+		window.document.documentElement.scrollTop += delta;
+	}
 }
 
-if (appearNote.value.reply && appearNote.value.reply.replyId && prefer.s.autoloadConversation) loadConversation();
+if (appearNote.value.reply && appearNote.value.reply.replyId && prefer.s.autoloadConversation) void loadConversation();
 
 function animatedMFM() {
 	if (allowAnim.value) {
@@ -828,29 +876,17 @@ function animatedMFM() {
 	}
 }
 
-let isScrolling = false;
-
-function setScrolling() {
-	isScrolling = true;
-}
-
 onMounted(() => {
-	window.document.addEventListener('wheel', setScrolling);
-	isScrolling = false;
-	noteEl.value?.scrollIntoView({ block: 'center' });
-});
-
-onUpdated(() => {
-	if (!isScrolling) {
-		noteEl.value?.scrollIntoView({ block: 'center' });
-		if (window.location.hash) {
-			window.location.replace(window.location.hash); // Jump to highlighted reply
-		}
+	if (window.location.hash) {
+		const targetEl = window.document.getElementById(window.location.hash.slice(1));
+		targetEl?.scrollIntoView({ block: 'center', behavior: 'instant' });
+	} else if (appearNote.value.reply != null) {
+		noteEl.value?.scrollIntoView({ block: 'center', behavior: 'instant' });
 	}
 });
 
 onUnmounted(() => {
-	window.document.removeEventListener('wheel', setScrolling);
+	isConversationUnmounted = true;
 });
 </script>
 

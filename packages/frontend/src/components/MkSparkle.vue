@@ -56,7 +56,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import { onActivated, onDeactivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { prefer } from '@/preferences.js';
 
 const particles = ref<{
 	id: string,
@@ -70,44 +71,95 @@ const el = useTemplateRef('el');
 const width = ref(0);
 const height = ref(0);
 const colors = ['#FF1493', '#00FFFF', '#FFE202', '#FFE202', '#FFE202'];
-let stop = false;
+let active = true;
+let visible = true;
+let running = false;
 let ro: ResizeObserver | undefined;
+let intersection: IntersectionObserver | undefined;
+let stopWatch: (() => void) | null = null;
+const timers = new Set<number>();
+
+function clearTimers() {
+	for (const id of timers) window.clearTimeout(id);
+	timers.clear();
+	particles.value = [];
+}
+
+function add() {
+	if (!running) return;
+	const x = Math.random() * Math.max(0, width.value - 64);
+	const y = Math.random() * Math.max(0, height.value - 64);
+	const sizeFactor = Math.random();
+	const particle = {
+		id: Math.random().toString(),
+		x,
+		y,
+		size: 0.2 + ((sizeFactor / 10) * 3),
+		dur: 1000 + (sizeFactor * 1000),
+		color: colors[Math.floor(Math.random() * colors.length)],
+	};
+	particles.value.push(particle);
+	const removeTimer = window.setTimeout(() => {
+		timers.delete(removeTimer);
+		particles.value = particles.value.filter(p => p.id !== particle.id);
+	}, particle.dur - 100);
+	timers.add(removeTimer);
+
+	const nextTimer = window.setTimeout(() => {
+		timers.delete(nextTimer);
+		add();
+	}, 500 + (Math.random() * 500));
+	timers.add(nextTimer);
+}
+
+function syncRunning() {
+	const shouldRun = prefer.s.animation !== false && active && visible && window.document.visibilityState === 'visible';
+	if (shouldRun && !running) {
+		running = true;
+		add();
+	} else if (!shouldRun && running) {
+		running = false;
+		clearTimers();
+	}
+}
 
 onMounted(() => {
-	ro = new ResizeObserver((entries, observer) => {
+	ro = new ResizeObserver(() => {
 		if (el.value == null) return;
 		width.value = el.value.offsetWidth + 64;
 		height.value = el.value.offsetHeight + 64;
 	});
 	if (el.value) ro.observe(el.value);
-	const add = () => {
-		if (stop) return;
-		const x = (Math.random() * (width.value - 64));
-		const y = (Math.random() * (height.value - 64));
-		const sizeFactor = Math.random();
-		const particle = {
-			id: Math.random().toString(),
-			x,
-			y,
-			size: 0.2 + ((sizeFactor / 10) * 3),
-			dur: 1000 + (sizeFactor * 1000),
-			color: colors[Math.floor(Math.random() * colors.length)],
-		};
-		particles.value.push(particle);
-		window.setTimeout(() => {
-			particles.value = particles.value.filter(x => x.id !== particle.id);
-		}, particle.dur - 100);
+	if (typeof IntersectionObserver !== 'undefined' && el.value) {
+		intersection = new IntersectionObserver(entries => {
+			visible = entries.some(e => e.isIntersecting);
+			syncRunning();
+		});
+		intersection.observe(el.value);
+	}
+	window.document.addEventListener('visibilitychange', syncRunning);
+	stopWatch = watch(prefer.r.animation, syncRunning);
+	syncRunning();
+});
 
-		window.setTimeout(() => {
-			add();
-		}, 500 + (Math.random() * 500));
-	};
-	add();
+onActivated(() => {
+	active = true;
+	syncRunning();
+});
+
+onDeactivated(() => {
+	active = false;
+	syncRunning();
 });
 
 onUnmounted(() => {
-	if (ro) ro.disconnect();
-	stop = true;
+	active = false;
+	running = false;
+	clearTimers();
+	ro?.disconnect();
+	intersection?.disconnect();
+	stopWatch?.();
+	window.document.removeEventListener('visibilitychange', syncRunning);
 });
 </script>
 

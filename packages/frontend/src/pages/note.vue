@@ -67,6 +67,7 @@ import { pleaseLogin } from '@/utility/please-login.js';
 import { getAppearNote } from '@/utility/get-appear-note.js';
 import { serverContext, assertServerContext } from '@/server-context.js';
 import { $i } from '@/i.js';
+import { getCachedNote, setCachedNote } from '@/cache.js';
 
 // contextは非ログイン状態の情報しかないためログイン時は利用できない
 const CTX_NOTE = !$i && assertServerContext(serverContext, 'note') ? serverContext.note : null;
@@ -123,30 +124,40 @@ const nextChannelPagination: Paging = {
 	}) : undefined),
 };
 
+let noteRequestSeq = 0;
+
 function fetchNote() {
+	const seq = ++noteRequestSeq;
 	showPrev.value = false;
 	showNext.value = false;
-	note.value = null;
+	clips.value = undefined;
+	error.value = undefined;
 
 	if (CTX_NOTE && CTX_NOTE.id === props.noteId) {
 		note.value = CTX_NOTE;
 		return;
 	}
 
+	const cached = getCachedNote(props.noteId);
+	note.value = cached;
+
 	misskeyApi('notes/show', {
 		noteId: props.noteId,
 	}).then(res => {
+		if (seq !== noteRequestSeq) return;
+		setCachedNote(res);
 		note.value = res;
 		const appearNote = getAppearNote(res);
-		// 古いノートは被クリップ数をカウントしていないので、2023-10-01以前のものは強制的にnotes/clipsを叩く
 		if ((appearNote.clippedCount ?? 0) > 0 || new Date(appearNote.createdAt).getTime() < new Date('2023-10-01').getTime()) {
 			misskeyApi('notes/clips', {
 				noteId: appearNote.id,
 			}).then((_clips) => {
+				if (seq !== noteRequestSeq) return;
 				clips.value = _clips;
 			});
 		}
 	}).catch(err => {
+		if (seq !== noteRequestSeq) return;
 		if (err.id === '8e75455b-738c-471d-9f80-62693f33372e') {
 			pleaseLogin({
 				path: '/',
@@ -157,7 +168,9 @@ function fetchNote() {
 				},
 			});
 		}
-		error.value = err;
+		if (!note.value) {
+			error.value = err;
+		}
 	});
 }
 

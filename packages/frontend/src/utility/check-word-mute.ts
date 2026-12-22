@@ -205,6 +205,7 @@ export function getMutedWords(mutedWords: (string | string[])[], inputs: Iterabl
 		}
 
 		for (const regex of regexMutes) {
+			regex.lastIndex = 0;
 			for (const match of text.matchAll(regex)) {
 				matches.add(match[0]);
 			}
@@ -232,7 +233,10 @@ export function containsMutedWord(mutedWords: (string | string[])[], inputs: Ite
 			}
 		}
 
-		if (regexMutes.some(regex => text.match(regex))) {
+		if (regexMutes.some(regex => {
+			regex.lastIndex = 0;
+			return regex.test(text);
+		})) {
 			return true;
 		}
 	}
@@ -255,32 +259,64 @@ export function *expandNote(note: Misskey.entities.Note): Generator<string> {
 	}
 }
 
+const parsedMutesListCache = new WeakMap<(string | string[])[], { regexMutes: RegExp[]; patternMutes: string[][] }>();
+const compiledRegexCache = new Map<string, RegExp | null>();
+const cleanedPatternCache = new WeakMap<string[], string[]>();
+
+function getCompiledMuteRegex(mute: string): RegExp | null {
+	let cached = compiledRegexCache.get(mute);
+	if (cached === undefined) {
+		const parsed = mute.match(/^\/(.+)\/(.*)$/);
+		if (parsed && parsed.length === 3) {
+			try {
+				const flags = parsed[2].includes('g') ? parsed[2] : `${parsed[2]}g`;
+				cached = new RegExp(parsed[1], flags);
+			} catch {
+				console.warn('Skipping invalid regexp mute:', mute);
+				cached = null;
+			}
+		} else {
+			cached = null;
+		}
+		compiledRegexCache.set(mute, cached);
+	}
+	return cached;
+}
+
+function getCleanedPatternMute(mute: string[]): string[] {
+	let cached = cleanedPatternCache.get(mute);
+	if (cached === undefined) {
+		cached = mute.filter(keyword => keyword !== '');
+		if (mute.length > 0 && cached.length === 0) {
+			console.warn('Skipping invalid pattern mute:', mute);
+		}
+		cleanedPatternCache.set(mute, cached);
+	}
+	return cached;
+}
+
 function parseMutes(mutedWords: (string | string[])[]) {
+	const cachedList = parsedMutesListCache.get(mutedWords);
+	if (cachedList !== undefined) return cachedList;
+
 	const regexMutes: RegExp[] = [];
 	const patternMutes: string[][] = [];
 
 	for (const mute of mutedWords) {
 		if (Array.isArray(mute)) {
-			if (mute.length > 0) {
-				const filtered = mute.filter(keyword => keyword !== '');
-				if (filtered.length > 0) {
-					patternMutes.push(filtered);
-				} else {
-					console.warn('Skipping invalid pattern mute:', mute);
-				}
+			const filtered = getCleanedPatternMute(mute);
+			if (filtered.length > 0) {
+				patternMutes.push(filtered);
 			}
 		} else {
-			const parsed = mute.match(/^\/(.+)\/(.*)$/);
-			if (parsed && parsed.length === 3) {
-				try {
-					const flags = parsed[2].includes('g') ? parsed[2] : `${parsed[2]}g`;
-					regexMutes.push(new RegExp(parsed[1], flags));
-				} catch {
-					console.warn('Skipping invalid regexp mute:', mute);
-				}
+			const regex = getCompiledMuteRegex(mute);
+			if (regex != null) {
+				regexMutes.push(regex);
 			}
 		}
 	}
 
-	return { regexMutes, patternMutes };
+	const result = { regexMutes, patternMutes };
+	parsedMutesListCache.set(mutedWords, result);
+	return result;
 }

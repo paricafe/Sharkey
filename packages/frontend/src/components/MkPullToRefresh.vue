@@ -4,8 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" :class="isPulling ? $style.isPulling : null">
-	<!-- 小数が含まれるとレンダリングが高頻度になりすぎパフォーマンスが悪化するためround -->
+<div ref="rootEl">
 	<div v-if="isPulling" :class="$style.frame" :style="`--frame-min-height: ${Math.round(pullDistance / (PULL_BRAKE_BASE + (pullDistance / PULL_BRAKE_FACTOR)))}px;`">
 		<div :class="$style.frameContent">
 			<MkLoading v-if="isRefreshing" :class="$style.loader" :em="true"/>
@@ -25,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { getScrollContainer } from '@@/js/scroll.js';
+import { markActionInteraction } from '@@/js/telemetry/index.js';
 import { i18n } from '@/i18n.js';
 import { isHorizontalSwipeSwiping } from '@/utility/touch.js';
 
@@ -41,8 +41,15 @@ const isRefreshing = ref(false);
 const pullDistance = ref(0);
 
 let startScreenY: number | null = null;
+let releaseRafId: number | null = null;
+let resolveReleaseRaf: ((completed: boolean) => void) | null = null;
+let isUnmounted = false;
+let mouseDragActive = false;
+let touchDragActive = false;
+let dragEngaged = false;
 
 const rootEl = useTemplateRef('rootEl');
+let attachedRootEl: HTMLElement | null = null;
 let scrollEl: HTMLElement | null = null;
 
 const props = withDefaults(defineProps<{
@@ -56,55 +63,113 @@ const emit = defineEmits<{
 }>();
 
 function getScreenY(event: TouchEvent | MouseEvent | PointerEvent): number {
-	if ('touches' in event) {
-		return (event.touches[0] ?? event.changedTouches[0]).screenY;
-	} else {
+	if (('touches' in event) && event.touches[0] && event.touches[0].screenY != null) {
+		return event.touches[0].screenY;
+	} else if ('changedTouches' in event && event.changedTouches[0] && event.changedTouches[0].screenY != null) {
+		return event.changedTouches[0].screenY;
+	} else if ('screenY' in event) {
 		return event.screenY;
 	}
+	return 0;
 }
 
-// When at the top of the page, disable vertical overscroll so passive touch listeners can take over.
 function lockDownScroll() {
 	if (scrollEl == null) return;
 	scrollEl.style.touchAction = 'pan-x pan-down pinch-zoom';
-	scrollEl.style.overscrollBehavior = 'none';
+	scrollEl.style.overscrollBehavior = 'auto none';
 }
 
 function unlockDownScroll() {
 	if (scrollEl == null) return;
 	scrollEl.style.touchAction = 'auto';
-	scrollEl.style.overscrollBehavior = 'contain';
+	scrollEl.style.overscrollBehavior = 'auto contain';
+}
+
+function cancelReleaseRaf(): void {
+	if (releaseRafId != null) {
+		window.cancelAnimationFrame(releaseRafId);
+		releaseRafId = null;
+	}
+	if (resolveReleaseRaf != null) {
+		const resolve = resolveReleaseRaf;
+		resolveReleaseRaf = null;
+		resolve(false);
+	}
+}
+
+function handleMouseEnd(): void {
+	stopMouseDrag();
+	dragEngaged = false;
+	onPullRelease();
+}
+
+function stopMouseDrag(): void {
+	if (!mouseDragActive) return;
+	mouseDragActive = false;
+	window.removeEventListener('mousemove', moving);
+	window.removeEventListener('mouseup', handleMouseEnd);
+}
+
+function handleTouchEnd(): void {
+	stopTouchDrag();
+	if (!dragEngaged && (releaseRafId != null || pullDistance.value === 0)) {
+		startScreenY = null;
+		return;
+	}
+	dragEngaged = false;
+	onPullRelease();
+}
+
+function handleTouchCancel(): void {
+	stopTouchDrag();
+	startScreenY = null;
+	if (!dragEngaged && (releaseRafId != null || pullDistance.value === 0)) {
+		return;
+	}
+	dragEngaged = false;
+	isPulledEnough.value = false;
+	void closeContent().then((completed) => {
+		if (completed) {
+			isPulling.value = false;
+		}
+	});
+}
+
+function stopTouchDrag(): void {
+	if (!touchDragActive) return;
+	touchDragActive = false;
+	window.removeEventListener('touchmove', moving);
+	window.removeEventListener('touchend', handleTouchEnd);
+	window.removeEventListener('touchcancel', handleTouchCancel);
 }
 
 function moveStartByMouse(event: MouseEvent) {
 	if (event.button !== 1) return;
-	if (isRefreshing.value) return;
+	if (isRefreshing.value || scrollEl == null) return;
 
-	const scrollPos = scrollEl!.scrollTop;
+	const scrollPos = scrollEl.scrollTop;
 	if (scrollPos !== 0) {
 		unlockDownScroll();
 		return;
 	}
 
 	lockDownScroll();
+	event.preventDefault();
 
-	event.preventDefault(); // 中クリックによるスクロール、テキスト選択などを防ぐ
+	stopMouseDrag();
+	cancelReleaseRaf();
+	startScreenY = getScreenY(event) - pullDistance.value;
+	dragEngaged = true;
 
-	isPulling.value = true;
-	startScreenY = getScreenY(event);
-	pullDistance.value = 0;
-
+	mouseDragActive = true;
 	window.addEventListener('mousemove', moving, { passive: true });
-	window.addEventListener('mouseup', () => {
-		window.removeEventListener('mousemove', moving);
-		onPullRelease();
-	}, { passive: true, once: true });
+	window.addEventListener('mouseup', handleMouseEnd, { passive: true });
 }
 
 function moveStartByTouch(event: TouchEvent) {
-	if (isRefreshing.value) return;
+	if (isRefreshing.value || scrollEl == null) return;
 
-	const scrollPos = scrollEl!.scrollTop;
+	const scrollPos = scrollEl.scrollTop;
 	if (scrollPos !== 0) {
 		unlockDownScroll();
 		return;
@@ -112,51 +177,59 @@ function moveStartByTouch(event: TouchEvent) {
 
 	lockDownScroll();
 
-	isPulling.value = true;
+	stopTouchDrag();
 	startScreenY = getScreenY(event);
-	pullDistance.value = 0;
+	dragEngaged = false;
 
+	touchDragActive = true;
 	window.addEventListener('touchmove', moving, { passive: true });
-	window.addEventListener('touchend', () => {
-		window.removeEventListener('touchmove', moving);
-		onPullRelease();
-	}, { passive: true, once: true });
+	window.addEventListener('touchend', handleTouchEnd, { passive: true });
+	window.addEventListener('touchcancel', handleTouchCancel, { passive: true });
 }
 
-function moveBySystem(to: number): Promise<void> {
+function moveBySystem(to: number): Promise<boolean> {
+	cancelReleaseRaf();
 	return new Promise(r => {
 		const startHeight = pullDistance.value;
 		const overHeight = pullDistance.value - to;
 		if (overHeight < 1) {
-			r();
+			pullDistance.value = to;
+			r(true);
 			return;
 		}
-		const startTime = Date.now();
-		let intervalId = window.setInterval(() => {
-			const time = Date.now() - startTime;
-			if (time > RELEASE_TRANSITION_DURATION) {
+		resolveReleaseRaf = r;
+		const startTime = performance.now();
+		const step = (now: number) => {
+			const time = now - startTime;
+			if (time >= RELEASE_TRANSITION_DURATION) {
+				releaseRafId = null;
+				resolveReleaseRaf = null;
 				pullDistance.value = to;
-				window.clearInterval(intervalId);
-				r();
+				r(true);
 				return;
 			}
 			const nextHeight = startHeight - (overHeight / RELEASE_TRANSITION_DURATION) * time;
-			if (pullDistance.value < nextHeight) return;
-			pullDistance.value = nextHeight;
-		}, 1);
+			if (pullDistance.value >= nextHeight) {
+				pullDistance.value = nextHeight;
+			}
+			releaseRafId = window.requestAnimationFrame(step);
+		};
+		releaseRafId = window.requestAnimationFrame(step);
 	});
 }
 
-async function fixOverContent() {
+async function fixOverContent(): Promise<boolean> {
 	if (pullDistance.value > FIRE_THRESHOLD) {
-		await moveBySystem(FIRE_THRESHOLD);
+		return await moveBySystem(FIRE_THRESHOLD);
 	}
+	return true;
 }
 
-async function closeContent() {
+async function closeContent(): Promise<boolean> {
 	if (pullDistance.value > 0) {
-		await moveBySystem(0);
+		return await moveBySystem(0);
 	}
+	return true;
 }
 
 function onPullRelease() {
@@ -164,19 +237,33 @@ function onPullRelease() {
 	if (isPulledEnough.value) {
 		isPulledEnough.value = false;
 		isRefreshing.value = true;
-		fixOverContent().then(() => {
+		void fixOverContent().then((completed) => {
+			if (!completed || isUnmounted) return;
+			markActionInteraction('pull_refresh');
 			emit('refresh');
-			props.refresher().then(() => {
-				refreshFinished();
-			});
+			return Promise.resolve().then(() => props.refresher());
+		}).catch((err) => {
+			console.error(err);
+		}).finally(() => {
+			if (isUnmounted) {
+				isPulling.value = false;
+				isRefreshing.value = false;
+				return;
+			}
+			refreshFinished();
 		});
 	} else {
-		closeContent().then(() => isPulling.value = false);
+		void closeContent().then((completed) => {
+			if (completed) {
+				isPulling.value = false;
+			}
+		});
 	}
 }
 
 function toggleScrollLockOnTouchEnd() {
-	const scrollPos = scrollEl!.scrollTop;
+	if (scrollEl == null) return;
+	const scrollPos = scrollEl.scrollTop;
 	if (scrollPos === 0) {
 		lockDownScroll();
 	} else {
@@ -186,6 +273,13 @@ function toggleScrollLockOnTouchEnd() {
 
 function moving(event: MouseEvent | TouchEvent) {
 	if ((scrollEl?.scrollTop ?? 0) > SCROLL_STOP + pullDistance.value || isHorizontalSwipeSwiping.value) {
+		stopMouseDrag();
+		stopTouchDrag();
+		if (!dragEngaged && (releaseRafId != null || pullDistance.value === 0)) {
+			startScreenY = null;
+			return;
+		}
+		dragEngaged = false;
 		pullDistance.value = 0;
 		isPulledEnough.value = false;
 		onPullRelease();
@@ -197,46 +291,60 @@ function moving(event: MouseEvent | TouchEvent) {
 	}
 	const moveScreenY = getScreenY(event);
 
-	const moveHeight = moveScreenY - startScreenY!;
-	pullDistance.value = Math.min(Math.max(moveHeight, 0), MAX_PULL_DISTANCE);
+	if (!dragEngaged) {
+		const rawDelta = moveScreenY - startScreenY;
+		if (rawDelta <= 0) return;
+		cancelReleaseRaf();
+		startScreenY -= pullDistance.value;
+		dragEngaged = true;
+	}
 
+	const moveHeight = moveScreenY - startScreenY;
+	const clamped = Math.min(Math.max(moveHeight, 0), MAX_PULL_DISTANCE);
+	if (clamped > 0 && !isPulling.value) {
+		isPulling.value = true;
+	}
+	if (!isPulling.value) return;
+	pullDistance.value = clamped;
 	isPulledEnough.value = pullDistance.value >= FIRE_THRESHOLD;
 }
 
-/**
- * emit(refresh)が完了したことを知らせる関数
- *
- * タイムアウトがないのでこれを最終的に実行しないと出たままになる
- */
 function refreshFinished() {
-	closeContent().then(() => {
+	void closeContent().finally(() => {
 		isPulling.value = false;
 		isRefreshing.value = false;
 	});
 }
 
 onMounted(() => {
+	isUnmounted = false;
 	if (rootEl.value == null) return;
-	scrollEl = getScrollContainer(rootEl.value);
+	attachedRootEl = rootEl.value;
+	scrollEl = getScrollContainer(attachedRootEl);
 	lockDownScroll();
-	rootEl.value.addEventListener('mousedown', moveStartByMouse, { passive: false }); // preventDefaultするため
-	rootEl.value.addEventListener('touchstart', moveStartByTouch, { passive: true });
-	rootEl.value.addEventListener('touchend', toggleScrollLockOnTouchEnd, { passive: true });
+	attachedRootEl.addEventListener('mousedown', moveStartByMouse, { passive: false });
+	attachedRootEl.addEventListener('touchstart', moveStartByTouch, { passive: true });
+	attachedRootEl.addEventListener('touchend', toggleScrollLockOnTouchEnd, { passive: true });
+	attachedRootEl.addEventListener('touchcancel', toggleScrollLockOnTouchEnd, { passive: true });
 });
 
 onUnmounted(() => {
+	isUnmounted = true;
+	stopMouseDrag();
+	stopTouchDrag();
+	cancelReleaseRaf();
 	unlockDownScroll();
-	if (rootEl.value) rootEl.value.removeEventListener('mousedown', moveStartByMouse);
-	if (rootEl.value) rootEl.value.removeEventListener('touchstart', moveStartByTouch);
-	if (rootEl.value) rootEl.value.removeEventListener('touchend', toggleScrollLockOnTouchEnd);
+	if (attachedRootEl) {
+		attachedRootEl.removeEventListener('mousedown', moveStartByMouse);
+		attachedRootEl.removeEventListener('touchstart', moveStartByTouch);
+		attachedRootEl.removeEventListener('touchend', toggleScrollLockOnTouchEnd);
+		attachedRootEl.removeEventListener('touchcancel', toggleScrollLockOnTouchEnd);
+		attachedRootEl = null;
+	}
 });
 </script>
 
 <style lang="scss" module>
-.isPulling {
-	will-change: contents;
-}
-
 .frame {
 	position: relative;
 	overflow: clip;
@@ -264,7 +372,7 @@ onUnmounted(() => {
 	}
 
 	> .icon {
-		transition: transform .25s;
+		transition: transform var(--MI-dur-normal) var(--MI-ease-out);
 
 		&.refresh {
 			transform: rotate(180deg);

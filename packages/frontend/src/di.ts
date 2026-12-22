@@ -3,8 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { InjectionKey, Ref } from 'vue';
+import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import type { Router } from '@/router.js';
+
+export type TimelineSwipeHint = {
+	fromKey: string;
+	toKey: string;
+	progress: number;
+};
 
 export const DI = {
 	routerCurrentDepth: Symbol() as InjectionKey<number>,
@@ -17,4 +23,6 @@ export const DI = {
 	mfmEmojiReactCallback: Symbol() as InjectionKey<(emoji: string) => void>,
 	inModal: Symbol() as InjectionKey<boolean>,
 	inAppSearchMarkerId: Symbol() as InjectionKey<Ref<string | null>>,
+	timelinePanelVisible: Symbol() as InjectionKey<ComputedRef<boolean> | Ref<boolean>>,
+	timelineSwipeHint: Symbol() as InjectionKey<Ref<TimelineSwipeHint | null>>,
 };

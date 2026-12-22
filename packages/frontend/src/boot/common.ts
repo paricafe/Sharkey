@@ -265,8 +265,22 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		getRoutePath: () => window.location.pathname,
 	});
 	watch(prefer.r.autoSpacing, enabled => {
-		document.documentElement.style.setProperty('text-autospace', enabled ? 'normal' : 'no-autospace');
+		window.document.documentElement.style.setProperty('text-autospace', enabled ? 'normal' : 'no-autospace');
 	}, { immediate: true });
+
+	const reducedMotionQuery = typeof window.matchMedia === 'function'
+		? window.matchMedia('(prefers-reduced-motion: reduce)')
+		: null;
+	const syncAnimationAttribute = () => {
+		const userAllowsAnimation = prefer.s.animation !== false;
+		const systemPrefersReduced = reducedMotionQuery?.matches ?? false;
+		window.document.documentElement.dataset.miAnimate = (userAllowsAnimation && !systemPrefersReduced) ? 'true' : 'false';
+	};
+	watch(prefer.r.animation, syncAnimationAttribute, { immediate: true });
+	if (reducedMotionQuery != null && typeof reducedMotionQuery.addEventListener === 'function') {
+		reducedMotionQuery.addEventListener('change', syncAnimationAttribute);
+	}
+
 	await customEmojisReady;
 	if ($i) void import('@/utility/note-reactions.js').then(({ outbox }) => outbox.flushNow());
 	void fetchCustomEmojisForBoot();

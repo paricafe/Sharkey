@@ -14,7 +14,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:enterToClass="prefer.s.animation && props.transition?.enterToClass || undefined"
 		:leaveFromClass="prefer.s.animation && props.transition?.leaveFromClass || undefined"
 	>
+		<div
+			v-if="onlyAvgColor"
+			v-show="hide"
+			key="avg"
+			:class="$style.canvas"
+			:style="avgColorStyle"
+			:title="title ?? undefined"
+		/>
 		<canvas
+			v-else
 			v-show="hide"
 			key="canvas"
 			ref="canvas"
@@ -27,20 +36,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			style="-webkit-user-drag: none;"
 		/>
 		<img
-			v-show="!hide"
 			key="img"
 			ref="img"
 			:height="imgHeight ?? undefined"
 			:width="imgWidth ?? undefined"
 			:class="$style.img"
-			:src="src ?? undefined"
+			:loading="props.loading"
+			decoding="async"
+			:src="effectiveSrc ?? undefined"
 			:title="title ?? undefined"
 			:alt="alt ?? undefined"
-			loading="eager"
-			decoding="async"
 			draggable="false"
 			tabindex="-1"
-			style="-webkit-user-drag: none;"
+			:style="imgStyle"
+			@load="onImgLoad"
 		/>
 	</TransitionGroup>
 </div>
@@ -53,7 +62,6 @@ import { WorkerMultiDispatch } from '@@/js/worker-multi-dispatch.js';
 import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurhash.js';
 
 const canvasPromise = new Promise<WorkerMultiDispatch | HTMLCanvasElement>(resolve => {
-	// テスト環境で Web Worker インスタンスは作成できない
 	if (import.meta.env.MODE === 'test') {
 		const canvas = window.document.createElement('canvas');
 		canvas.width = 64;
@@ -81,10 +89,12 @@ const canvasPromise = new Promise<WorkerMultiDispatch | HTMLCanvasElement>(resol
 </script>
 
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, watch, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, useTemplateRef, watch, ref } from 'vue';
 import { v4 as uuid } from 'uuid';
 import { render } from 'buraha';
 import { prefer } from '@/preferences.js';
+import { DI } from '@/di.js';
+import { hasDecodedImage, markImageDecoded } from '@/utility/decoded-image-cache.js';
 
 const props = withDefaults(defineProps<{
 	transition?: {
@@ -104,7 +114,8 @@ const props = withDefaults(defineProps<{
 	width?: number;
 	cover?: boolean;
 	forceBlurhash?: boolean;
-	onlyAvgColor?: boolean; // 軽量化のためにBlurhashを使わずに平均色だけを描画
+	onlyAvgColor?: boolean;
+	loading?: 'eager' | 'lazy';
 }>(), {
 	transition: null,
 	src: null,
@@ -115,13 +126,30 @@ const props = withDefaults(defineProps<{
 	cover: true,
 	forceBlurhash: false,
 	onlyAvgColor: false,
+	loading: 'eager',
 });
 
 const viewId = uuid();
+
+const panelVisible = inject(DI.timelinePanelVisible, null);
+const hasActivated = ref(panelVisible == null ? true : panelVisible.value);
+if (panelVisible != null && !hasActivated.value) {
+	const stopPanelWatch = watch(panelVisible, (v) => {
+		if (v) {
+			hasActivated.value = true;
+			stopPanelWatch();
+		}
+	});
+}
+
+const effectiveSrc = computed(() => (
+	props.forceBlurhash || !hasActivated.value ? null : props.src
+));
+
 const canvas = useTemplateRef('canvas');
 const root = useTemplateRef('root');
 const img = useTemplateRef('img');
-const loaded = ref(false);
+const loaded = ref(Boolean(effectiveSrc.value && hasDecodedImage(effectiveSrc.value)));
 const canvasWidth = ref(64);
 const canvasHeight = ref(64);
 const imgWidth = ref(props.width);
@@ -129,15 +157,65 @@ const imgHeight = ref(props.height);
 const bitmapTmp = ref<CanvasImageSource | undefined>();
 const hide = computed(() => !loaded.value || props.forceBlurhash);
 
+const avgColorStyle = computed(() => {
+	const color = (props.hash != null && extractAvgColorFromBlurhash(props.hash)) || '#888';
+	return { backgroundColor: color };
+});
+
+const imgStyle = computed(() => {
+	if (hide.value && !props.forceBlurhash) {
+		return {
+			'-webkit-user-drag': 'none',
+			position: 'absolute',
+			inset: '0',
+			opacity: '0',
+			pointerEvents: 'none',
+		} as const;
+	}
+	if (hide.value) {
+		return {
+			'-webkit-user-drag': 'none',
+			display: 'none',
+		} as const;
+	}
+	return { '-webkit-user-drag': 'none' } as const;
+});
+
+function markLoaded(src: string) {
+	if (effectiveSrc.value !== src) return;
+	markImageDecoded(src);
+	loaded.value = true;
+}
+
+function onImgLoad(ev: Event) {
+	const src = effectiveSrc.value;
+	const el = (ev.currentTarget as HTMLImageElement | null) ?? img.value;
+	if (src != null && src !== '' && (!el || el.complete)) {
+		markLoaded(src);
+	}
+}
+
 function waitForDecode() {
-	if (props.src != null && props.src !== '') {
-		nextTick()
-			.then(() => img.value?.decode())
-			.then(() => {
-				loaded.value = true;
-			})
-			// Ignore decoding errors
-			.catch(() => {});
+	const src = effectiveSrc.value;
+	if (src != null && src !== '') {
+		if (hasDecodedImage(src) || (img.value?.complete && img.value.naturalWidth > 0)) {
+			markLoaded(src);
+			return;
+		}
+		loaded.value = false;
+		if (props.loading === 'eager') {
+			const el = img.value;
+			if (!el || !el.getAttribute('src') || typeof el.decode !== 'function') return;
+			el.decode().then(() => {
+				if (effectiveSrc.value === src && img.value?.complete && img.value.naturalWidth > 0) {
+					markLoaded(src);
+				}
+			}, () => {
+				if (effectiveSrc.value === src && img.value?.complete && img.value.naturalWidth > 0) {
+					markLoaded(src);
+				}
+			});
+		}
 	} else {
 		loaded.value = false;
 	}
@@ -161,13 +239,11 @@ watch([() => props.width, () => props.height, root], () => {
 });
 
 function drawImage(bitmap: CanvasImageSource) {
-	// canvasがない（mountedされていない）場合はTmpに保存しておく
 	if (!canvas.value) {
 		bitmapTmp.value = bitmap;
 		return;
 	}
 
-	// canvasがあれば描画する
 	bitmapTmp.value = undefined;
 	const ctx = canvas.value.getContext('2d');
 	if (!ctx) return;
@@ -182,20 +258,18 @@ function drawAvg() {
 	const ctx = canvas.value.getContext('2d');
 	if (!ctx) return;
 
-	// avgColorでお茶をにごす
 	ctx.beginPath();
 	ctx.fillStyle = color;
 	ctx.fillRect(0, 0, canvasWidth.value, canvasHeight.value);
 }
 
 async function draw() {
+	if (props.onlyAvgColor) return;
 	if (import.meta.env.MODE === 'test' && props.hash == null) return;
 
 	drawAvg();
 
 	if (props.hash == null) return;
-
-	if (props.onlyAvgColor) return;
 
 	const work = await canvasPromise;
 	if (work instanceof WorkerMultiDispatch) {
@@ -221,24 +295,28 @@ function workerOnMessage(event: MessageEvent) {
 	drawImage(event.data.bitmap as ImageBitmap);
 }
 
-canvasPromise.then(work => {
-	if (work instanceof WorkerMultiDispatch) {
-		work.addListener(workerOnMessage);
-	}
+if (!props.onlyAvgColor) {
+	void canvasPromise.then(work => {
+		if (work instanceof WorkerMultiDispatch) {
+			work.addListener(workerOnMessage);
+		}
 
-	draw();
-});
+		void draw();
+	});
+}
 
-watch(() => props.src, () => {
+watch(effectiveSrc, () => {
 	waitForDecode();
+}, {
+	immediate: true,
+	flush: 'post',
 });
 
 watch(() => props.hash, () => {
-	draw();
+	void draw();
 });
 
 onMounted(() => {
-	// drawImageがmountedより先に呼ばれている場合はここで描画する
 	if (bitmapTmp.value) {
 		drawImage(bitmapTmp.value);
 	}
@@ -246,11 +324,13 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-	canvasPromise.then(work => {
-		if (work instanceof WorkerMultiDispatch) {
-			work.removeListener(workerOnMessage);
-		}
-	});
+	if (!props.onlyAvgColor) {
+		void canvasPromise.then(work => {
+			if (work instanceof WorkerMultiDispatch) {
+				work.removeListener(workerOnMessage);
+			}
+		});
+	}
 });
 </script>
 

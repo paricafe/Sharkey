@@ -241,7 +241,7 @@ export const PREF_DEF = {
 		default: true,
 	},
 	numberOfPageCache: {
-		default: 3,
+		default: 6,
 	},
 	showNoteActionsOnlyHover: {
 		default: false,

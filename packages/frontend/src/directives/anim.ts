@@ -4,20 +4,26 @@
  */
 
 import type { Directive } from 'vue';
+import { prefer } from '@/preferences.js';
 
 export default {
-	beforeMount(src, binding, vn) {
-		src.style.opacity = '0';
-		src.style.transform = 'scale(0.9)';
-		// ページネーションと相性が悪いので
-		//if (typeof binding.value === 'number') src.style.transitionDelay = `${binding.value * 30}ms`;
-		src.classList.add('_zoom');
+	mounted(src) {
+		if (prefer.s.animation === false) return;
+		if (typeof src.animate !== 'function') return;
+		src.animate([
+			{
+				offset: 0,
+				opacity: 0,
+				transform: 'scale(0.9)',
+			},
+			{
+				offset: 1,
+				opacity: 1,
+				transform: 'scale(1)',
+			},
+		], {
+			duration: 360,
+			easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+		});
 	},
-
-	mounted(src, binding, vn) {
-		window.setTimeout(() => {
-			src.style.opacity = '1';
-			src.style.transform = 'none';
-		}, 1);
-	},
-} as Directive;
+} as Directive<HTMLElement>;

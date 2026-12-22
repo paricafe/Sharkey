@@ -76,6 +76,10 @@ const showingFiles = ref<Set<string>>(new Set());
 
 	&:hover {
 		text-decoration: none;
+
+		> .file {
+			transform: scale(1.03);
+		}
 	}
 
 	&.square {
@@ -87,6 +91,7 @@ const showingFiles = ref<Set<string>>(new Set());
 	width: 100%;
 	height: 100%;
 	border-radius: calc(var(--MI-radius) / 2);
+	transition: transform var(--MI-dur-normal) var(--MI-ease-out);
 }
 
 .sensitive {

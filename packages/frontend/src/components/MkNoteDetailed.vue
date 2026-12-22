@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-if="note.localOnly" style="margin-left: 0.5em;" :title="i18n.ts._visibility['disableFederation']"><i class="ti ti-rocket-off"></i></span>
 		</div>
 	</div>
-	<article :class="$style.note" @contextmenu.stop="onContextmenu">
+	<article ref="noteEl" :class="$style.note" @contextmenu.stop="onContextmenu">
 		<header :class="$style.noteHeader">
 			<MkAvatar :class="$style.noteHeaderAvatar" :user="appearNote.user" indicator link preview/>
 			<div :class="$style.noteHeaderBody">
@@ -231,10 +231,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { submitNoteReaction } from '@/utility/note-reactions.js';
-import { computed, inject, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, useTemplateRef, watch } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { isLink } from '@@/js/is-link.js';
+import { getScrollContainer } from '@@/js/scroll.js';
 import * as config from '@@/js/config.js';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { Paging } from '@/components/MkPagination.vue';
@@ -794,18 +795,69 @@ function loadQuotes() {
 loadQuotes();
 
 const conversationLoaded = ref(false);
+const noteEl = useTemplateRef('noteEl');
+let isConversationUnmounted = false;
+let conversationRequestToken = 0;
 
-function loadConversation() {
+onUnmounted(() => {
+	isConversationUnmounted = true;
+});
+
+async function loadConversation(): Promise<void> {
 	conversationLoaded.value = true;
-	if (appearNote.value.replyId == null) return;
-	misskeyApi('notes/conversation', {
-		noteId: appearNote.value.replyId,
-	}).then(res => {
-		conversation.value = res.reverse();
-	});
+	if (appearNote.value.replyId == null || appearNote.value.reply?.replyId == null) return;
+	const token = ++conversationRequestToken;
+	let res: Misskey.entities.Note[];
+	try {
+		res = await misskeyApi('notes/conversation', {
+			noteId: appearNote.value.replyId,
+		});
+	} catch {
+		if (!isConversationUnmounted && token === conversationRequestToken) {
+			conversationLoaded.value = false;
+		}
+		return;
+	}
+	if (isConversationUnmounted || token !== conversationRequestToken) return;
+	const ordered = [...res].reverse();
+	if (ordered.length === 0) {
+		conversation.value = ordered;
+		return;
+	}
+
+	const anchor = noteEl.value;
+	const canMeasure = anchor != null && anchor.isConnected;
+	const container = canMeasure ? getScrollContainer(anchor) : null;
+	const containerRect = container?.getBoundingClientRect() ?? null;
+	const beforeRect = canMeasure ? anchor.getBoundingClientRect() : null;
+	const viewportBottom = containerRect != null ? containerRect.bottom : window.innerHeight;
+	const shouldCompensate = beforeRect != null
+		&& (beforeRect.height > 0 || beforeRect.width > 0)
+		&& (containerRect == null || containerRect.height > 0)
+		&& beforeRect.top < viewportBottom;
+
+	conversation.value = ordered;
+	if (!shouldCompensate || !anchor || !beforeRect) return;
+
+	await nextTick();
+	if (isConversationUnmounted || token !== conversationRequestToken || !anchor.isConnected) return;
+
+	const afterRect = anchor.getBoundingClientRect();
+	if (afterRect.height === 0 && afterRect.width === 0) return;
+
+	const delta = afterRect.top - beforeRect.top;
+	if (delta <= 0.5) return;
+
+	if (container) {
+		container.scrollTop += delta;
+	} else if (typeof window.scrollBy === 'function') {
+		window.scrollBy({ top: delta, behavior: 'instant' });
+	} else {
+		window.document.documentElement.scrollTop += delta;
+	}
 }
 
-if (appearNote.value.reply && appearNote.value.reply.replyId && prefer.s.autoloadConversation) loadConversation();
+if (appearNote.value.reply && appearNote.value.reply.replyId && prefer.s.autoloadConversation) void loadConversation();
 
 function animatedMFM() {
 	if (allowAnim.value) {

@@ -38,6 +38,7 @@ import { serverContext, assertServerContext } from '@/server-context.js';
 import { isTouchUsing } from '@/utility/touch.js';
 import { useMuteOverrides } from '@/utility/check-word-mute';
 import { deepAssign } from '@/utility/merge';
+import { getCachedUserDetailed, setCachedUserDetailed } from '@/cache.js';
 
 const XHome = defineAsyncComponent(() => import('./home.vue'));
 const XTimeline = defineAsyncComponent(() => import('./index.timeline.vue'));
@@ -82,8 +83,12 @@ watch(user, () => {
 	}
 });
 
+let userRequestSeq = 0;
+
 function fetchUser(): void {
 	if (props.acct == null) return;
+	const seq = ++userRequestSeq;
+	error.value = null;
 
 	const { username, host } = Misskey.acct.parse(props.acct);
 
@@ -92,14 +97,21 @@ function fetchUser(): void {
 		return;
 	}
 
-	user.value = null;
+	const isSelf = $i != null && host == null && $i.username.toLowerCase() === username.toLowerCase();
+	const cached = getCachedUserDetailed(username, host) ?? (isSelf ? ($i as unknown as Misskey.entities.UserDetailed) : null);
+	user.value = cached;
 	misskeyApi('users/show', {
 		username,
 		host,
 	}).then(u => {
+		if (seq !== userRequestSeq) return;
+		setCachedUserDetailed(u);
 		user.value = u;
 	}).catch(err => {
-		error.value = err;
+		if (seq !== userRequestSeq) return;
+		if (!user.value) {
+			error.value = err;
+		}
 	});
 }
 

@@ -8,8 +8,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import isChromatic from 'chromatic/isChromatic';
+import { prefer } from '@/preferences.js';
 
 const canvasEl = useTemplateRef('canvasEl');
 
@@ -63,6 +64,10 @@ function initShaderProgram(gl: WebGLRenderingContext, vsSource: string, fsSource
 }
 
 let handle: ReturnType<typeof window['requestAnimationFrame']> | null = null;
+let ro: ResizeObserver | null = null;
+let intersection: IntersectionObserver | null = null;
+let stopWatch: (() => void) | null = null;
+let onVisibilityChange: (() => void) | null = null;
 
 onMounted(() => {
 	const canvas = canvasEl.value!;
@@ -228,41 +233,89 @@ onMounted(() => {
 	const vertices = [1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0];
 	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
 
-	if (isChromatic()) {
-		gl!.uniform1f(u_time, 0);
-		gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
-	} else {
-		function render(timeStamp: number) {
-			let sizeChanged = false;
-			if (Math.abs(height - canvas.offsetHeight) > 2) {
-				height = canvas.offsetHeight;
-				canvas.height = height;
-				sizeChanged = true;
-			}
-			if (Math.abs(width - canvas.offsetWidth) > 2) {
-				width = canvas.offsetWidth;
-				canvas.width = width;
-				sizeChanged = true;
-			}
-			if (sizeChanged && gl) {
-				gl.uniform2fv(u_resolution, [width, height]);
-				gl.viewport(0, 0, width, height);
-			}
+	let visible = true;
+	let staticRendered = false;
 
-			gl!.uniform1f(u_time, timeStamp);
-			gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
+	const renderStatic = () => {
+		if (staticRendered) return;
+		staticRendered = true;
+		gl.uniform1f(u_time, 0);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	};
 
-			handle = window.requestAnimationFrame(render);
-		}
+	const shouldAnimate = () => !isChromatic() && prefer.s.animation !== false && visible && window.document.visibilityState === 'visible';
 
+	const render = (timeStamp: number) => {
+		handle = null;
+		if (!shouldAnimate()) return;
+		gl.uniform1f(u_time, timeStamp);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		handle = window.requestAnimationFrame(render);
+	};
+
+	const syncLoop = () => {
+		if (shouldAnimate()) {
+			if (handle == null) {
+				handle = window.requestAnimationFrame(render);
+			}
+		} else {
+			if (handle != null) {
+				window.cancelAnimationFrame(handle);
+				handle = null;
+			}
+			renderStatic();
+		}
+	};
+
+	if (typeof ResizeObserver !== 'undefined') {
+		ro = new ResizeObserver(entries => {
+			for (const entry of entries) {
+				const nextWidth = Math.round(entry.contentRect.width);
+				const nextHeight = Math.round(entry.contentRect.height);
+				if (Math.abs(width - nextWidth) > 2 || Math.abs(height - nextHeight) > 2) {
+					width = nextWidth;
+					height = nextHeight;
+					canvas.width = width;
+					canvas.height = height;
+					gl.uniform2fv(u_resolution, [width, height]);
+					gl.viewport(0, 0, width, height);
+					staticRendered = false;
+					if (!shouldAnimate()) renderStatic();
+				}
+			}
+		});
+		ro.observe(canvas);
 	}
+
+	if (typeof IntersectionObserver !== 'undefined') {
+		intersection = new IntersectionObserver(entries => {
+			visible = entries.some(e => e.isIntersecting);
+			syncLoop();
+		});
+		intersection.observe(canvas);
+	}
+
+	onVisibilityChange = syncLoop;
+	window.document.addEventListener('visibilitychange', onVisibilityChange);
+	stopWatch = watch(prefer.r.animation, syncLoop);
+	syncLoop();
 });
 
 onUnmounted(() => {
-	if (handle) {
+	if (handle != null) {
 		window.cancelAnimationFrame(handle);
+		handle = null;
 	}
+	ro?.disconnect();
+	ro = null;
+	intersection?.disconnect();
+	intersection = null;
+	if (onVisibilityChange != null) {
+		window.document.removeEventListener('visibilitychange', onVisibilityChange);
+		onVisibilityChange = null;
+	}
+	stopWatch?.();
+	stopWatch = null;
 });
 </script>
 

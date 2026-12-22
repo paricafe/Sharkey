@@ -20,8 +20,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:leaveToClass="prefer.s.animation ? $style.folderToggleLeaveTo : ''"
 		@enter="enter"
 		@afterEnter="afterEnter"
+		@enterCancelled="enterCancelled"
 		@leave="leave"
 		@afterLeave="afterLeave"
+		@leaveCancelled="leaveCancelled"
 	>
 		<div v-show="showBody">
 			<slot></slot>
@@ -34,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { onMounted, ref, useTemplateRef, watch } from 'vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
+import { createFoldTransitionHandlers } from '@/utility/fold-transition.js';
 import { getBgColor } from '@/utility/get-bg-color.js';
 
 const miLocalStoragePrefix = 'ui:folder:' as const;
@@ -57,31 +60,7 @@ watch(showBody, () => {
 	}
 });
 
-function enter(el: Element) {
-	if (!(el instanceof HTMLElement)) return;
-	const elementHeight = el.getBoundingClientRect().height;
-	el.style.height = '0';
-	el.offsetHeight; // reflow
-	el.style.height = `${elementHeight}px`;
-}
-
-function afterEnter(el: Element) {
-	if (!(el instanceof HTMLElement)) return;
-	el.style.height = '';
-}
-
-function leave(el: Element) {
-	if (!(el instanceof HTMLElement)) return;
-	const elementHeight = el.getBoundingClientRect().height;
-	el.style.height = `${elementHeight}px`;
-	el.offsetHeight; // reflow
-	el.style.height = '0';
-}
-
-function afterLeave(el: Element) {
-	if (!(el instanceof HTMLElement)) return;
-	el.style.height = '';
-}
+const { enter, afterEnter, enterCancelled, leave, afterLeave, leaveCancelled } = createFoldTransitionHandlers();
 
 onMounted(() => {
 	parentBg.value = getBgColor(rootEl.value?.parentElement);

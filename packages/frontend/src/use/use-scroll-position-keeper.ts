@@ -4,74 +4,154 @@
  */
 
 import { throttle } from 'throttle-debounce';
-import { nextTick, onActivated, onDeactivated, onUnmounted, watch } from 'vue';
+import { nextTick, onActivated, onDeactivated, onScopeDispose, watch } from 'vue';
 import type { Ref } from 'vue';
-
-// note render skippingがオンだとズレるため、遷移直前にスクロール範囲に表示されているdata-scroll-anchor要素を特定して、復元時に当該要素までスクロールするようにする
-
-// TODO: data-scroll-anchor がひとつも存在しない場合、または手動で useAnchor みたいなフラグをfalseで呼ばれた場合、単純にスクロール位置を使用する処理にフォールバックするようにする
 
 export function useScrollPositionKeeper(scrollContainerRef: Ref<HTMLElement | null | undefined>): void {
 	let anchorId: string | null = null;
+	let anchorContainerLocalY = 0;
+	let savedScrollTop = 0;
 	let ready = true;
+	let active = true;
+	let restoreGen = 0;
+	let restoreTimerId: number | null = null;
+	let lastRestoredScrollTop: number | null = null;
 
-	watch(scrollContainerRef, (el) => {
+	const cancelPendingRestore = (markReady: boolean) => {
+		restoreGen += 1;
+		if (restoreTimerId != null) {
+			window.clearTimeout(restoreTimerId);
+			restoreTimerId = null;
+		}
+		lastRestoredScrollTop = null;
+		if (markReady) {
+			ready = true;
+		}
+	};
+
+	watch(scrollContainerRef, (el, _prev, onCleanup) => {
 		if (!el) return;
 
-		const onScroll = () => {
-			if (!el) return;
-			if (!ready) return;
+		const recordScrollTop = () => {
+			if (!el || !active || !el.isConnected) return;
+			if (!ready) {
+				if (lastRestoredScrollTop != null && Math.abs(el.scrollTop - lastRestoredScrollTop) <= 1) {
+					return;
+				}
+				cancelPendingRestore(true);
+			}
+			savedScrollTop = el.scrollTop;
+		};
 
+		const cancelRestoreOnUserInput = () => {
+			if (!active || ready) return;
+			cancelPendingRestore(true);
+			if (el.isConnected) {
+				savedScrollTop = el.scrollTop;
+			}
+		};
+
+		const captureAnchor = () => {
+			if (!el || !active) return;
+			if (!ready) {
+				cancelPendingRestore(true);
+			}
+			if (el.isConnected) {
+				savedScrollTop = el.scrollTop;
+			}
 			const scrollContainerRect = el.getBoundingClientRect();
-			const viewPosition = scrollContainerRect.height / 2;
+			if (scrollContainerRect.height <= 0) return;
+			const viewCenterY = scrollContainerRect.top + scrollContainerRect.height / 2;
 
 			const anchorEls = el.querySelectorAll('[data-scroll-anchor]');
-			for (let i = anchorEls.length - 1; i > -1; i--) { // 下から見た方が速い
+			anchorId = null;
+			for (let i = anchorEls.length - 1; i > -1; i--) {
 				const anchorEl = anchorEls[i] as HTMLElement;
 				const anchorRect = anchorEl.getBoundingClientRect();
-				const anchorTop = anchorRect.top;
-				const anchorBottom = anchorRect.bottom;
-				if (anchorTop <= viewPosition && anchorBottom >= viewPosition) {
+				if (anchorRect.top <= viewCenterY && anchorRect.bottom >= viewCenterY) {
 					anchorId = anchorEl.getAttribute('data-scroll-anchor');
+					anchorContainerLocalY = anchorRect.top - scrollContainerRect.top;
 					break;
 				}
 			}
 		};
 
-		// ほんとはscrollイベントじゃなくてonBeforeDeactivatedでやりたい
-		// https://github.com/vuejs/vue/issues/9454
-		// https://github.com/vuejs/rfcs/pull/284
-		el.addEventListener('scroll', throttle(1000, onScroll), { passive: true });
+		const throttledCaptureAnchor = throttle(1000, captureAnchor);
+		el.addEventListener('scroll', recordScrollTop, { passive: true });
+		el.addEventListener('scroll', throttledCaptureAnchor, { passive: true });
+		el.addEventListener('pointerdown', captureAnchor, { passive: true });
+		el.addEventListener('wheel', cancelRestoreOnUserInput, { passive: true });
+		el.addEventListener('touchstart', cancelRestoreOnUserInput, { passive: true });
+
+		onCleanup(() => {
+			throttledCaptureAnchor.cancel();
+			el.removeEventListener('scroll', recordScrollTop);
+			el.removeEventListener('scroll', throttledCaptureAnchor);
+			el.removeEventListener('pointerdown', captureAnchor);
+			el.removeEventListener('wheel', cancelRestoreOnUserInput);
+			el.removeEventListener('touchstart', cancelRestoreOnUserInput);
+		});
 	}, {
 		immediate: true,
 	});
 
 	const restore = () => {
-		if (!anchorId) return;
 		const scrollContainer = scrollContainerRef.value;
 		if (!scrollContainer) return;
-		const scrollAnchorEl = scrollContainer.querySelector(`[data-scroll-anchor="${anchorId}"]`);
-		if (!scrollAnchorEl) return;
-		scrollAnchorEl.scrollIntoView({
-			behavior: 'instant',
-			block: 'center',
-			inline: 'center',
-		});
+		if (anchorId) {
+			const scrollAnchorEl = scrollContainer.querySelector(`[data-scroll-anchor="${anchorId}"]`);
+			if (scrollAnchorEl) {
+				const containerRect = scrollContainer.getBoundingClientRect();
+				const anchorRect = scrollAnchorEl.getBoundingClientRect();
+				if (containerRect.height > 0 || anchorRect.height > 0) {
+					const anchorContentY = scrollContainer.scrollTop + anchorRect.top - containerRect.top;
+					scrollContainer.scrollTop = anchorContentY - anchorContainerLocalY;
+					lastRestoredScrollTop = scrollContainer.scrollTop;
+					return;
+				}
+			}
+		}
+		if (savedScrollTop > 0) {
+			scrollContainer.scrollTop = savedScrollTop;
+			lastRestoredScrollTop = scrollContainer.scrollTop;
+		}
 	};
 
 	onDeactivated(() => {
+		const el = scrollContainerRef.value;
+		if (el && el.isConnected) {
+			savedScrollTop = el.scrollTop;
+		}
+		active = false;
 		ready = false;
+		cancelPendingRestore(false);
 	});
 
 	onActivated(() => {
+		active = true;
+		cancelPendingRestore(false);
+		if (!anchorId && savedScrollTop <= 0) {
+			ready = true;
+			return;
+		}
+		ready = false;
+		const gen = restoreGen;
 		restore();
-		nextTick(() => {
+		void nextTick(() => {
+			if (gen !== restoreGen || !active) return;
 			restore();
-			window.setTimeout(() => {
+			restoreTimerId = window.setTimeout(() => {
+				restoreTimerId = null;
+				if (gen !== restoreGen || !active) return;
 				restore();
-
+				lastRestoredScrollTop = null;
 				ready = true;
 			}, 100);
 		});
+	});
+
+	onScopeDispose(() => {
+		active = false;
+		cancelPendingRestore(false);
 	});
 }

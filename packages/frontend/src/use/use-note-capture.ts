@@ -5,12 +5,14 @@
 
 import { applyOverlayNoteReaction, areNoteReactionsEqual } from '@@/js/note-reaction-outbox.js';
 import { captureReactions, outbox } from '@/utility/note-reactions.js';
-import { onUnmounted } from 'vue';
+import { effectScope, inject, onActivated, onDeactivated, onUnmounted, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { Ref } from 'vue';
 import { useStream } from '@/stream.js';
 import { $i } from '@/i.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { DI } from '@/di.js';
+import { deleteCachedNote, setCachedNote } from '@/cache.js';
 
 export function useNoteCapture(props: {
 	rootEl: Readonly<Ref<HTMLElement | null | undefined>>;
@@ -23,7 +25,11 @@ export function useNoteCapture(props: {
 	const note = props.note;
 	if ($i) onUnmounted(captureReactions(() => note.value));
 	const pureNote = props.pureNote !== undefined ? props.pureNote : props.note;
+	setCachedNote(note.value);
+	if (pureNote.value.id !== note.value.id) setCachedNote(pureNote.value);
+	if (note.value.renote) setCachedNote(note.value.renote);
 	const connection = $i ? useStream() : null;
+	const panelVisible = inject(DI.timelinePanelVisible, null);
 
 	async function onStreamNoteUpdated(noteData: Misskey.NoteUpdatedEvent): Promise<void> {
 		const { type, id, body } = noteData;
@@ -105,6 +111,7 @@ export function useNoteCapture(props: {
 
 			case 'deleted': {
 				props.isDeletedRef.value = true;
+				deleteCachedNote(id);
 
 				if (props.onDeleteCallback) await props.onDeleteCallback(id);
 				break;
@@ -131,39 +138,74 @@ export function useNoteCapture(props: {
 		}
 	}
 
+	let isCaptured = false;
+	let isComponentActive = true;
+
+	function shouldCapture(): boolean {
+		return isComponentActive && (panelVisible == null || panelVisible.value);
+	}
+
 	function capture(withHandler = false): void {
-		if (connection) {
-			// TODO: このノートがストリーミング経由で流れてきた場合のみ sr する
-			connection.send(window.document.body.contains(props.rootEl.value ?? null as Node | null) ? 'sr' : 's', { id: note.value.id });
-			if (pureNote.value.id !== note.value.id) connection.send('s', { id: pureNote.value.id });
-			if (withHandler) connection.on('noteUpdated', onStreamNoteUpdated);
+		if (!connection) return;
+		connection.send(window.document.body.contains(props.rootEl.value ?? null as Node | null) ? 'sr' : 's', { id: note.value.id });
+		if (pureNote.value.id !== note.value.id) connection.send('s', { id: pureNote.value.id });
+		if (withHandler && !isCaptured) {
+			connection.on('noteUpdated', onStreamNoteUpdated);
 		}
+		isCaptured = true;
 	}
 
 	function decapture(withHandler = false): void {
-		if (connection) {
+		if (!connection || !isCaptured) return;
+		connection.send('un', {
+			id: note.value.id,
+		});
+		if (pureNote.value.id !== note.value.id) {
 			connection.send('un', {
-				id: note.value.id,
+				id: pureNote.value.id,
 			});
-			if (pureNote.value.id !== note.value.id) {
-				connection.send('un', {
-					id: pureNote.value.id,
-				});
-			}
-			if (withHandler) connection.off('noteUpdated', onStreamNoteUpdated);
+		}
+		if (withHandler) connection.off('noteUpdated', onStreamNoteUpdated);
+		isCaptured = false;
+	}
+
+	function syncCaptureState(): void {
+		if (shouldCapture()) {
+			if (!isCaptured) capture(true);
+		} else if (isCaptured) {
+			decapture(true);
 		}
 	}
 
 	function onStreamConnected() {
-		capture(false);
+		if (isCaptured) capture(false);
 	}
 
-	capture(true);
+	const panelScope = panelVisible != null ? effectScope(true) : null;
+	panelScope?.run(() => {
+		watch(panelVisible!, () => {
+			syncCaptureState();
+		});
+	});
+
+	syncCaptureState();
 	if (connection) {
 		connection.on('_connected_', onStreamConnected);
 	}
 
+	onActivated(() => {
+		isComponentActive = true;
+		syncCaptureState();
+	});
+
+	onDeactivated(() => {
+		isComponentActive = false;
+		syncCaptureState();
+	});
+
 	onUnmounted(() => {
+		panelScope?.stop();
+		isComponentActive = false;
 		decapture(true);
 		if (connection) {
 			connection.off('_connected_', onStreamConnected);
