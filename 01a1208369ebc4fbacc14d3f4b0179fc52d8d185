@@ -1,0 +1,513 @@
+packages/frontend/src/pages/settings/mute-block.instance-mute.vue
+  581e1653980a5fb0 29
+packages/frontend/src/pages/page-editor/els/page-editor.el.section.vue
+  581e1653980a5fb0 33,74,77
+packages/frontend/src/pages/page-editor/page-editor.vue
+  581e1653980a5fb0 10,27,78,89,201,204,231,237
+packages/frontend/src/pages/registry.value.vue
+  581e1653980a5fb0 65,68
+packages/frontend/src/pages/reversi/game.setting.vue
+  581e1653980a5fb0 135
+packages/frontend/src/pages/clip.vue
+  581e1653980a5fb0 78,110,114,122,127,133,139,182,187
+packages/frontend/src/pages/settings/webhook.new.vue
+  581e1653980a5fb0 64
+packages/frontend/src/pages/user/index.activity.vue
+  581e1653980a5fb0 39
+packages/frontend/src/pages/reversi/game.vue
+  581e1653980a5fb0 36
+packages/frontend/src/pages/settings/theme.install.vue
+  581e1653980a5fb0 30,40,43
+packages/frontend/src/pages/achievements.vue
+  581e1653980a5fb0 19,22
+packages/frontend/src/pages/about.overview.vue
+  581e1653980a5fb0 10
+packages/frontend/src/pages/custom-emojis-manager.vue
+  581e1653980a5fb0 121,326
+packages/frontend/src/pages/settings/accounts.vue
+  581e1653980a5fb0 14-17,30,37-41,47
+packages/frontend/src/pages/settings/mute-block.vue
+  581e1653980a5fb0 209-211
+packages/frontend/src/pages/settings/theme.manage.vue
+  581e1653980a5fb0 28
+packages/frontend/src/pages/settings/avatar-decoration.vue
+  581e1653980a5fb0 20,75,80,94,97,112
+packages/frontend/src/pages/flash/flash-edit.vue
+  581e1653980a5fb0 386,447
+packages/frontend/src/pages/user/raw.vue
+  581e1653980a5fb0 56
+packages/frontend/src/pages/reversi/game.board.vue
+  581e1653980a5fb0 166
+packages/frontend/src/pages/page.vue
+  581e1653980a5fb0 139,157,270
+packages/frontend/src/pages/drive.file.info.vue
+  581e1653980a5fb0 143,171-172,177,181,190-191,194-195,199
+packages/frontend/src/pages/settings/preferences.vue
+  581e1653980a5fb0 1094-1097
+packages/frontend/src/pages/registry.vue
+  581e1653980a5fb0 12
+packages/frontend/src/pages/scratchpad.vue
+  581e1653980a5fb0 37-38,41,190,193-195
+packages/frontend/src/pages/emoji-edit-dialog.vue
+  581e1653980a5fb0 39,149
+packages/frontend/src/pages/about-sharkey.vue
+  581e1653980a5fb0 307,325
+packages/frontend/src/pages/flash/flash.vue
+  581e1653980a5fb0 160,177,236
+packages/frontend/src/pages/admin-file.vue
+  581e1653980a5fb0 103,109,142,162
+packages/frontend/src/pages/follow-requests.vue
+  581e1653980a5fb0 94
+packages/frontend/src/pages/instance-info.vue
+  581e1653980a5fb0 107,116,119,123,165,173-175,178-179,188-190,193-194,201
+packages/frontend/src/pages/share.vue
+  581e1653980a5fb0 102,104-106
+packages/frontend/src/pages/user/activity.notes.vue
+  581e1653980a5fb0 39,91,117,162,165
+packages/frontend/src/pages/page-editor/common.ts
+  581e1653980a5fb0 6,9,17-24
+packages/frontend/src/pages/about.emojis.vue
+  581e1653980a5fb0 29,51-52
+packages/frontend/src/pages/api-console.vue
+  581e1653980a5fb0 72
+packages/frontend/src/pages/user/home.vue
+  581e1653980a5fb0 76,296,351
+packages/frontend/src/pages/gallery/post.vue
+  581e1653980a5fb0 19,96,112-114,118-119,121-123,128-129,131,136-137,141-142,147-148,157-158,163-165,206
+packages/frontend/src/pages/gallery/edit.vue
+  581e1653980a5fb0 9,19,63
+packages/frontend/src/pages/gallery/index.vue
+  581e1653980a5fb0 71
+packages/frontend/src/pages/user/activity.pv.vue
+  581e1653980a5fb0 39,92,118,171,174
+packages/frontend/src/pages/settings/apps.vue
+  581e1653980a5fb0 14-15,18-19,25,33,81
+packages/frontend/src/pages/channel.vue
+  581e1653980a5fb0 41,135,138-140,144-146,149
+packages/frontend/src/pages/settings/drive-cleaner.vue
+  581e1653980a5fb0 58,67
+packages/frontend/src/pages/page-editor/els/page-editor.el.text.vue
+  581e1653980a5fb0 29,46
+packages/frontend/src/pages/welcome.setup.vue
+  581e1653980a5fb0 60
+packages/frontend/src/pages/install-extensions.vue
+  581e1653980a5fb0 16,165
+packages/frontend/src/pages/user/follow-list.vue
+  581e1653980a5fb0 10
+packages/frontend/src/pages/announcements.vue
+  581e1653980a5fb0 50,77
+packages/frontend/src/pages/user/reactions.vue
+  581e1653980a5fb0 15
+packages/frontend/src/pages/settings/notifications.vue
+  581e1653980a5fb0 41,46-47,58,72,100
+packages/frontend/src/pages/ads.vue
+  581e1653980a5fb0 10
+packages/frontend/src/pages/admin-user.vue
+  581e1653980a5fb0 255-256,580
+packages/frontend/src/pages/settings/statusbar.statusbar.vue
+  581e1653980a5fb0 39,51,107
+packages/frontend/src/pages/settings/statusbar.vue
+  581e1653980a5fb0 42-43
+packages/frontend/src/pages/settings/webhook.edit.vue
+  581e1653980a5fb0 108,141
+packages/frontend/src/pages/pages.vue
+  581e1653980a5fb0 52
+packages/frontend/src/pages/tag.vue
+  581e1653980a5fb0 56
+packages/frontend/src/pages/settings/navbar.vue
+  581e1653980a5fb0 93
+packages/frontend/src/pages/lookup.vue
+  581e1653980a5fb0 45,48,64
+packages/frontend/src/pages/settings/sounds.vue
+  581e1653980a5fb0 45
+packages/frontend/src/pages/my-lists/list.vue
+  581e1653980a5fb0 69,84
+packages/frontend/src/pages/settings/plugin.install.vue
+  581e1653980a5fb0 47
+packages/frontend/src/pages/settings/privacy.vue
+  581e1653980a5fb0 162,199
+packages/frontend/src/pages/theme-editor.vue
+  581e1653980a5fb0 41,126-129,131,134,192
+packages/frontend/src/pages/settings/email.vue
+  581e1653980a5fb0 56
+packages/frontend/src/pages/list.vue
+  581e1653980a5fb0 22,72,84
+packages/frontend/src/pages/page-editor/els/page-editor.el.note.vue
+  581e1653980a5fb0 43
+packages/frontend/src/pages/settings/2fa.vue
+  581e1653980a5fb0 28,75
+packages/frontend/src/pages/user/activity.following.vue
+  581e1653980a5fb0 39,92,118,163,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "01a1208369ebc4fbacc14d3f4b0179fc52d8d185",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 251,
+      "total_deletions": 211,
+      "accepted_lines": 251,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "packages/frontend/src/pages/channel.vue": {
+          "additions": 9,
+          "deletions": 8,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/about.emojis.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/achievements.vue": {
+          "additions": 3,
+          "deletions": 1,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/theme.manage.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/reversi/game.board.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/preferences.vue": {
+          "additions": 4,
+          "deletions": 6,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/gallery/post.vue": {
+          "additions": 25,
+          "deletions": 13,
+          "accepted_lines": 25
+        },
+        "packages/frontend/src/pages/about.overview.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/announcements.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/drive.file.info.vue": {
+          "additions": 10,
+          "deletions": 7,
+          "accepted_lines": 10
+        },
+        "packages/frontend/src/pages/user/follow-list.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/webhook.new.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/follow-requests.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/registry.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/about.federation.vue": {
+          "deletions": 1
+        },
+        "packages/frontend/src/pages/settings/privacy.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/reversi/game.setting.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/lookup.vue": {
+          "additions": 3,
+          "deletions": 4,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/webhook.edit.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/drive-cleaner.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/admin-file.vue": {
+          "additions": 4,
+          "deletions": 3,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.note.vue": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/statusbar.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/about-sharkey.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/my-lists/list.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/registry.value.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/theme-editor.vue": {
+          "additions": 8,
+          "deletions": 5,
+          "accepted_lines": 8
+        },
+        "packages/frontend/src/pages/settings/theme.install.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/admin-user.vue": {
+          "additions": 3,
+          "deletions": 6,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/list.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/user/activity.following.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/share.vue": {
+          "additions": 4,
+          "deletions": 4,
+          "accepted_lines": 4
+        },
+        "packages/frontend/src/pages/user/home.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/2fa.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/statusbar.statusbar.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/page.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/flash/flash.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/scratchpad.vue": {
+          "additions": 7,
+          "deletions": 5,
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/pages/gallery/index.vue": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/gallery/edit.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/flash/flash-edit.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/mute-block.instance-mute.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/api-console.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/index.activity.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.section.vue": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/settings/notifications.vue": {
+          "additions": 6,
+          "deletions": 8,
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/pages/custom-emojis-manager.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/user/reactions.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/accounts.vue": {
+          "additions": 11,
+          "deletions": 3,
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/pages/page-editor/els/page-editor.el.text.vue": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/settings/navbar.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/sounds.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/apps.vue": {
+          "additions": 7,
+          "deletions": 7,
+          "accepted_lines": 7
+        },
+        "packages/frontend/src/pages/settings/avatar-decoration.vue": {
+          "additions": 6,
+          "deletions": 2,
+          "accepted_lines": 6
+        },
+        "packages/frontend/src/pages/reversi/game.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/mute-block.vue": {
+          "additions": 3,
+          "deletions": 5,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/pages/pages.vue": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/email.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/clip.vue": {
+          "additions": 9,
+          "deletions": 9,
+          "accepted_lines": 9
+        },
+        "packages/frontend/src/pages/ads.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/activity.notes.vue": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/install-extensions.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/user/raw.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/user/activity.pv.vue": {
+          "additions": 5,
+          "deletions": 7,
+          "accepted_lines": 5
+        },
+        "packages/frontend/src/pages/instance-info.vue": {
+          "additions": 16,
+          "deletions": 16,
+          "accepted_lines": 16
+        },
+        "packages/frontend/src/pages/emoji-edit-dialog.vue": {
+          "additions": 2,
+          "deletions": 4,
+          "accepted_lines": 2
+        },
+        "packages/frontend/src/pages/page-editor/common.ts": {
+          "additions": 11,
+          "deletions": 1,
+          "accepted_lines": 11
+        },
+        "packages/frontend/src/pages/welcome.setup.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/tag.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/settings/plugin.install.vue": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/pages/page-editor/page-editor.vue": {
+          "additions": 8,
+          "deletions": 9,
+          "accepted_lines": 8
+        }
+      }
+    }
+  }
+}
