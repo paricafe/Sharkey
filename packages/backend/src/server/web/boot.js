@@ -128,6 +128,9 @@
 	}
 	//#endregion
 
+	const fontFace = localStorage.getItem('defaultFontFace');
+	if (fontFace && /^[a-z0-9_-]+$/.test(fontFace)) document.documentElement.classList.add('default-font-' + fontFace);
+
 	const fontSize = localStorage.getItem('fontSize');
 	if (fontSize) {
 		if (fontSize === "custom") {

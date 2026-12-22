@@ -363,6 +363,10 @@ export async function mainBoot() {
 			updateCurrentAccountPartial(i);
 		});
 
+		main.on('readAllChatMessages', () => {
+			updateCurrentAccountPartial({ hasUnreadChatMessages: false });
+		});
+
 		main.on('readAllNotifications', () => {
 			setFavIconDot(false);
 
@@ -384,7 +388,7 @@ export async function mainBoot() {
 
 		main.on('unreadAntenna', () => {
 			updateCurrentAccountPartial({ hasUnreadAntenna: true });
-			sound.playMisskeySfx('antenna');
+			sound.playMisskeySfx('notification');
 		});
 
 		main.on('newChatMessage', () => {

@@ -20,6 +20,7 @@ export type Keys = (
 	'colorScheme' |
 	'useSystemFont' |
 	'fontSize' |
+	'defaultFontFace' |
 	'customFontSize' |
 	'cornerRadius' |
 	'ui' |

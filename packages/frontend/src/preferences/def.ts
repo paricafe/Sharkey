@@ -412,6 +412,39 @@ export const PREF_DEF = {
 		},
 	},
 
+	showDetailTimeWhenHover: {
+		default: true,
+	},
+	enableFallbackReactButton: {
+		default: true,
+	},
+	enableMFMCheatsheet: {
+		default: true,
+	},
+	enableUndoClearPostForm: {
+		default: true,
+	},
+	autoSpacing: {
+		default: false,
+	},
+	alwaysCollapseRenotes: {
+		default: false,
+	},
+	collapseEverything: {
+		default: false,
+	},
+	disableReactionsViewer: {
+		default: false,
+	},
+	emojiAutoSpacing: {
+		default: true,
+	},
+	renderEmojiInPostForm: {
+		default: true,
+	},
+	clickToShowInstanceTickerWindow: {
+		default: true,
+	},
 	'experimental.stackingRouterView': {
 		default: false,
 	},

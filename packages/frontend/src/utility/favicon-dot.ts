@@ -59,8 +59,8 @@ class FavIconDot {
 	private createFaviconElem() {
 		const newLink = window.document.createElement('link');
 		newLink.setAttribute('rel', 'icon');
-		newLink.setAttribute('href', '/favicon.ico');
-		newLink.setAttribute('type', 'image/x-icon');
+		newLink.setAttribute('href', '/static-assets/icons/shweet.png');
+		newLink.setAttribute('type', 'image/png');
 
 		window.document.head.appendChild(newLink);
 		return newLink;
@@ -92,6 +92,7 @@ class FavIconDot {
 				// the href was probably not an object URL
 			}
 			this.canvas.toBlob((blob) => {
+				if (!blob || !this.faviconEL) return;
 				const url = URL.createObjectURL(blob);
 				this.faviconEL.href = url;
 			});
@@ -129,7 +130,7 @@ export async function setFavIconDot(visible: boolean) {
 		}
 
 		try {
-			(icon as FavIconDot).setVisible(visible);
+			await icon.setVisible(visible);
 		} catch (error) {
 			console.error('error setting notification dot', error);
 		}

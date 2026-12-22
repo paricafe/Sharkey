@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <SearchMarker path="/settings/other" :label="i18n.ts.other" :keywords="['other']" icon="ti ti-dots">
 	<div class="_gaps_m">
+		<MkButton @click="readAllChats">{{ i18n.ts.markAsReadAllTalkMessages }}</MkButton>
 		<!--
 		<MkSwitch v-model="$i.injectFeaturedNote" @update:model-value="onChangeInjectFeaturedNote">
 			<template #label>{{ i18n.ts.showFeaturedNotesInTimeline }}</template>
@@ -126,6 +127,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { updateCurrentAccountPartial } from '@/accounts.js';
 import { computed, watch } from 'vue';
 import XMigration from './migration.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
@@ -146,6 +148,11 @@ import { prefer } from '@/preferences.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
 import { signout } from '@/signout.js';
 import { migrateOldSettings } from '@/pref-migrate.js';
+
+async function readAllChats() {
+	await os.apiWithDialog('chat/read-all', {});
+	updateCurrentAccountPartial({ hasUnreadChatMessages: false });
+}
 
 const $i = ensureSignin();
 
