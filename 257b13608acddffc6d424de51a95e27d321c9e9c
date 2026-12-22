@@ -1,0 +1,105 @@
+packages/sw/build.js
+  581e1653980a5fb0 11,29
+scripts/build-version.js
+  581e1653980a5fb0 1-20
+packages/frontend-embed/vite.config.ts
+  581e1653980a5fb0 6,106
+package.json
+  581e1653980a5fb0 3
+scripts/build-assets.mjs
+  581e1653980a5fb0 14,38,50
+scripts/tarball.mjs
+  581e1653980a5fb0 13,39
+packages/frontend-shared/js/config.ts
+  581e1653980a5fb0 27
+packages/frontend/src/boot/common.ts
+  581e1653980a5fb0 8,79
+packages/frontend/src/components/MkUpdated.vue
+  581e1653980a5fb0 11,19
+packages/frontend/vite.config.ts
+  581e1653980a5fb0 6,149
+scripts/build-pre.js
+  581e1653980a5fb0 7,9,12-13,15-16
+packages/misskey-js/package.json
+  581e1653980a5fb0 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.10",
+  "base_commit_sha": "257b13608acddffc6d424de51a95e27d321c9e9c",
+  "prompts": {
+    "581e1653980a5fb0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb8-7d36-71d2-b31f-f52d7f64eae6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Natsuki-Kaede",
+      "messages": [],
+      "total_additions": 46,
+      "total_deletions": 48,
+      "accepted_lines": 45,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/build-version.js": {
+          "additions": 20,
+          "accepted_lines": 20
+        },
+        "scripts/tarball.mjs": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "package.json": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/vite.config.ts": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/sw/build.js": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "packages/misskey-js/package.json": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "packages/frontend/src/components/MkUpdated.vue": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "packages/frontend-embed/vite.config.ts": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        },
+        "scripts/build-pre.js": {
+          "additions": 7,
+          "deletions": 36,
+          "accepted_lines": 7
+        },
+        "packages/frontend-shared/js/config.ts": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/build-assets.mjs": {
+          "additions": 3,
+          "deletions": 1,
+          "accepted_lines": 3
+        },
+        "packages/frontend/src/boot/common.ts": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 2
+        }
+      }
+    }
+  }
+}
