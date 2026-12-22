@@ -63,6 +63,7 @@ export interface MainEventTypes {
 		marker?: string | null;
 		file: Packed<'DriveFile'>;
 	};
+	readAllChatMessages: undefined;
 	readAllNotifications: undefined;
 	notificationFlushed: undefined;
 	unreadNotification: Packed<'Notification'>;

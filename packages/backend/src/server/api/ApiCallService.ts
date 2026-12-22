@@ -26,6 +26,8 @@ import { CacheManagementService, type ManagedMemoryKVCache } from '@/global/Cach
 import { renderInlineError } from '@/misc/render-inline-error.js';
 import { renderFullError } from '@/misc/render-full-error.js';
 import { ApiError } from './error.js';
+import { ApiIdempotencyService, computeIdempotencyDigest, parseIdempotencyKeyHeader } from './ApiIdempotencyService.js';
+import { ChatPermissionError } from '@/core/ChatService.js';
 import { ApiLoggerService } from './ApiLoggerService.js';
 import { AuthenticateService, AuthenticationError } from './AuthenticateService.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
@@ -36,6 +38,11 @@ const accessDenied = {
 	code: 'ACCESS_DENIED',
 	id: '56f35758-7dd5-468b-8439-5d6fb8ec9b8e',
 };
+
+const idempotentWrites = new Set([
+	'notes/create', 'notes/reactions/create', 'notes/reactions/delete',
+	'chat/messages/create-to-user', 'chat/messages/create-to-room',
+]);
 
 @Injectable()
 export class ApiCallService {
@@ -60,6 +67,7 @@ export class ApiCallService {
 		private readonly serverUtilityServer: ServerUtilityService,
 
 		cacheManagementService: CacheManagementService,
+		private readonly idempotency: ApiIdempotencyService,
 	) {
 		this.logger = this.apiLoggerService.logger;
 		this.userIpHistories = cacheManagementService.createMemoryKVCache('userIpHistories', 1000 * 60 * 60); // 1 hour
@@ -99,6 +107,9 @@ export class ApiCallService {
 	}
 
 	#onExecError(ep: IEndpoint, data: any, err: Error, userId?: MiUser['id']): void {
+		if (err instanceof ChatPermissionError) {
+			throw new ApiError({ ...accessDenied, kind: 'permission', httpStatusCode: 403 });
+		}
 		if (err instanceof ApiError || err instanceof AuthenticationError) {
 			throw err;
 		} else {
@@ -168,6 +179,14 @@ export class ApiCallService {
 		await this.authenticateService.authenticate(token).then(async ([user, app]) => {
 			await this.call(endpoint, user, app, body, null, request, reply).then((res) => {
 				if (request.method === 'GET' && endpoint.meta.cacheSec && !token && !user) {
+					if (endpoint.name === 'emojis') {
+						const etag = '"' + computeIdempotencyDigest('emojis', res) + '"';
+						reply.header('ETag', etag);
+						if (request.headers['if-none-match'] === etag) {
+							reply.code(304).send();
+							return;
+						}
+					}
 					reply.header('Cache-Control', `public, max-age=${endpoint.meta.cacheSec}`);
 				}
 				this.send(reply, res);
@@ -438,15 +457,25 @@ export class ApiCallService {
 			}
 		}
 
-		// API invoking
-		if (this.config.sentryForBackend) {
-			return await Sentry.startSpan({
-				name: 'API: ' + ep.name,
-			}, () => ep.exec(data, user, token, file, request.ip, request.headers)
-				.catch((err: Error) => this.#onExecError(ep, data, err, user?.id)));
-		} else {
-			return await ep.exec(data, user, token, file, request.ip, request.headers)
-				.catch((err: Error) => this.#onExecError(ep, data, err, user?.id));
+		const invoke = () => ep.exec(data, user, token, file, request.ip, request.headers)
+			.catch((err: Error) => this.#onExecError(ep, data, err, user?.id));
+		const execute = () => this.config.sentryForBackend
+			? Sentry.startSpan({ name: 'API: ' + ep.name }, invoke)
+			: invoke();
+
+		if (!user || file || request.method !== 'POST' || !idempotentWrites.has(ep.name)) return await execute();
+		const key = parseIdempotencyKeyHeader(request.headers['idempotency-key']);
+		if (!key) return await execute();
+		const digest = computeIdempotencyDigest(ep.name, data);
+		const claim = await this.idempotency.claimOrReplay(user.id, key, digest);
+		if (claim.kind === 'replay') return claim.value;
+		try {
+			const value = await execute();
+			await this.idempotency.complete(user.id, key, claim.flightRaw, digest, value);
+			return value;
+		} catch (error) {
+			await this.idempotency.release(user.id, key, claim.flightRaw);
+			throw error;
 		}
 	}
 }

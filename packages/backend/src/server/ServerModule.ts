@@ -17,6 +17,7 @@ import { ApiAppsMastodon } from '@/server/api/mastodon/endpoints/apps.js';
 import { ApiInstanceMastodon } from '@/server/api/mastodon/endpoints/instance.js';
 import { ApiStatusMastodon } from '@/server/api/mastodon/endpoints/status.js';
 import { ServerUtilityService } from '@/server/ServerUtilityService.js';
+import { ApiIdempotencyService } from './api/ApiIdempotencyService.js';
 import { ApiCallService } from './api/ApiCallService.js';
 import { FileServerService } from './FileServerService.js';
 import { HealthServerService } from './HealthServerService.js';
@@ -86,6 +87,7 @@ const $Imports = [
 		WellKnownServerService,
 		GetterService,
 		ChannelsService,
+		ApiIdempotencyService,
 		ApiCallService,
 		ApiLoggerService,
 		ApiServerService,

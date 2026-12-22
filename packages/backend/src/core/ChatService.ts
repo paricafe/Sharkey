@@ -50,6 +50,12 @@ function normalizeEmojiString(x: string) {
 	}
 }
 
+export class ChatPermissionError extends Error {
+	constructor() {
+		super('Chat is not permitted.');
+	}
+}
+
 @Injectable()
 export class ChatService {
 	constructor(
@@ -129,7 +135,7 @@ export class ChatService {
 	public async checkChatAvailability(userId: MiUser['id'], permission: 'read' | 'write') {
 		const policy = await this.getChatAvailability(userId);
 		if (policy[permission] === false) {
-			throw new Error('ROLE_PERMISSION_DENIED');
+			throw new ChatPermissionError();
 		}
 	}
 
@@ -160,32 +166,32 @@ export class ChatService {
 
 		if (!otherApprovedMe) {
 			if (toUser.chatScope === 'none') {
-				throw new Error('recipient is cannot chat (none)');
+				throw new ChatPermissionError();
 			} else if (toUser.chatScope === 'followers') {
 				const isFollower = await this.userFollowingService.isFollowing(fromUser.id, toUser.id);
 				if (!isFollower) {
-					throw new Error('recipient is cannot chat (followers)');
+					throw new ChatPermissionError();
 				}
 			} else if (toUser.chatScope === 'following') {
 				const isFollowing = await this.userFollowingService.isFollowing(toUser.id, fromUser.id);
 				if (!isFollowing) {
-					throw new Error('recipient is cannot chat (following)');
+					throw new ChatPermissionError();
 				}
 			} else if (toUser.chatScope === 'mutual') {
 				const isMutual = await this.userFollowingService.isMutual(fromUser.id, toUser.id);
 				if (!isMutual) {
-					throw new Error('recipient is cannot chat (mutual)');
+					throw new ChatPermissionError();
 				}
 			}
 		}
 
 		if (!(await this.getChatAvailability(toUser.id)).write) {
-			throw new Error('recipient is cannot chat (policy)');
+			throw new ChatPermissionError();
 		}
 
 		const blocked = await this.userBlockingService.checkBlocked(toUser.id, fromUser.id);
 		if (blocked) {
-			throw new Error('blocked');
+			throw new ChatPermissionError();
 		}
 
 		const message = {
@@ -259,7 +265,7 @@ export class ChatService {
 		});
 
 		if (!memberships.some(member => member.userId === fromUser.id)) {
-			throw new Error('you are not a member of the room');
+			throw new ChatPermissionError();
 		}
 
 		const membershipsOtherThanMe = memberships.filter(member => member.userId !== fromUser.id);
@@ -334,6 +340,22 @@ export class ChatService {
 		redisPipeline.del(`newRoomChatMessageExists:${readerId}:${roomId}`);
 		redisPipeline.srem(`newChatMessagesExists:${readerId}`, `room:${roomId}`);
 		await redisPipeline.exec();
+	}
+
+	@bindThis
+	public async readAllChatMessages(
+		readerId: MiUser['id'],
+	): Promise<void> {
+		await this.redisClient.eval(`
+			for _, entry in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+				local kind, id = entry:match('^(%a+):(.+)$')
+				if kind == 'user' or kind == 'room' then
+					redis.call('DEL', KEYS[kind == 'user' and 2 or 3] .. id)
+				end
+			end
+			return redis.call('DEL', KEYS[1])
+		`, 3, `newChatMessagesExists:${readerId}`, `newUserChatMessageExists:${readerId}:`, `newRoomChatMessageExists:${readerId}:`);
+		await this.globalEventService.publishMainStream(readerId, 'readAllChatMessages', undefined);
 	}
 
 	@bindThis
