@@ -60,16 +60,18 @@ class HybridTimelineChannel extends NoteChannel {
 		if (!this.withRenotes && isPackedPureRenote(note)) return;
 		if (!this.withReplies && isReply(note)) return;
 
-		// チャンネルの投稿ではなく、自分自身の投稿 または
-		// チャンネルの投稿ではなく、その投稿のユーザーをフォローしている または
-		// チャンネルの投稿ではなく、全体公開のローカルの投稿 または
-		// フォローしているチャンネルの投稿 の場合だけ
-		if (!(
-			(note.channelId == null && isMe) ||
-			(note.channelId == null && (await this.cacheService.getUserRelation(userId, note.userId)).isFollowing) ||
-			(note.channelId == null && (note.user.host == null && note.visibility === 'public')) ||
-			(note.channelId != null && this.followingChannels?.has(note.channelId))
-		)) return;
+		const allowed = note.channelId != null
+			? (Boolean(this.followingChannels?.has(note.channelId))
+				|| (note.visibility === 'public' && (
+					isMe
+					|| note.user.host == null
+					|| (await this.cacheService.getUserRelation(userId, note.userId)).isFollowing
+				)))
+			: (isMe
+				|| (note.user.host == null && note.visibility === 'public')
+				|| (note.visibility === 'specified' && (note.visibleUserIds ?? []).includes(userId))
+				|| (await this.cacheService.getUserRelation(userId, note.userId)).isFollowing);
+		if (!allowed) return;
 
 		const preparedNote = await this.prepareNote(note);
 		if (preparedNote) {

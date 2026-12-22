@@ -3,18 +3,20 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { IsNull } from 'typeorm';
 import vary from 'vary';
 import fastifyAccepts from '@fastify/accepts';
 import { DI } from '@/di-symbols.js';
-import type { MiMeta, UsersRepository } from '@/models/_.js';
+import type { ChannelsRepository, MiMeta, UsersRepository } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import { escapeAttribute, escapeValue } from '@/misc/prelude/xml.js';
 import type { MiUser, MiLocalUser } from '@/models/User.js';
+import type { MiChannel } from '@/models/Channel.js';
 import { isLocalUser } from '@/models/User.js';
 import * as Acct from '@/misc/acct.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { CacheService } from '@/core/CacheService.js';
 import { bindThis } from '@/decorators.js';
@@ -40,6 +42,10 @@ export class WellKnownServerService {
 		private oauth2ProviderService: OAuth2ProviderService,
 		private readonly cacheService: CacheService,
 		private readonly utilityService: UtilityService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 	}
@@ -173,9 +179,73 @@ export class WellKnownServerService {
 				return;
 			}
 
-			const user = await fetchUser(request.query.resource);
+			const rawResource = request.query.resource;
+			const lowerResource = rawResource.toLowerCase();
+			const lowerBaseUrl = this.config.url.toLowerCase();
+
+			const resolveChannel = async (): Promise<MiChannel | null> => {
+				if (!this.channelsRepository || !this.channelFederationService?.isGloballyEnabled()) return null;
+				if (lowerResource.startsWith(`${lowerBaseUrl}/channels/`)) {
+					const channelId = this.channelFederationService.parseLocalChannelIdFromUri(rawResource);
+					if (!channelId) return null;
+					const ch = await this.channelsRepository.findOneBy({ id: channelId, federationEnabled: true, isArchived: false });
+					return ch && ch.handle && this.channelFederationService.isChannelFederatable(ch) ? ch : null;
+				}
+				if (lowerResource.startsWith(`${lowerBaseUrl}/users/`)) return null;
+				const handlePart = lowerResource.startsWith(`${lowerBaseUrl}/@`)
+					? rawResource.slice(`${lowerBaseUrl}/@`.length).split('/')[0]!
+					: lowerResource.startsWith('acct:')
+						? rawResource.slice('acct:'.length)
+						: rawResource;
+				const acct = Acct.parse(handlePart);
+				if (acct.host && acct.host.toLowerCase() !== this.config.host.toLowerCase()) return null;
+				const ch = await this.channelsRepository.findOneBy({
+					handleLower: acct.username.toLowerCase(),
+					federationEnabled: true,
+					isArchived: false,
+				});
+				return ch && ch.handle && this.channelFederationService.isChannelFederatable(ch) ? ch : null;
+			};
+
+			const user = await fetchUser(rawResource);
 
 			if (typeof(user) === 'number') {
+				if (user === 404) {
+					const channel = await resolveChannel();
+					if (channel && channel.handle && this.channelFederationService) {
+						const channelUri = this.channelFederationService.genChannelUri(channel.id);
+						const subject = `acct:${channel.handle}@${this.config.host}`;
+						const self = {
+							rel: 'self',
+							type: 'application/activity+json',
+							href: channelUri,
+						};
+						const profilePage = {
+							rel: 'http://webfinger.net/rel/profile-page',
+							type: 'text/html',
+							href: channelUri,
+						};
+
+						vary(reply.raw, 'Accept');
+						reply.header('Cache-Control', 'public, max-age=180');
+
+						if (request.accepts().type([jrd, xrd]) === xrd) {
+							reply.type(xrd);
+							return XRD(
+								{ element: 'Subject', value: subject },
+								{ element: 'Link', attributes: self },
+								{ element: 'Link', attributes: profilePage },
+								{ element: 'Alias', value: channelUri },
+							);
+						}
+						reply.type(jrd);
+						return {
+							subject,
+							links: [self, profilePage],
+							aliases: [channelUri],
+						};
+					}
+				}
 				reply.code(user);
 				return;
 			}

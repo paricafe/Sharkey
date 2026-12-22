@@ -32,6 +32,11 @@ interface INetworkRecipe extends IRecipe {
 	type: 'Network';
 }
 
+interface IInboxesRecipe extends IRecipe {
+	type: 'Inboxes';
+	inboxes: Map<string, boolean>;
+}
+
 const isFollowers = (recipe: IRecipe): recipe is IFollowersRecipe =>
 	recipe.type === 'Followers';
 
@@ -40,6 +45,9 @@ const isDirect = (recipe: IRecipe): recipe is IDirectRecipe =>
 
 const isNetwork = (recipe: IRecipe): recipe is INetworkRecipe =>
 	recipe.type === 'Network';
+
+const isInboxes = (recipe: IRecipe): recipe is IInboxesRecipe =>
+	recipe.type === 'Inboxes';
 
 class DeliverManager {
 	private actor: ThinUser;
@@ -112,6 +120,17 @@ class DeliverManager {
 		this.addRecipe(recipe);
 	}
 
+	@bindThis
+	public addInboxes(inboxes: Map<string, boolean>): void {
+		if (inboxes.size > 0) {
+			const recipe: IInboxesRecipe = {
+				type: 'Inboxes',
+				inboxes,
+			};
+			this.addRecipe(recipe);
+		}
+	}
+
 	/**
 	 * Add recipe
 	 * @param recipe Recipe
@@ -178,6 +197,14 @@ class DeliverManager {
 					inboxes.set(following.followerSharedInbox, true);
 				} else if (following.followerInbox) {
 					inboxes.set(following.followerInbox, false);
+				}
+			}
+		}
+
+		for (const recipe of this.recipes.filter(isInboxes)) {
+			for (const [inboxUrl, isShared] of recipe.inboxes) {
+				if (!inboxes.has(inboxUrl) || isShared) {
+					inboxes.set(inboxUrl, isShared);
 				}
 			}
 		}

@@ -46,10 +46,16 @@ class HomeTimelineChannel extends NoteChannel {
 		if (this.withFiles && (note.fileIds == null || note.fileIds.length === 0)) return;
 		if (!this.withRenotes && isPackedPureRenote(note)) return;
 		if (note.channelId) {
-			if (!this.followingChannels?.has(note.channelId)) return;
+			if (!this.followingChannels?.has(note.channelId)) {
+				if (note.visibility !== 'public') return;
+				if (!isMe && !(await this.cacheService.getUserRelation(userId, note.userId)).isFollowing) return;
+			}
 		} else {
 			// その投稿のユーザーをフォローしていなかったら弾く
-			if (!isMe && !(await this.cacheService.getUserRelation(userId, note.userId)).isFollowing) return;
+			if (!isMe
+				&& !(note.visibility === 'specified' && (note.visibleUserIds ?? []).includes(userId))
+				&& !(await this.cacheService.getUserRelation(userId, note.userId)).isFollowing
+			) return;
 		}
 
 		const preparedNote = await this.prepareNote(note);

@@ -575,6 +575,15 @@ export class ClientServerService {
 					}),
 				});
 			} else {
+				const parsed = Acct.parse(request.params.user);
+				const handleLower = parsed.username.toLowerCase();
+				if (user == null && (parsed.host == null || this.utilityService.isSelfHost(parsed.host)) && handleLower.startsWith('ch_')) {
+					const channel = await this.channelsRepository.findOneBy({ handleLower, federationEnabled: true });
+					if (channel != null) {
+						reply.redirect(`/channels/${channel.id}`);
+						return;
+					}
+				}
 				// リモートユーザーなので
 				// モデレータがAPI経由で参照可能にするために404にはしない
 				return await renderBase(reply);

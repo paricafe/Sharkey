@@ -42,9 +42,10 @@ export class LatestNoteService {
 	}
 
 	async handleCreatedNote(note: MinimalNote): Promise<void> {
-		// Ignore DMs.
+		// Ignore DMs and non-public (quiet) channel notes.
 		// Followers-only posts are *included*, as this table is used to back the "following" feed.
 		if (note.visibility === 'specified') return;
+		if (note.channelId != null && note.visibility !== 'public') return;
 
 		// Ignore pure renotes
 		if (isPureRenote(note)) return;
@@ -66,8 +67,9 @@ export class LatestNoteService {
 	}
 
 	async handleDeletedNote(note: MinimalNote): Promise<void> {
-		// If it's a DM, then it can't possibly be the latest note so we can safely skip this.
+		// If it's a DM or non-public (quiet) channel note, then it can't possibly be the latest note so we can safely skip this.
 		if (note.visibility === 'specified') return;
+		if (note.channelId != null && note.visibility !== 'public') return;
 
 		// If it's a pure renote, then it can't possibly be the latest note so we can safely skip this.
 		if (isPureRenote(note)) return;
@@ -99,6 +101,7 @@ export class LatestNoteService {
 			.orderBy({ id: 'DESC' });
 
 		this.queryService.andIsNotRenote(query, 'note');
+		query.andWhere('(note.channelId IS NULL OR note.visibility = \'public\')');
 
 		const nextLatest = await query.getOne();
 		if (!nextLatest) return;

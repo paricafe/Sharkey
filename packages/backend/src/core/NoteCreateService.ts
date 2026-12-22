@@ -5,9 +5,9 @@
 
 import { setImmediate } from 'node:timers/promises';
 import * as mfm from 'mfm-js';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import * as Redis from 'ioredis';
-import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { extractCustomEmojisFromMfm } from '@/misc/extract-custom-emojis-from-mfm.js';
 import { extractHashtags } from '@/misc/extract-hashtags.js';
 import type { IMentionedRemoteUsers } from '@/models/Note.js';
@@ -59,6 +59,11 @@ import { TimeService } from '@/global/TimeService.js';
 import { MfmService } from '@/core/MfmService.js';
 import { NoteVisibilityService } from '@/core/NoteVisibilityService.js';
 import { CollapsedQueueService } from '@/core/CollapsedQueueService.js';
+import {
+	CHANNEL_FEDERATION_BLOCKED_ERROR_ID,
+	CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID,
+	ChannelFederationService,
+} from '@/core/ChannelFederationService.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention';
@@ -140,6 +145,7 @@ type Option = {
 	visibility?: string;
 	visibleUsers?: MinimumUser[] | null;
 	channel?: MiChannel | null;
+	skipReplyChannelInheritance?: boolean;
 	apMentions?: MinimumUser[] | null;
 	apHashtags?: string[] | null;
 	apEmojis?: string[] | null;
@@ -228,6 +234,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private readonly noteVisibilityService: NoteVisibilityService,
 		private readonly collapsedQueueService: CollapsedQueueService,
 		private readonly mfmService: MfmService,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 	}
 
@@ -239,30 +247,41 @@ export class NoteCreateService implements OnApplicationShutdown {
 		isBot: MiUser['isBot'];
 		noindex: MiUser['noindex'];
 	}, data: Option, silent = false): Promise<MiNote> {
-		// チャンネル外にリプライしたら対象のスコープに合わせる
-		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
-		if (data.reply && data.channel && data.reply.channelId !== data.channel.id) {
-			if (data.reply.channelId) {
+		if (
+			!data.skipReplyChannelInheritance
+			&& data.reply
+			&& (data.reply.visibility === 'public' || data.reply.visibility === 'home')
+		) {
+			if (data.channel && data.reply.channelId !== data.channel.id) {
+				data.channel = data.reply.channelId
+					? await this.channelsRepository.findOneBy({ id: data.reply.channelId })
+					: null;
+			} else if (data.channel == null && data.reply.channelId) {
 				data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
-			} else {
-				data.channel = null;
 			}
-		}
-
-		// チャンネル内にリプライしたら対象のスコープに合わせる
-		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
-		if (data.reply && (data.channel == null) && data.reply.channelId) {
-			data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
 		}
 
 		if (data.createdAt == null) data.createdAt = this.timeService.date;
 		if (data.visibility == null) data.visibility = 'public';
 		if (data.localOnly == null) data.localOnly = false;
-		if (data.channel != null) data.visibility = 'public';
-		if (data.channel != null) data.visibleUsers = [];
-		if (data.channel != null) data.localOnly = true;
+		if (data.channel != null) {
+			if (user.host == null && this.channelFederationService && await this.channelFederationService.isBlocked(data.channel.id, user)) {
+				throw new IdentifiableError(CHANNEL_FEDERATION_BLOCKED_ERROR_ID, 'You are blocked from posting in this channel');
+			}
+			if (data.visibility !== 'public' && data.visibility !== 'home') {
+				throw new IdentifiableError(CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID, 'Only public and home visibility are allowed in channels');
+			}
+			if (!data.channel.broadcastToPublicTimeline && data.visibility === 'public') {
+				data.visibility = 'home';
+			}
+			data.visibleUsers = [];
+			const canFederateChannel = this.channelFederationService?.isChannelFederatable(data.channel) ?? false;
+			if (!canFederateChannel && user.host == null) {
+				data.localOnly = true;
+			}
+		}
 
-		if (data.visibility === 'public' && data.channel == null) {
+		if (data.visibility === 'public') {
 			const sensitiveWords = this.meta.sensitiveWords;
 			const sensitiveWordsTarget = data.cw ?? data.text ?? '';
 			if (sensitiveWords.length > 0 && this.utilityService.isKeyWordIncluded([sensitiveWordsTarget, ...extractUrlsForKeyWordCheck(sensitiveWordsTarget)].join('\n'), sensitiveWords)) {
@@ -304,8 +323,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 					}
 					break;
 				case 'followers':
-					// 他人のfollowers noteはreject
-					if (data.renote.userId !== user.id) {
+					// 他人のfollowers note or チャンネル内はreject
+					if (data.renote.userId !== user.id || data.channel != null) {
 						throw new IdentifiableError('be9529e9-fe72-4de0-ae43-0b363c4938af', 'Renote target is not public or home');
 					}
 
@@ -340,6 +359,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 			if (isPureRenote(data.reply)) {
 				throw new IdentifiableError('3ac74a84-8fd5-4bb0-870f-01804f82ce15', 'Cannot reply to a pure renote (boost)');
 			}
+			if (data.channel != null && (data.reply.visibility === 'followers' || data.reply.visibility === 'specified')) {
+				throw new IdentifiableError(CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID, 'Only public and home visibility are allowed in channels');
+			}
 
 			if (data.reply.userId !== user.id) {
 				// Check local-only
@@ -369,12 +391,12 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 
 		// ローカルのみをRenoteしたらローカルのみにする
-		if (data.renote && data.renote.localOnly && data.channel == null) {
+		if (data.renote && data.renote.localOnly) {
 			data.localOnly = true;
 		}
 
 		// ローカルのみにリプライしたらローカルのみにする
-		if (data.reply && data.reply.localOnly && data.channel == null) {
+		if (data.reply && data.reply.localOnly) {
 			data.localOnly = true;
 		}
 
@@ -657,8 +679,22 @@ export class NoteCreateService implements OnApplicationShutdown {
 		if (data.reply == null) {
 			{
 				if (note.visibility !== 'specified') {
+					let channelFollowerIds: Set<string> | null = null;
+					if (note.channelId != null && note.visibility !== 'public') {
+						const followerIds = followings.map(f => f.followerId);
+						if (followerIds.length > 0) {
+							const rows = await this.channelFollowingsRepository.find({
+								where: { followeeId: note.channelId, followerId: In(followerIds) },
+								select: { followerId: true },
+							});
+							channelFollowerIds = new Set(rows.map(r => r.followerId));
+						} else {
+							channelFollowerIds = new Set();
+						}
+					}
 					const isBoost = isPureRenote(data);
 					for (const following of followings) {
+						if (channelFollowerIds != null && !channelFollowerIds.has(following.followerId)) continue;
 						const isMuted = isBoost
 							? following.followerRelation?.isMutingRenotes
 							: following.followerRelation?.isMuting;
@@ -811,7 +847,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 					}
 
 					// フォロワーに配送
-					if (['public', 'home', 'followers'].includes(note.visibility)) {
+					if (['public', 'home', 'followers'].includes(note.visibility) && (note.channelId == null || note.visibility === 'public')) {
 						dm.addFollowersRecipe();
 					}
 
@@ -822,10 +858,17 @@ export class NoteCreateService implements OnApplicationShutdown {
 					}
 				}
 			}
+
+			if (!data.localOnly && note.channelId != null && this.channelFederationService) {
+				const noteChannel = data.channel ?? await this.channelsRepository.findOneBy({ id: note.channelId });
+				if (noteChannel && this.channelFederationService.isChannelFederatable(noteChannel)) {
+					await this.channelFederationService.announceNoteToFollowers(noteChannel, note, user);
+				}
+			}
 			//#endregion
 		}
 
-		if (data.channel) {
+		if (data.channel && (note.visibility === 'public' || note.visibility === 'home')) {
 			// この処理が行われるのはノート作成後なので、ノートが一つしかなかったら最初の投稿だと判断できる
 			// TODO: とはいえノートを削除して何回も投稿すればその分だけインクリメントされる雑さもあるのでどうにかしたい
 			const userNotesInChannel = await this.notesRepository.countBy({
@@ -873,7 +916,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			const policies = await this.roleService.getUserPolicies(user);
 			if (policies.canTrend) {
 				if (renote.channelId != null) {
-					if (renote.replyId == null) {
+					if ((renote.visibility === 'public' || renote.visibility === 'home') && renote.replyId == null) {
 						await this.featuredService.updateInChannelNotesRanking(renote.channelId, renote, 5);
 					}
 				} else {
@@ -959,23 +1002,61 @@ export class NoteCreateService implements OnApplicationShutdown {
 		const r = this.redisForTimelines.pipeline();
 
 		if (note.channelId) {
+			const userTlMax = note.userHost == null
+				? this.meta.perLocalUserUserTimelineCacheMax
+				: this.meta.perRemoteUserUserTimelineCacheMax;
 			await this.fanoutTimelineService.push(`channelTimeline:${note.channelId}`, note.id, this.config.perChannelMaxNoteCacheCount, r);
+			await this.fanoutTimelineService.push(`userTimelineWithChannel:${user.id}`, note.id, userTlMax, r);
 
-			await this.fanoutTimelineService.push(`userTimelineWithChannel:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+			const broadcastPublic = note.visibility === 'public';
+			const [channelFollowings, authorFollowings] = await Promise.all([
+				this.channelFollowingsRepository.createQueryBuilder('cf')
+					.innerJoin('user', 'u', 'u.id = cf."followerId"')
+					.select('cf."followerId"', 'followerId')
+					.where('cf."followeeId" = :channelId', { channelId: note.channelId })
+					.andWhere('u.host IS NULL')
+					.getRawMany<{ followerId: string }>(),
+				broadcastPublic
+					? this.followingsRepository.find({
+						where: {
+							followeeId: user.id,
+							followerHost: IsNull(),
+							isFollowerHibernated: false,
+						},
+						select: {
+							followerId: true,
+							withReplies: true,
+						},
+					})
+					: Promise.resolve([]),
+			]);
 
-			const channelFollowings = await this.channelFollowingsRepository.find({
-				where: {
-					followeeId: note.channelId,
-				},
-				select: {
-					followerId: true,
-				},
-			});
+			const targetHomeIds = new Set<string>(channelFollowings.map(cf => cf.followerId));
+			if (broadcastPublic) {
+				if (note.userHost == null) targetHomeIds.add(user.id);
+				for (const f of authorFollowings) {
+					if (isReply(note, f.followerId) && !f.withReplies) continue;
+					targetHomeIds.add(f.followerId);
+				}
+				if (note.userHost == null) {
+					if (isReply(note)) {
+						await this.fanoutTimelineService.push('localTimelineWithReplies', note.id, 300, r);
+						if (note.replyUserHost == null) {
+							await this.fanoutTimelineService.push(`localTimelineWithReplyTo:${note.replyUserId}`, note.id, 300 / 10, r);
+						}
+					} else {
+						await this.fanoutTimelineService.push('localTimeline', note.id, 1000, r);
+						if (note.fileIds.length > 0) {
+							await this.fanoutTimelineService.push('localTimelineWithFiles', note.id, 500, r);
+						}
+					}
+				}
+			}
 
-			for (const channelFollowing of channelFollowings) {
-				await this.fanoutTimelineService.push(`homeTimeline:${channelFollowing.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax, r);
+			for (const uid of targetHomeIds) {
+				await this.fanoutTimelineService.push(`homeTimeline:${uid}`, note.id, this.meta.perUserHomeTimelineCacheMax, r);
 				if (note.fileIds.length > 0) {
-					await this.fanoutTimelineService.push(`homeTimelineWithFiles:${channelFollowing.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
+					await this.fanoutTimelineService.push(`homeTimelineWithFiles:${uid}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
 				}
 			}
 		} else {

@@ -19,6 +19,7 @@ import { MiClientTelemetryHistogramHourly } from '@/models/ClientTelemetry.js';
 import { MiClientTelemetryCounterHourly } from '@/models/ClientTelemetry.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiChannel } from '@/models/Channel.js';
+import { MiChannelBlock } from '@/models/ChannelBlock.js';
 import { MiChannelFavorite } from '@/models/ChannelFavorite.js';
 import { MiChannelFollowing } from '@/models/ChannelFollowing.js';
 import { MiChatApproval } from '@/models/ChatApproval.js';
@@ -216,6 +217,7 @@ export {
 	MiWebhook,
 	MiSystemWebhook,
 	MiChannel,
+	MiChannelBlock,
 	MiRetentionAggregation,
 	MiRole,
 	MiRoleAssignment,
@@ -302,6 +304,7 @@ export type UserSecurityKeysRepository = Repository<MiUserSecurityKey> & MiRepos
 export type WebhooksRepository = Repository<MiWebhook> & MiRepository<MiWebhook>;
 export type SystemWebhooksRepository = Repository<MiSystemWebhook> & MiRepository<MiWebhook>;
 export type ChannelsRepository = Repository<MiChannel> & MiRepository<MiChannel>;
+export type ChannelBlocksRepository = Repository<MiChannelBlock> & MiRepository<MiChannelBlock>;
 export type RetentionAggregationsRepository = Repository<MiRetentionAggregation> & MiRepository<MiRetentionAggregation>;
 export type RolesRepository = Repository<MiRole> & MiRepository<MiRole>;
 export type RoleAssignmentsRepository = Repository<MiRoleAssignment> & MiRepository<MiRoleAssignment>;

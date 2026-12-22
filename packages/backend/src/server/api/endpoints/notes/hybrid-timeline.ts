@@ -18,6 +18,7 @@ import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { UserService } from '@/core/UserService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { CacheService } from '@/core/CacheService.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -93,6 +94,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private queryService: QueryService,
 		private userFollowingService: UserFollowingService,
 		private fanoutTimelineEndpointService: FanoutTimelineEndpointService,
+		private readonly cacheService: CacheService,
 		private readonly userService: UserService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
@@ -143,6 +145,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				];
 			}
 
+			const followingChannels = await this.cacheService.userFollowingChannelsCache.fetch(me.id);
 			const redisTimeline = await this.fanoutTimelineEndpointService.timeline({
 				untilId,
 				sinceId,
@@ -153,6 +156,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				useDbFallback: this.serverSettings.enableFanoutTimelineDbFallback,
 				excludePureRenotes: !ps.withRenotes,
 				excludeBots: !ps.withBots,
+				noteFilter: (note) => note.channelId == null || followingChannels.has(note.channelId) || note.visibility === 'public',
 				dbFallback: async (untilId, sinceId, limit) => await this.getFromDb({
 					untilId,
 					sinceId,
@@ -178,23 +182,26 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		withRenotes: boolean,
 	}, me: MiLocalUser) {
 		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
-			// by a user I follow OR a public local post OR my own post
+			// by a user I follow OR a public local post OR my own post OR a channel I follow
 			.andWhere(new Brackets(qb => this.queryService
 				.orFollowingUser(qb, ':meId', 'note.userId')
 				.orWhere(new Brackets(qbb => qbb
 					.andWhere('note.visibility = \'public\'')
 					.andWhere('note.userHost IS NULL')))
-				.orWhere(':meId = note.userId')))
-			// in a channel I follow OR not in a channel
+				.orWhere(':meId = note.userId')
+				.orWhere(new Brackets(qbb => this.queryService.orFollowingChannel(qbb, ':meId', 'note.channelId')))))
+			// in a channel I follow OR not in a channel OR public broadcast channel post
 			.andWhere(new Brackets(qb => this.queryService
 				.orFollowingChannel(qb, ':meId', 'note.channelId')
-				.orWhere('note.channelId IS NULL')))
+				.orWhere('note.channelId IS NULL')
+				.orWhere('note.visibility = \'public\'')))
 			.setParameters({ meId: me.id })
 			.innerJoinAndSelect('note.user', 'user')
 			.leftJoinAndSelect('note.reply', 'reply')
 			.leftJoinAndSelect('note.renote', 'renote')
 			.leftJoinAndSelect('reply.user', 'replyUser')
 			.leftJoinAndSelect('renote.user', 'renoteUser')
+			.leftJoinAndSelect('note.channel', 'channel')
 			.limit(ps.limit);
 
 		if (!ps.withReplies) {

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { In } from 'typeorm';
 import * as Bull from 'bullmq';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { ReactionService } from '@/core/ReactionService.js';
 import { RelayService } from '@/core/RelayService.js';
 import { NotePiningService } from '@/core/NotePiningService.js';
@@ -24,7 +25,7 @@ import { UtilityService } from '@/core/UtilityService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { QueueService } from '@/core/QueueService.js';
-import type { UsersRepository, NotesRepository, FollowingsRepository, AbuseUserReportsRepository, FollowRequestsRepository, MiMeta } from '@/models/_.js';
+import type { ChannelsRepository, UsersRepository, NotesRepository, FollowingsRepository, AbuseUserReportsRepository, FollowRequestsRepository, MiMeta } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import { AbuseReportService } from '@/core/AbuseReportService.js';
@@ -97,6 +98,10 @@ export class ApInboxService {
 		private readonly noteVisibilityService: NoteVisibilityService,
 		private readonly deleteAccountService: DeleteAccountService,
 		private readonly timeService: TimeService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}
@@ -204,6 +209,10 @@ export class ApInboxService {
 		const followee = await this.apDbResolverService.getUserFromApId(activity.object);
 
 		if (followee == null) {
+			const channelId = this.channelFederationService?.parseLocalChannelIdFromUri(activity.object);
+			if (channelId && this.channelFederationService) {
+				return await this.channelFederationService.handleRemoteFollow(actor, channelId, activity);
+			}
 			return 'skip: followee not found';
 		}
 
@@ -513,7 +522,15 @@ export class ApInboxService {
 
 		try {
 			const exist = await this.apNoteService.fetchNote(note);
-			if (exist) return 'skip: note exists';
+			if (exist) {
+				if (!silent && exist.channelId && !exist.localOnly && this.channelsRepository && this.channelFederationService) {
+					const ch = await this.channelsRepository.findOneBy({ id: exist.channelId });
+					if (ch && this.channelFederationService.isChannelFederatable(ch)) {
+						void this.channelFederationService.announceNoteToFollowers(ch, exist, actor).catch(() => {});
+					}
+				}
+				return 'skip: note exists';
+			}
 
 			await this.apNoteService.createNote(note, actor, resolver, silent);
 			return 'ok';
@@ -780,6 +797,10 @@ export class ApInboxService {
 	private async undoFollow(actor: MiRemoteUser, activity: IFollow): Promise<string> {
 		const followee = await this.apDbResolverService.getUserFromApId(activity.object);
 		if (followee == null) {
+			const channelId = this.channelFederationService?.parseLocalChannelIdFromUri(activity.object);
+			if (channelId && this.channelFederationService) {
+				return await this.channelFederationService.handleRemoteUndoFollow(actor, channelId);
+			}
 			return 'skip: followee not found';
 		}
 

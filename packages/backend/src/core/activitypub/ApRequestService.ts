@@ -4,11 +4,12 @@
  */
 
 import * as crypto from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { load as cheerio } from 'cheerio/slim';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
-import type { MiUser } from '@/models/User.js';
+import type { ChannelsRepository } from '@/models/_.js';
+import type { ThinUser } from '@/queue/types.js';
 import { UserKeypairService } from '@/core/UserKeypairService.js';
 import { ApUtilityService } from '@/core/activitypub/ApUtilityService.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
@@ -152,22 +153,39 @@ export class ApRequestService {
 		private loggerService: LoggerService,
 		private readonly apUtilityService: ApUtilityService,
 		private readonly timeService: TimeService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
 	) {
 		// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
 		this.logger = this.loggerService?.getLogger('ap-request'); // なぜか TypeError: Cannot read properties of undefined (reading 'getLogger') と言われる
 	}
 
+	private async getKey(user: ThinUser): Promise<PrivateKey> {
+		if (user.actorType === 'channel') {
+			if (!this.channelsRepository) throw new Error('channelsRepository not available');
+			const channel = await this.channelsRepository.findOneOrFail({
+				where: { id: user.id },
+				select: { id: true, privateKeyPem: true },
+			});
+			if (!channel.privateKeyPem) throw new Error(`Channel ${channel.id} has no privateKeyPem`);
+			return {
+				privateKeyPem: channel.privateKeyPem,
+				keyId: `${this.config.url}/channels/${channel.id}#main-key`,
+			};
+		}
+		const keypair = await this.userKeypairService.getUserKeypair(user.id);
+		return {
+			privateKeyPem: keypair.privateKey,
+			keyId: `${this.config.url}/users/${user.id}#main-key`,
+		};
+	}
+
 	@bindThis
-	public async signedPost(user: { id: MiUser['id'] }, url: string, object: unknown, digest?: string): Promise<void> {
+	public async signedPost(user: ThinUser, url: string, object: unknown, digest?: string): Promise<void> {
 		const body = typeof object === 'string' ? object : JSON.stringify(object);
 
-		const keypair = await this.userKeypairService.getUserKeypair(user.id);
-
 		const req = ApRequestCreator.createSignedPost({
-			key: {
-				privateKeyPem: keypair.privateKey,
-				keyId: `${this.config.url}/users/${user.id}#main-key`,
-			},
+			key: await this.getKey(user),
 			url,
 			body,
 			digest,
@@ -191,16 +209,13 @@ export class ApRequestService {
 	 * @param followAlternate Whether to resolve HTML responses to their referenced canonical AP endpoint. (default: true)
 	 */
 	@bindThis
-	public async signedGet(url: string, user: { id: MiUser['id'] }, allowAnonymous = false, followAlternate?: boolean): Promise<IObjectWithId> {
+	public async signedGet(url: string, user: ThinUser, allowAnonymous = false, followAlternate?: boolean): Promise<IObjectWithId> {
 		const _followAlternate = followAlternate ?? true;
-		const keypair = await this.userKeypairService.getUserKeypair(user.id);
+		const signingKey = await this.getKey(user);
 
 		const actuallyGet = async (thisUrl, maxTries) => {
 			const req = ApRequestCreator.createSignedGet({
-				key: {
-					privateKeyPem: keypair.privateKey,
-					keyId: `${this.config.url}/users/${user.id}#main-key`,
-				},
+				key: signingKey,
 				url: thisUrl,
 				additionalHeaders: {
 				},

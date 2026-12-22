@@ -372,10 +372,9 @@ export class QueueService implements OnModuleInit, OnApplicationBootstrap {
 		const contentBody = JSON.stringify(content);
 		const digest = ApRequestCreator.createDigest(contentBody);
 
+		const actor: ThinUser = user.actorType ? { id: user.id, actorType: user.actorType } : { id: user.id };
 		const data: DeliverJobData = {
-			user: {
-				id: user.id,
-			},
+			user: actor,
 			content: contentBody,
 			digest,
 			to,
@@ -426,12 +425,11 @@ export class QueueService implements OnModuleInit, OnApplicationBootstrap {
 			},
 		};
 
+		const actor: ThinUser = user.actorType ? { id: user.id, actorType: user.actorType } : { id: user.id };
 		await this.addBulk('deliver', Array.from(inboxes.entries(), d => ({
 			name: d[0].replace('https://', '').replace('/inbox', ''),
 			data: {
-				user: {
-					id: user.id,
-				},
+				user: actor,
 				content: contentBody,
 				digest,
 				to: d[0],

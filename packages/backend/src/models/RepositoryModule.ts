@@ -22,6 +22,7 @@ import {
 	MiClientTelemetryCounterHourly,
 	MiBubbleGameRecord,
 	MiChannel,
+	MiChannelBlock,
 	MiChannelFavorite,
 	MiChannelFollowing,
 	MiClip,
@@ -442,6 +443,12 @@ const $channelsRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $channelBlocksRepository: Provider = {
+	provide: DI.channelBlocksRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiChannelBlock).extend(miRepository as MiRepository<MiChannelBlock>),
+	inject: [DI.db],
+};
+
 const $channelFollowingsRepository: Provider = {
 	provide: DI.channelFollowingsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiChannelFollowing).extend(miRepository as MiRepository<MiChannelFollowing>),
@@ -652,6 +659,7 @@ export const repositoryProviders: Provider[] = [
 		$promoReadsRepository,
 		$relaysRepository,
 		$channelsRepository,
+		$channelBlocksRepository,
 		$channelFollowingsRepository,
 		$channelFavoritesRepository,
 		$registryItemsRepository,

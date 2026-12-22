@@ -74,6 +74,7 @@ import { MiUserSecurityKey } from '@/models/UserSecurityKey.js';
 import { MiWebhook } from '@/models/Webhook.js';
 import { MiSystemWebhook } from '@/models/SystemWebhook.js';
 import { MiChannel } from '@/models/Channel.js';
+import { MiChannelBlock } from '@/models/ChannelBlock.js';
 import { MiRetentionAggregation } from '@/models/RetentionAggregation.js';
 import { MiRole } from '@/models/Role.js';
 import { MiRoleAssignment } from '@/models/RoleAssignment.js';
@@ -280,6 +281,7 @@ export const entities = [
 	MiPromoRead,
 	MiRelay,
 	MiChannel,
+	MiChannelBlock,
 	MiChannelFollowing,
 	MiChannelFavorite,
 	MiRegistryItem,

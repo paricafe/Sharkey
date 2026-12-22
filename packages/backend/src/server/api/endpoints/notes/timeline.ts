@@ -15,6 +15,7 @@ import { IdService } from '@/core/IdService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { MiLocalUser } from '@/models/User.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
+import { CacheService } from '@/core/CacheService.js';
 import { UserService } from '@/core/UserService.js';
 
 export const meta = {
@@ -74,6 +75,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private fanoutTimelineEndpointService: FanoutTimelineEndpointService,
 		private userFollowingService: UserFollowingService,
 		private queryService: QueryService,
+		private readonly cacheService: CacheService,
 		private readonly userService: UserService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
@@ -94,6 +96,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				return await this.noteEntityService.packMany(timeline, me);
 			}
 
+			const followingChannels = await this.cacheService.userFollowingChannelsCache.fetch(me.id);
 			const timeline = this.fanoutTimelineEndpointService.timeline({
 				untilId,
 				sinceId,
@@ -103,6 +106,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				useDbFallback: this.serverSettings.enableFanoutTimelineDbFallback,
 				redisTimelines: ps.withFiles ? [`homeTimelineWithFiles:${me.id}`] : [`homeTimeline:${me.id}`],
 				excludePureRenotes: !ps.withRenotes,
+				noteFilter: (note) => note.channelId == null || followingChannels.has(note.channelId) || note.visibility === 'public',
 				dbFallback: async (untilId, sinceId, limit) => await this.getFromDb({
 					untilId,
 					sinceId,
@@ -120,13 +124,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	private async getFromDb(ps: { untilId: string | null; sinceId: string | null; limit: number; withFiles: boolean; withRenotes: boolean; withBots: boolean; }, me: MiLocalUser) {
 		//#region Construct query
 		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
-			// in a channel I follow OR my own post OR by a user I follow
+			// in a channel I follow OR (my own post / followed user's post when non-channel or public channel broadcast)
 			.andWhere(new Brackets(qb => this.queryService
 				.orFollowingChannel(qb, ':meId', 'note.channelId')
-				.orWhere(':meId = note.userId')
+				.orWhere(new Brackets(qb2 => qb2
+					.where(':meId = note.userId')
+					.andWhere('(note.channelId IS NULL OR note.visibility = \'public\')')))
 				.orWhere(new Brackets(qb2 => this.queryService
 					.andFollowingUser(qb2, ':meId', 'note.userId')
-					.andWhere('note.channelId IS NULL'))),
+					.andWhere('(note.channelId IS NULL OR note.visibility = \'public\')'))),
 			))
 			.setParameters({ meId: me.id })
 			.innerJoinAndSelect('note.user', 'user')
@@ -134,6 +140,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			.leftJoinAndSelect('note.renote', 'renote')
 			.leftJoinAndSelect('reply.user', 'replyUser')
 			.leftJoinAndSelect('renote.user', 'renoteUser')
+			.leftJoinAndSelect('note.channel', 'channel')
 			.limit(ps.limit);
 
 		this.queryService.generateExcludedRepliesQueryForNotes(query, me);

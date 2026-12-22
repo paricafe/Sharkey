@@ -150,6 +150,14 @@ export class FeaturedService {
 	}
 
 	@bindThis
+	public async removeInChannelNoteFromRanking(channelId: MiNote['channelId'], noteId: MiNote['id']): Promise<void> {
+		if (!channelId) return;
+		const redisPipeline = this.redisClient.pipeline();
+		this.removeFromRanking(redisPipeline, `featuredInChannelNotesRanking:${channelId}`, GLOBAL_NOTES_RANKING_WINDOW, noteId);
+		await redisPipeline.exec();
+	}
+
+	@bindThis
 	public async removeHashtagsFromRanking(hashtags: string[]): Promise<void> {
 		if (hashtags.length < 1) {
 			return;

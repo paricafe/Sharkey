@@ -15,6 +15,10 @@ import type { Config } from '@/config.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
+import {
+	CHANNEL_FEDERATION_BLOCKED_ERROR_ID,
+	CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID,
+} from '@/core/ChannelFederationService.js';
 import { DI } from '@/di-symbols.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
@@ -151,6 +155,12 @@ export const meta = {
 			message: 'You do not have permission to create quote posts.',
 			code: 'QUOTE_DISABLED_FOR_USER',
 			id: '1c0ea108-d1e3-4e8e-aa3f-4d2487626153',
+		},
+
+		invalidChannelVisibility: {
+			message: 'Only public and home visibility are allowed in channels.',
+			code: 'INVALID_CHANNEL_VISIBILITY',
+			id: CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID,
 		},
 	},
 } as const;
@@ -392,8 +402,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						throw new ApiError(meta.errors.quoteDisabledForUser);
 					} else if (e.id === 'fd4cc33e-2a37-48dd-99cc-9b806eb2031a') {
 						throw new ApiError(meta.errors.cannotReRenote);
-					} else if (e.id === 'b6352a84-e5cd-4b05-a26c-63437a6b98ba') {
+					} else if (e.id === 'b6352a84-e5cd-4b05-a26c-63437a6b98ba' || e.id === CHANNEL_FEDERATION_BLOCKED_ERROR_ID) {
 						throw new ApiError(meta.errors.youHaveBeenBlocked);
+					} else if (e.id === CHANNEL_VISIBILITY_NOT_ALLOWED_ERROR_ID) {
+						throw new ApiError(meta.errors.invalidChannelVisibility);
 					} else if (e.id === 'be9529e9-fe72-4de0-ae43-0b363c4938af') {
 						throw new ApiError(meta.errors.cannotRenoteDueToVisibility);
 					} else if (e.id === '3ac74a84-8fd5-4bb0-870f-01804f82ce15') {

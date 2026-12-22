@@ -424,6 +424,7 @@ export type UserWebhookDeliverJobData<T extends WebhookEventTypes = WebhookEvent
 
 export type ThinUser = {
 	id: MiUser['id'];
+	actorType?: 'user' | 'channel';
 };
 
 export type ScheduleNotePostJobData = {

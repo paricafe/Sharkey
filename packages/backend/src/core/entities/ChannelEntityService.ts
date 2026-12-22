@@ -4,8 +4,9 @@
  */
 
 import { In } from 'typeorm';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
+import type { Config } from '@/config.js';
 import type { ChannelFavoritesRepository, ChannelFollowingsRepository, ChannelsRepository, DriveFilesRepository, NotesRepository, MiDriveFile } from '@/models/_.js';
 import type { Packed } from '@/misc/json-schema.js';
 import type { MiUser } from '@/models/User.js';
@@ -36,6 +37,8 @@ export class ChannelEntityService {
 		private noteEntityService: NoteEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		@Optional() @Inject(DI.config)
+		private config?: Config,
 	) {
 	}
 
@@ -49,7 +52,7 @@ export class ChannelEntityService {
 		const toFetch: string[] = [];
 
 		for (const src of sources) {
-			if (typeof(src) === 'string') {
+			if (typeof src === 'string') {
 				toFetch.push(src);
 			} else {
 				channels.push(src);
@@ -72,52 +75,60 @@ export class ChannelEntityService {
 		const followingIds = new Set<string>();
 		const favoritedIds = new Set<string>();
 		const packedPinnedNotes = new Map<string, Packed<'Note'>>();
-		const bannerFiles = new Map<string, MiDriveFile>();
+		const mediaFiles = new Map<string, MiDriveFile>();
 
-		if (meId) {
-			const followings = await this.channelFollowingsRepository.find({
-				where: { followerId: meId, followeeId: In(channelIds) },
-				select: { followeeId: true },
-			});
-			for (const { followeeId } of followings) {
-				followingIds.add(followeeId);
+		const allFileIds = new Set(
+			channels.flatMap(c => [c.bannerId, c.avatarId]).filter((id): id is string => id != null),
+		).values().toArray();
+		if (allFileIds.length > 0) {
+			const files = await this.driveFilesRepository.findBy({ id: In(allFileIds) });
+			for (const file of files) {
+				mediaFiles.set(file.id, file);
 			}
+		}
 
-			const favorites = await this.channelFavoritesRepository.find({
-				where: { userId: meId, channelId: In(channelIds) },
-				select: { channelId: true },
-			});
-			for (const { channelId } of favorites) {
-				favoritedIds.add(channelId);
-			}
-
+		if (detailed) {
 			const allPinnedNotes = new Set(channels.flatMap(c => c.pinnedNoteIds)).values().toArray();
 			if (allPinnedNotes.length > 0) {
-				const notes = await this.notesRepository.findBy({ id: In(allPinnedNotes ) });
+				const notes = await this.notesRepository.findBy({ id: In(allPinnedNotes) });
 				const packedNotes = await this.noteEntityService.packMany(notes, me);
 				for (const note of packedNotes) {
-					packedPinnedNotes.set(note.id, note);
-				}
-			}
-
-			const allBanners = new Set(channels.map(c => c.bannerId).filter(id => id != null)).values().toArray();
-			if (allBanners.length > 0) {
-				const banners = await this.driveFilesRepository.findBy({ id: In(allBanners) });
-				for (const banner of banners) {
-					bannerFiles.set(banner.id, banner);
+					if (!note.isHidden) {
+						packedPinnedNotes.set(note.id, note);
+					}
 				}
 			}
 		}
 
+		if (meId) {
+			const [followings, favorites] = await Promise.all([
+				this.channelFollowingsRepository.find({
+					where: { followerId: meId, followeeId: In(channelIds) },
+					select: { followeeId: true },
+				}),
+				this.channelFavoritesRepository.find({
+					where: { userId: meId, channelId: In(channelIds) },
+					select: { channelId: true },
+				}),
+			]);
+			for (const { followeeId } of followings) {
+				followingIds.add(followeeId);
+			}
+			for (const { channelId } of favorites) {
+				favoritedIds.add(channelId);
+			}
+		}
+
 		return channels.map(channel => {
-			const banner = channel.bannerId ? bannerFiles.get(channel.bannerId) : undefined;
+			const banner = channel.bannerId ? mediaFiles.get(channel.bannerId) : undefined;
+			const avatar = channel.avatarId ? mediaFiles.get(channel.avatarId) : undefined;
 			const isFollowing = followingIds.has(channel.id);
 			const isFavorited = favoritedIds.has(channel.id);
-			const hasUnreadNote = false; // Not implemented
+			const hasUnreadNote = false;
 			const pinnedNotes = channel.pinnedNoteIds
 				.map(noteId => packedPinnedNotes.get(noteId))
 				.filter(note => note != null);
-			return this.packInternal(channel, me, detailed ?? false, banner, isFollowing, isFavorited, hasUnreadNote, pinnedNotes);
+			return this.packInternal(channel, me, detailed ?? false, banner, avatar, isFollowing, isFavorited, hasUnreadNote, pinnedNotes);
 		});
 	}
 
@@ -130,7 +141,10 @@ export class ChannelEntityService {
 		const channel = typeof src === 'object' ? src : await this.channelsRepository.findOneByOrFail({ id: src });
 		const meId = me ? me.id : null;
 
-		const banner = channel.bannerId ? await this.driveFilesRepository.findOneBy({ id: channel.bannerId }) : null;
+		const [banner, avatar] = await Promise.all([
+			channel.bannerId ? this.driveFilesRepository.findOneBy({ id: channel.bannerId }) : null,
+			channel.avatarId ? this.driveFilesRepository.findOneBy({ id: channel.avatarId }) : null,
+		]);
 
 		const isFollowing = meId ? await this.channelFollowingsRepository.exists({
 			where: {
@@ -153,10 +167,10 @@ export class ChannelEntityService {
 						id: In(channel.pinnedNoteIds),
 					},
 				}), me)
-			)
+			).filter(n => !n.isHidden)
 			: undefined;
 
-		return this.packInternal(channel, me, detailed, banner, isFollowing, isFavorited, false, pinnedNotes);
+		return this.packInternal(channel, me, detailed, banner, avatar, isFollowing, isFavorited, false, pinnedNotes);
 	}
 
 	private packInternal(
@@ -164,6 +178,7 @@ export class ChannelEntityService {
 		me: { id: string } | null | undefined,
 		detailed: boolean | undefined,
 		banner: MiDriveFile | null | undefined,
+		avatar: MiDriveFile | null | undefined,
 		isFollowing: boolean | undefined,
 		isFavorited: boolean | undefined,
 		hasUnreadNote: boolean | undefined,
@@ -177,6 +192,9 @@ export class ChannelEntityService {
 			description: channel.description,
 			userId: channel.userId,
 			bannerUrl: banner ? this.driveFileEntityService.getPublicUrl(banner) : null,
+			bannerId: channel.bannerId ?? null,
+			avatarUrl: avatar ? this.driveFileEntityService.getPublicUrl(avatar) : null,
+			avatarId: channel.avatarId ?? null,
 			pinnedNoteIds: channel.pinnedNoteIds,
 			color: channel.color,
 			isArchived: channel.isArchived,
@@ -184,6 +202,13 @@ export class ChannelEntityService {
 			notesCount: channel.notesCount,
 			isSensitive: channel.isSensitive,
 			allowRenoteToExternal: channel.allowRenoteToExternal,
+			broadcastToPublicTimeline: channel.broadcastToPublicTimeline ?? false,
+			federationEnabled: channel.federationEnabled ?? false,
+			handle: channel.handle ?? null,
+			postPolicy: channel.postPolicy ?? 'followers',
+			federatedAddress: (channel.federationEnabled && channel.handle && this.config?.host)
+				? `@${channel.handle}@${this.config.host}`
+				: null,
 
 			...(me ? {
 				isFollowing,
@@ -197,4 +222,3 @@ export class ChannelEntityService {
 		};
 	}
 }
-

@@ -6,7 +6,7 @@
 import * as crypto from 'node:crypto';
 import { IncomingMessage } from 'node:http';
 import { format as formatURL } from 'node:url';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import fastifyAccepts from '@fastify/accepts';
 import httpSignature from '@peertube/http-signature';
 import { Brackets, In, IsNull, LessThan, Not } from 'typeorm';
@@ -14,7 +14,7 @@ import accepts from 'accepts';
 import vary from 'vary';
 import secureJson from 'secure-json-parse';
 import { DI } from '@/di-symbols.js';
-import type { FollowingsRepository, NotesRepository, EmojisRepository, NoteReactionsRepository, UserProfilesRepository, UserNotePiningsRepository, UsersRepository, FollowRequestsRepository, MiMeta, MiUserNotePining } from '@/models/_.js';
+import type { ChannelFollowingsRepository, ChannelsRepository, FollowingsRepository, NotesRepository, EmojisRepository, NoteReactionsRepository, UserProfilesRepository, UserNotePiningsRepository, UsersRepository, FollowRequestsRepository, MiMeta, MiUserNotePining } from '@/models/_.js';
 import * as url from '@/misc/prelude/url.js';
 import type { Config } from '@/config.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
@@ -25,6 +25,8 @@ import { isLocalUser } from '@/models/User.js';
 import { UserKeypairService } from '@/core/UserKeypairService.js';
 import type { MiUserPublickey } from '@/models/UserPublickey.js';
 import type { MiFollowing } from '@/models/Following.js';
+import type { MiChannelFollowing } from '@/models/ChannelFollowing.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { countIf } from '@/misc/prelude/array.js';
 import type { MiNote } from '@/models/Note.js';
 import { QueryService } from '@/core/QueryService.js';
@@ -93,6 +95,12 @@ export class ActivityPubServerService {
 		private readonly cacheService: CacheService,
 		private readonly customEmojiService: CustomEmojiService,
 		private readonly userEntityService: UserEntityService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+		@Optional() @Inject(DI.channelFollowingsRepository)
+		private channelFollowingsRepository?: ChannelFollowingsRepository,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 		this.logger = this.loggerService.getLogger('apserv', 'pink');
@@ -711,6 +719,7 @@ export class ActivityPubServerService {
 	private async getUserNotesFromDb(untilId: string | null, sinceId: string | null, limit: number, userId: MiUser['id']) {
 		return await this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), sinceId, untilId)
 			.andWhere('note.userId = :userId', { userId })
+			.andWhere('note.channelId IS NULL')
 			.andWhere(new Brackets(qb => {
 				qb
 					.where('note.visibility = \'public\'')
@@ -719,6 +728,124 @@ export class ActivityPubServerService {
 			.andWhere('note.localOnly = FALSE')
 			.limit(limit)
 			.getMany();
+	}
+
+	@bindThis
+	private async channelFollowers(
+		request: FastifyRequest<{ Params: { channel: string }; Querystring: { cursor?: string; page?: string } }>,
+		reply: FastifyReply,
+	) {
+		if (!this.channelFederationService?.isGloballyEnabled() || !this.channelsRepository || !this.channelFollowingsRepository) {
+			reply.code(403);
+			return;
+		}
+		const channel = await this.channelsRepository.findOneBy({ id: request.params.channel });
+		const { reject } = await this.checkAuthorizedFetch(request, reply, channel?.userId ?? undefined);
+		if (reject) return;
+		if (channel == null || !this.channelFederationService.isChannelFederatable(channel)) {
+			reply.code(404);
+			return;
+		}
+		const cursor = request.query.cursor;
+		if (cursor != null && typeof cursor !== 'string') {
+			reply.code(400);
+			return;
+		}
+
+		const partOf = `${this.config.url}/channels/${channel.id}/followers`;
+		const total = await this.channelFollowingsRepository.countBy({ followeeId: channel.id });
+		if (request.query.page !== 'true') {
+			this.setResponseType(request, reply);
+			return this.apRendererService.addContext(
+				this.apRendererService.renderOrderedCollection(partOf, total, `${partOf}?page=true`),
+			);
+		}
+
+		const limit = 20;
+		const where: FindOptionsWhere<MiChannelFollowing> = { followeeId: channel.id };
+		if (cursor) where.id = LessThan(cursor);
+
+		const rows = await this.channelFollowingsRepository.find({ where, take: limit + 1, order: { id: -1 } });
+		const inStock = rows.length === limit + 1;
+		if (inStock) rows.pop();
+
+		const followerMap = await this.cacheService.findUsersById(rows.map(r => r.followerId));
+		const items = rows
+			.map(r => followerMap.get(r.followerId))
+			.filter((u): u is MiUser => u != null)
+			.map(u => this.userEntityService.getUserUri(u));
+
+		this.setResponseType(request, reply);
+		return this.apRendererService.addContext(this.apRendererService.renderOrderedCollectionPage(
+			`${partOf}?${url.query({ page: 'true', cursor })}`,
+			total,
+			items,
+			partOf,
+			undefined,
+			inStock ? `${partOf}?${url.query({ page: 'true', cursor: rows.at(-1)!.id })}` : undefined,
+		));
+	}
+
+	@bindThis
+	private async channelOutbox(
+		request: FastifyRequest<{ Params: { channel: string }; Querystring: { since_id?: string; until_id?: string; page?: string } }>,
+		reply: FastifyReply,
+	) {
+		if (!this.channelFederationService?.isGloballyEnabled() || !this.channelsRepository) {
+			reply.code(403);
+			return;
+		}
+		const channel = await this.channelsRepository.findOneBy({ id: request.params.channel });
+		const { reject } = await this.checkAuthorizedFetch(request, reply, channel?.userId ?? undefined);
+		if (reject) return;
+		if (channel == null || !this.channelFederationService.isChannelFederatable(channel)) {
+			reply.code(404);
+			return;
+		}
+		const { since_id: sinceId, until_id: untilId, page } = request.query;
+		if ((sinceId != null && typeof sinceId !== 'string') || (untilId != null && typeof untilId !== 'string') || countIf(x => x != null, [sinceId, untilId]) > 1) {
+			reply.code(400);
+			return;
+		}
+
+		const partOf = `${this.config.url}/channels/${channel.id}/outbox`;
+		const nonPureRenoteSql = '(note.renoteId IS NULL OR note.text IS NOT NULL OR note.fileIds != \'{}\' OR note.hasPoll = TRUE)';
+		const totalItems = await this.notesRepository.createQueryBuilder('note')
+			.where('note.channelId = :channelId', { channelId: channel.id })
+			.andWhere(new Brackets(qb => qb.where('note.visibility = \'public\'').orWhere('note.visibility = \'home\'')))
+			.andWhere('note.localOnly = FALSE')
+			.andWhere(nonPureRenoteSql)
+			.getCount();
+		if (page !== 'true') {
+			this.setResponseType(request, reply);
+			return this.apRendererService.addContext(this.apRendererService.renderOrderedCollection(
+				partOf,
+				totalItems,
+				`${partOf}?page=true`,
+				`${partOf}?page=true&since_id=000000000000000000000000`,
+			));
+		}
+
+		const limit = 20;
+		const notes = await this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), sinceId ?? null, untilId ?? null)
+			.andWhere('note.channelId = :channelId', { channelId: channel.id })
+			.andWhere(new Brackets(qb => qb.where('note.visibility = \'public\'').orWhere('note.visibility = \'home\'')))
+			.andWhere('note.localOnly = FALSE')
+			.andWhere(nonPureRenoteSql)
+			.limit(limit)
+			.getMany();
+		if (sinceId) notes.reverse();
+
+		const activities = notes.map(note => this.apRendererService.renderChannelAnnounce(channel, note));
+		this.setResponseType(request, reply);
+		return this.apRendererService.addContext(this.apRendererService.renderOrderedCollectionPage(
+			`${partOf}?${url.query({ page: 'true', since_id: sinceId, until_id: untilId })}`,
+			totalItems,
+			activities,
+			partOf,
+			notes.length ? `${partOf}?${url.query({ page: 'true', since_id: notes[0].id })}` : undefined,
+			notes.length ? `${partOf}?${url.query({ page: 'true', until_id: notes.at(-1)!.id })}` : undefined,
+		));
 	}
 
 	@bindThis
@@ -814,6 +941,43 @@ export class ActivityPubServerService {
 		// inbox (limit: 64kb)
 		fastify.post('/inbox', { config: { rawBody: true }, bodyLimit: 1024 * 64 }, async (request, reply) => await this.inbox(request, reply));
 		fastify.post('/users/:user/inbox', { config: { rawBody: true }, bodyLimit: 1024 * 64 }, async (request, reply) => await this.inbox(request, reply));
+		fastify.post('/channels/:channel/inbox', { config: { rawBody: true }, bodyLimit: 1024 * 64 }, async (request, reply) => await this.inbox(request, reply));
+
+		fastify.get<{ Params: { channel: string }; Querystring: { since_id?: string; until_id?: string; page?: string } }>('/channels/:channel/outbox', async (request, reply) => await this.channelOutbox(request, reply));
+		fastify.get<{ Params: { channel: string }; Querystring: { cursor?: string; page?: string } }>('/channels/:channel/followers', async (request, reply) => await this.channelFollowers(request, reply));
+		fastify.get<{ Params: { channel: string } }>('/channels/:channel/publickey', async (request, reply) => {
+			if (!this.channelFederationService?.isGloballyEnabled() || !this.channelsRepository) {
+				reply.code(403);
+				return;
+			}
+			const channel = await this.channelsRepository.findOneBy({ id: request.params.channel });
+			const { reject } = await this.checkAuthorizedFetch(request, reply, channel?.userId ?? undefined, true);
+			if (reject) return;
+			if (channel == null || !this.channelFederationService.isChannelFederatable(channel)) {
+				reply.code(404);
+				return;
+			}
+			const ready = await this.channelFederationService.ensureChannelKeypair(channel);
+			this.setResponseType(request, reply);
+			return this.apRendererService.addContext(this.apRendererService.renderChannelKey(ready));
+		});
+		fastify.get<{ Params: { channel: string } }>('/channels/:channel', { constraints: { apOrHtml: 'ap' } }, async (request, reply) => {
+			vary(reply.raw, 'Accept');
+			if (!this.channelFederationService?.isGloballyEnabled() || !this.channelsRepository) {
+				reply.code(403);
+				return;
+			}
+			const channel = await this.channelsRepository.findOneBy({ id: request.params.channel });
+			const { reject } = await this.checkAuthorizedFetch(request, reply, channel?.userId ?? undefined, true);
+			if (reject) return;
+			if (channel == null || !channel.handle || !this.channelFederationService.isChannelFederatable(channel)) {
+				reply.code(404);
+				return;
+			}
+			const ready = await this.channelFederationService.ensureChannelKeypair(channel);
+			this.setResponseType(request, reply);
+			return this.apRendererService.addContext(await this.apRendererService.renderGroup(ready));
+		});
 
 		// note
 		fastify.get<{ Params: { note: string; } }>('/notes/:note', { constraints: { apOrHtml: 'ap' } }, async (request, reply) => {
@@ -1021,11 +1185,29 @@ export class ActivityPubServerService {
 			}
 
 			const user = await this.cacheService.findOptionalUserByAcct(request.params.acct);
+			if (user != null) {
+				const { reject, redact } = await this.checkAuthorizedFetch(request, reply, user.id, true);
+				if (reject) return;
+				return await this.userInfo(request, reply, user, redact);
+			}
 
-			const { reject, redact } = await this.checkAuthorizedFetch(request, reply, user?.id, true);
+			const parsed = Acct.parse(request.params.acct);
+			if ((parsed.host == null || this.utilityService.isSelfHost(parsed.host)) && this.channelsRepository && this.channelFederationService?.isGloballyEnabled()) {
+				const handleLower = parsed.username.toLowerCase();
+				const channel = await this.channelsRepository.findOneBy({ handleLower, federationEnabled: true, isArchived: false });
+				if (channel != null && channel.handle && this.channelFederationService.isChannelFederatable(channel)) {
+					const { reject } = await this.checkAuthorizedFetch(request, reply, channel.userId ?? undefined, true);
+					if (reject) return;
+					const ready = await this.channelFederationService.ensureChannelKeypair(channel);
+					this.setResponseType(request, reply);
+					return this.apRendererService.addContext(await this.apRendererService.renderGroup(ready));
+				}
+			}
+
+			const { reject } = await this.checkAuthorizedFetch(request, reply, undefined, true);
 			if (reject) return;
-
-			return await this.userInfo(request, reply, user, redact);
+			reply.code(404);
+			return;
 		});
 		//#endregion
 

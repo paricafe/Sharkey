@@ -6,7 +6,7 @@
 import * as mfm from 'mfm-js';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 import * as Redis from 'ioredis';
-import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { extractCustomEmojisFromMfm } from '@/misc/extract-custom-emojis-from-mfm.js';
 import { extractHashtags } from '@/misc/extract-hashtags.js';
@@ -53,6 +53,7 @@ import { NoteCreateService } from '@/core/NoteCreateService.js';
 import { TimeService } from '@/global/TimeService.js';
 import { NoteVisibilityService } from '@/core/NoteVisibilityService.js';
 import { CollapsedQueueService } from '@/core/CollapsedQueueService.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention' | 'edited';
 
@@ -228,6 +229,8 @@ export class NoteEditService implements OnApplicationShutdown {
 		private readonly timeService: TimeService,
 		private readonly noteVisibilityService: NoteVisibilityService,
 		private readonly collapsedQueueService: CollapsedQueueService,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 	}
 
@@ -260,31 +263,38 @@ export class NoteEditService implements OnApplicationShutdown {
 		// keep the same visibility as the original note
 		data.visibility = oldNote.visibility;
 		data.localOnly = oldNote.localOnly;
-
-		// チャンネル外にリプライしたら対象のスコープに合わせる
-		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
-		if (data.reply && data.channel && data.reply.channelId !== data.channel.id) {
-			if (data.reply.channelId) {
-				data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
-			} else {
-				data.channel = null;
-			}
+		if (oldNote.channelId && data.channel == null) {
+			data.channel = await this.channelsRepository.findOneBy({ id: oldNote.channelId });
 		}
 
-		// チャンネル内にリプライしたら対象のスコープに合わせる
-		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
-		if (data.reply && (data.channel == null) && data.reply.channelId) {
-			data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
+		if (data.reply && (data.reply.visibility === 'public' || data.reply.visibility === 'home')) {
+			if (data.channel && data.reply.channelId !== data.channel.id) {
+				data.channel = data.reply.channelId
+					? await this.channelsRepository.findOneBy({ id: data.reply.channelId })
+					: null;
+			} else if (data.channel == null && data.reply.channelId) {
+				data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
+			}
 		}
 
 		if (data.updatedAt == null) data.updatedAt = this.timeService.date;
 		if (data.visibility == null) data.visibility = 'public';
 		if (data.localOnly == null) data.localOnly = false;
-		if (data.channel != null) data.visibility = 'public';
-		if (data.channel != null) data.visibleUsers = [];
-		if (data.channel != null) data.localOnly = true;
+		if (data.channel != null) {
+			if (data.visibility !== 'public' && data.visibility !== 'home') {
+				data.visibility = 'home';
+			}
+			if (!data.channel.broadcastToPublicTimeline && data.visibility === 'public') {
+				data.visibility = 'home';
+			}
+			data.visibleUsers = [];
+			const canFederateChannel = this.channelFederationService?.isChannelFederatable(data.channel) ?? false;
+			if (!canFederateChannel && user.host == null) {
+				data.localOnly = true;
+			}
+		}
 
-		if (data.visibility === 'public' && data.channel == null) {
+		if (data.visibility === 'public') {
 			const sensitiveWords = this.meta.sensitiveWords;
 			const sensitiveWordsTarget = data.cw ?? data.text ?? '';
 			if (sensitiveWords.length > 0 && this.utilityService.isKeyWordIncluded([sensitiveWordsTarget, ...extractUrlsForKeyWordCheck(sensitiveWordsTarget)].join('\n'), sensitiveWords)) {
@@ -381,12 +391,12 @@ export class NoteEditService implements OnApplicationShutdown {
 		}
 
 		// ローカルのみをRenoteしたらローカルのみにする
-		if (this.isRenote(data) && data.renote.localOnly && data.channel == null) {
+		if (this.isRenote(data) && data.renote.localOnly) {
 			data.localOnly = true;
 		}
 
 		// ローカルのみにリプライしたらローカルのみにする
-		if (data.reply && data.reply.localOnly && data.channel == null) {
+		if (data.reply && data.reply.localOnly) {
 			data.localOnly = true;
 		}
 
@@ -701,8 +711,11 @@ export class NoteEditService implements OnApplicationShutdown {
 					}
 
 					// フォロワーに配送
-					if (['public', 'home', 'followers'].includes(note.visibility)) {
+					if (['public', 'home', 'followers'].includes(note.visibility) && (note.channelId == null || note.visibility === 'public')) {
 						dm.addFollowersRecipe();
+					}
+					if (note.channelId != null && (note.visibility === 'public' || note.visibility === 'home') && this.channelFederationService) {
+						dm.addInboxes(await this.channelFederationService.collectFederatedChannelInboxes(note.channelId));
 					}
 
 					if (['public', 'home'].includes(note.visibility)) {
@@ -818,18 +831,52 @@ export class NoteEditService implements OnApplicationShutdown {
 
 			await pushDeduped(`userTimelineWithChannel:${user.id}`, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax);
 
-			const channelFollowings = await this.channelFollowingsRepository.find({
-				where: {
-					followeeId: note.channelId,
-				},
-				select: {
-					followerId: true,
-				},
-			});
+			const broadcastPublic = note.visibility === 'public';
+			const [channelFollowings, authorFollowings] = await Promise.all([
+				this.channelFollowingsRepository.createQueryBuilder('cf')
+					.innerJoin('user', 'u', 'u.id = cf."followerId"')
+					.select('cf."followerId"', 'followerId')
+					.where('cf."followeeId" = :channelId', { channelId: note.channelId })
+					.andWhere('u.host IS NULL')
+					.getRawMany<{ followerId: string }>(),
+				broadcastPublic
+					? this.followingsRepository.find({
+						where: {
+							followeeId: user.id,
+							followerHost: IsNull(),
+							isFollowerHibernated: false,
+						},
+						select: {
+							followerId: true,
+							withReplies: true,
+						},
+					})
+					: Promise.resolve([]),
+			]);
 
-			for (const channelFollowing of channelFollowings) {
-				await pushDeduped(`homeTimeline:${channelFollowing.followerId}`, this.meta.perUserHomeTimelineCacheMax);
-				await syncWithFiles(`homeTimelineWithFiles:${channelFollowing.followerId}`, this.meta.perUserHomeTimelineCacheMax / 2);
+			const targetHomeIds = new Set<string>(channelFollowings.map(cf => cf.followerId));
+			if (broadcastPublic) {
+				if (note.userHost == null) targetHomeIds.add(user.id);
+				for (const f of authorFollowings) {
+					if (isReply(note, f.followerId) && !f.withReplies) continue;
+					targetHomeIds.add(f.followerId);
+				}
+				if (note.userHost == null) {
+					if (isReply(note)) {
+						await pushDeduped('localTimelineWithReplies', 300);
+						if (note.replyUserHost == null) {
+							await pushDeduped(`localTimelineWithReplyTo:${note.replyUserId}`, 300 / 10);
+						}
+					} else {
+						await pushDeduped('localTimeline', 1000);
+						await syncWithFiles('localTimelineWithFiles', 500);
+					}
+				}
+			}
+
+			for (const uid of targetHomeIds) {
+				await pushDeduped(`homeTimeline:${uid}`, this.meta.perUserHomeTimelineCacheMax);
+				await syncWithFiles(`homeTimelineWithFiles:${uid}`, this.meta.perUserHomeTimelineCacheMax / 2);
 			}
 		} else {
 			// TODO: キャッシュ？

@@ -4,7 +4,7 @@
  */
 
 import { createPublicKey, randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { In } from 'typeorm';
 import * as mfm from 'mfm-js';
 import { UnrecoverableError } from 'bullmq';
@@ -15,6 +15,7 @@ import type { MiPartialLocalUser, MiLocalUser, MiPartialRemoteUser, MiRemoteUser
 import { isRemoteUser } from '@/models/User.js';
 import type { IMentionedRemoteUsers, MiNote } from '@/models/Note.js';
 import type { MiBlocking } from '@/models/Blocking.js';
+import type { MiChannel } from '@/models/Channel.js';
 import type { MiRelay } from '@/models/Relay.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiNoteReaction } from '@/models/NoteReaction.js';
@@ -26,7 +27,7 @@ import { MfmService, type Appender } from '@/core/MfmService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { MiUserKeypair } from '@/models/UserKeypair.js';
-import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, InstancesRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, InstancesRepository, ChannelsRepository, MiMeta } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
@@ -81,6 +82,8 @@ export class ApRendererService {
 		private readonly cacheService: CacheService,
 		private readonly federatedInstanceService: FederatedInstanceService,
 		private readonly timeService: TimeService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
 	) {
 	}
 
@@ -477,8 +480,44 @@ export class ApRendererService {
 		const mentionTags = mentionedUsers.values().map(u => this.renderMention(u as MiLocalUser | MiRemoteUser)).toArray();
 
 		const files = await getPromisedFiles(note.fileIds);
+		const federatedChannel = note.channelId && this.channelsRepository
+			? await this.channelsRepository.findOne({
+				where: { id: note.channelId },
+				select: { id: true, federationEnabled: true, handle: true, isArchived: true, allowRenoteToExternal: true },
+			})
+			: null;
+
+		const channelAudience = (note.visibility === 'public' || note.visibility === 'home')
+			&& federatedChannel?.federationEnabled
+			&& !federatedChannel.isArchived
+			&& (federatedChannel.allowRenoteToExternal ?? true)
+			? this.genChannelUri(federatedChannel.id)
+			: undefined;
+
+		if (channelAudience) {
+			if (note.visibility === 'home') {
+				const followersUri = `${attributedTo}/followers`;
+				for (const list of [to, cc]) {
+					const idx = list.indexOf(followersUri);
+					if (idx !== -1) list.splice(idx, 1);
+				}
+				if (!to.includes(channelAudience)) to.push(channelAudience);
+			} else if (!to.includes(channelAudience) && !cc.includes(channelAudience)) {
+				cc.push(channelAudience);
+			}
+		}
 
 		const text = note.text ?? '';
+		const alreadyMentionsChannel = federatedChannel?.handle
+			? new RegExp(`(?<![a-zA-Z0-9_])@${federatedChannel.handle}(?:@${this.config.host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?(?![a-zA-Z0-9_])`, 'i').test(text)
+			: false;
+		const channelFooterMfm = channelAudience && federatedChannel?.handle && !alreadyMentionsChannel
+			? `📺 @${federatedChannel.handle}@${this.config.host}`
+			: null;
+		const outboundText = channelFooterMfm
+			? (text.length > 0 ? `${text}\n\n${channelFooterMfm}` : channelFooterMfm)
+			: text;
+
 		let poll: MiPoll | null = null;
 
 		if (note.hasPoll) {
@@ -492,8 +531,10 @@ export class ApRendererService {
 			// the claas name `quote-inline` is used in non-misskey clients for styling quote notes.
 			// For compatibility, the span part should be kept as possible.
 			apAppend.push((doc, body) => {
-				body.childNodes.push(new Element('br', {}));
-				body.childNodes.push(new Element('br', {}));
+				if (body.childNodes.length > 0) {
+					body.childNodes.push(new Element('br', {}));
+					body.childNodes.push(new Element('br', {}));
+				}
 				const span = new Element('span', {
 					class: 'quote-inline',
 				});
@@ -504,6 +545,30 @@ export class ApRendererService {
 				link.childNodes.push(new Text(quote));
 				span.childNodes.push(link);
 				body.childNodes.push(span);
+			});
+		}
+
+		if (channelAudience && federatedChannel?.handle && !alreadyMentionsChannel) {
+			const channelHandle = federatedChannel.handle;
+			apAppend.push((_doc, body) => {
+				if (body.childNodes.length > 0) {
+					body.childNodes.push(new Element('br', {}));
+					body.childNodes.push(new Element('br', {}));
+				}
+				const outer = new Element('span', { class: 'channel-inline' });
+				outer.childNodes.push(new Text('📺 '));
+				const hcard = new Element('span', { class: 'h-card' });
+				const link = new Element('a', {
+					href: channelAudience,
+					class: 'u-url mention',
+				});
+				link.childNodes.push(new Text('@'));
+				const handleSpan = new Element('span', {});
+				handleSpan.childNodes.push(new Text(`${channelHandle}@${this.config.host}`));
+				link.childNodes.push(handleSpan);
+				hcard.childNodes.push(link);
+				outer.childNodes.push(hcard);
+				body.childNodes.push(outer);
 			});
 		}
 
@@ -530,6 +595,14 @@ export class ApRendererService {
 			...mentionTags,
 			...apemojis,
 		];
+
+		if (channelAudience && federatedChannel?.handle && !tag.some(t => t.type === 'Mention' && t.href === channelAudience)) {
+			tag.push({
+				type: 'Mention',
+				href: channelAudience,
+				name: `@${federatedChannel.handle}@${this.config.host}`,
+			});
+		}
 
 		// https://codeberg.org/fediverse/fep/src/branch/main/fep/e232/fep-e232.md
 		if (quote) {
@@ -565,9 +638,9 @@ export class ApRendererService {
 			summary: summary ?? undefined,
 			content: content ?? undefined,
 			updated: note.updatedAt?.toISOString() ?? undefined,
-			_misskey_content: text,
+			_misskey_content: outboundText,
 			source: {
-				content: text,
+				content: outboundText,
 				mediaType: 'text/x.misskeymarkdown',
 			},
 			_misskey_quote: quote,
@@ -579,6 +652,7 @@ export class ApRendererService {
 			published: this.idService.parse(note.id).date.toISOString(),
 			to,
 			cc,
+			...(channelAudience ? { audience: channelAudience } : {}),
 			inReplyTo,
 			replies,
 			attachment: files.map(x => this.renderDocument(x)),
@@ -811,6 +885,128 @@ export class ApRendererService {
 				inReplyTo: note.uri,
 				name: poll.choices[vote.choice],
 			},
+		};
+	}
+
+	@bindThis
+	public genChannelUri(channelId: MiChannel['id']): string {
+		return `${this.config.url}/channels/${channelId}`;
+	}
+
+	@bindThis
+	public renderChannelKey(channel: Pick<MiChannel, 'id' | 'publicKeyPem'>, postfix = '/publickey'): IKey {
+		if (!channel.publicKeyPem) throw new Error(`renderChannelKey: channel ${channel.id} missing publicKeyPem`);
+		const owner = this.genChannelUri(channel.id);
+		return {
+			id: `${owner}${postfix}`,
+			type: 'Key',
+			owner,
+			publicKeyPem: createPublicKey(channel.publicKeyPem).export({ type: 'spki', format: 'pem' }) as string,
+		};
+	}
+
+	@bindThis
+	public async renderGroup(channel: MiChannel) {
+		const id = this.genChannelUri(channel.id);
+		const [avatar, banner] = await Promise.all([
+			channel.avatarId ? this.driveFilesRepository.findOneBy({ id: channel.avatarId }) : null,
+			channel.bannerId ? this.driveFilesRepository.findOneBy({ id: channel.bannerId }) : null,
+		]);
+		const icon: IApImage | undefined = avatar
+			? this.renderImage(avatar)
+			: banner
+				? this.renderImage(banner)
+				: this.meta.iconUrl
+					? { type: 'Image', url: this.meta.iconUrl, sensitive: false, name: undefined }
+					: undefined;
+		const image = banner ? this.renderImage(banner) : undefined;
+
+		return {
+			type: 'Group',
+			id,
+			inbox: `${id}/inbox`,
+			outbox: `${id}/outbox`,
+			followers: `${id}/followers`,
+			sharedInbox: `${this.config.url}/inbox`,
+			endpoints: { sharedInbox: `${this.config.url}/inbox` },
+			url: id,
+			preferredUsername: channel.handle,
+			webfinger: channel.handle ? `${channel.handle}@${this.config.host}` : undefined,
+			name: channel.name,
+			summary: (channel.description ? this.mfmService.toHtml(mfm.parse(channel.description)) : undefined) ?? undefined,
+			_misskey_summary: channel.description ?? undefined,
+			...(icon ? { icon } : {}),
+			...(image ? { image } : {}),
+			...(channel.userId ? { attributedTo: [this.userEntityService.genLocalUserUri(channel.userId)] } : {}),
+			manuallyApprovesFollowers: false,
+			discoverable: !channel.isArchived,
+			publicKey: this.renderChannelKey(channel, '#main-key'),
+			postingRestrictedToMods: channel.postPolicy === 'local_only',
+		};
+	}
+
+	@bindThis
+	public renderChannelAccept(object: string | IObject, channel: Pick<MiChannel, 'id'>): IAccept {
+		return { type: 'Accept', actor: this.genChannelUri(channel.id), object };
+	}
+
+	@bindThis
+	public renderChannelReject(object: string | IObject, channel: Pick<MiChannel, 'id'>): IReject {
+		return { type: 'Reject', actor: this.genChannelUri(channel.id), object };
+	}
+
+	@bindThis
+	public renderChannelAnnounce(
+		channel: Pick<MiChannel, 'id'>,
+		note: Pick<MiNote, 'id' | 'uri' | 'userId'>,
+		authorUri?: string,
+		publishedAt?: Date,
+	): IAnnounce {
+		const actor = this.genChannelUri(channel.id);
+		const objectUri = note.uri || `${this.config.url}/notes/${note.id}`;
+		const to = [`${actor}/followers`];
+		const cc = ['https://www.w3.org/ns/activitystreams#Public'];
+		if (authorUri && !cc.includes(authorUri)) cc.push(authorUri);
+		const noteDate = this.idService.parse(note.id).date;
+		const effectivePublished = publishedAt && publishedAt.getTime() > noteDate.getTime()
+			? publishedAt
+			: noteDate;
+		return {
+			id: `${actor}/announces/${note.id}`,
+			type: 'Announce',
+			actor,
+			published: effectivePublished.toISOString(),
+			to,
+			cc,
+			object: objectUri,
+		};
+	}
+
+	@bindThis
+	public renderChannelUndo(object: string | IObject, channel: Pick<MiChannel, 'id'>): IUndo {
+		const id = typeof object !== 'string' && typeof object.id === 'string' && this.utilityService.isUriLocal(object.id)
+			? `${object.id}/undo`
+			: undefined;
+		return {
+			type: 'Undo',
+			...(id ? { id } : {}),
+			actor: this.genChannelUri(channel.id),
+			object,
+			published: this.timeService.date.toISOString(),
+		};
+	}
+
+	@bindThis
+	public renderChannelUpdate(object: IObject, channel: Pick<MiChannel, 'id'>): IUpdate {
+		const actor = this.genChannelUri(channel.id);
+		return {
+			id: `${actor}#updates/${this.timeService.now}`,
+			type: 'Update',
+			actor,
+			to: ['https://www.w3.org/ns/activitystreams#Public'],
+			cc: [`${actor}/followers`],
+			object,
+			published: this.timeService.date.toISOString(),
 		};
 	}
 

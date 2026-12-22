@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { NotesRepository, UsersRepository, PollsRepository, PollVotesRepository, MiUser } from '@/models/_.js';
 import type { MiNote } from '@/models/Note.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { RelayService } from '@/core/RelayService.js';
 import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
@@ -39,6 +40,8 @@ export class PollService {
 		private apRendererService: ApRendererService,
 		private apDeliverManagerService: ApDeliverManagerService,
 		private readonly cacheService: CacheService,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 	}
 
@@ -102,8 +105,17 @@ export class PollService {
 
 		if (isLocalUser(user)) {
 			const content = this.apRendererService.addContext(this.apRendererService.renderUpdate(await this.apRendererService.renderNote(note, user, false), user));
-			await this.apDeliverManagerService.deliverToFollowers(user, content);
-			await this.relayService.deliverToRelays(user, content);
+			const dm = this.apDeliverManagerService.createDeliverManager(user, content);
+			if (['public', 'home', 'followers'].includes(note.visibility) && (note.channelId == null || note.visibility === 'public')) {
+				dm.addFollowersRecipe();
+			}
+			if (note.channelId != null && (note.visibility === 'public' || note.visibility === 'home') && this.channelFederationService) {
+				dm.addInboxes(await this.channelFederationService.collectFederatedChannelInboxes(note.channelId));
+			}
+			await dm.execute();
+			if (note.visibility === 'public') {
+				await this.relayService.deliverToRelays(user, content);
+			}
 		}
 	}
 }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { In } from 'typeorm';
 import { UnrecoverableError } from 'bullmq';
 import { ModuleRef } from '@nestjs/core';
@@ -18,6 +18,7 @@ import { AppLockService } from '@/core/AppLockService.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
 import { NoteEditService } from '@/core/NoteEditService.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import type Logger from '@/logger.js';
 import { IdService } from '@/core/IdService.js';
 import { PollService } from '@/core/PollService.js';
@@ -36,7 +37,7 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 import { CustomEmojiService, encodeEmojiKey, isValidEmojiName } from '@/core/CustomEmojiService.js';
 import { TimeService } from '@/global/TimeService.js';
 import { CacheService } from '@/core/CacheService.js';
-import { getOneApId, getApId, isPost, isEmoji, getApType, isApObject, isDocument, isLink, getNullableApId } from '../type.js';
+import { getOneApId, getApId, getApIds, isPost, isEmoji, getApType, isApObject, isDocument, isLink, getNullableApId } from '../type.js';
 import { ApLoggerService } from '../ApLoggerService.js';
 import { ApMfmService } from '../ApMfmService.js';
 import { ApDbResolverService } from '../ApDbResolverService.js';
@@ -96,6 +97,8 @@ export class ApNoteService implements OnModuleInit {
 		private readonly customEmojiService: CustomEmojiService,
 		private readonly timeService: TimeService,
 		private readonly cacheService: CacheService,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}
@@ -261,8 +264,13 @@ export class ApNoteService implements OnModuleInit {
 		const visibility = noteAudience.visibility;
 		const visibleUsers = noteAudience.visibleUsers;
 
+		const targetsExplicitLocalChannel = this.channelFederationService
+			? ([...getApIds(note.audience), ...getApIds(note.to), ...getApIds(note.cc)].some(u => this.channelFederationService!.parseLocalChannelIdFromUri(u) != null)
+				|| toArray(note.tag ?? []).some(tag => tag?.type === 'Mention' && typeof tag.href === 'string' && this.channelFederationService!.parseLocalChannelIdFromUri(tag.href) != null))
+			: false;
+
 		// Audience (to, cc) が指定されてなかった場合
-		if (visibility === 'specified' && visibleUsers.length === 0) {
+		if (visibility === 'specified' && visibleUsers.length === 0 && !targetsExplicitLocalChannel) {
 			throw new IdentifiableError('dc2ad0d1-36bf-41f5-8e4c-a4d265a28387', `failed to create note ${entryUri}: could not resolve any recipients`);
 		}
 
@@ -327,6 +335,12 @@ export class ApNoteService implements OnModuleInit {
 		});
 
 		const apEmojis = emojis.map(emoji => emoji.name);
+		const inboundChannel = this.channelFederationService
+			? await this.channelFederationService.resolveTargetChannelForInboundNote(actor, note, reply, visibility)
+			: null;
+		if (visibility === 'specified' && visibleUsers.length === 0 && inboundChannel == null) {
+			throw new IdentifiableError('dc2ad0d1-36bf-41f5-8e4c-a4d265a28387', `failed to create note ${entryUri}: could not resolve any recipients`);
+		}
 
 		try {
 			return await this.noteCreateService.create(actor, {
@@ -341,6 +355,8 @@ export class ApNoteService implements OnModuleInit {
 				localOnly: false,
 				visibility,
 				visibleUsers,
+				channel: inboundChannel,
+				skipReplyChannelInheritance: true,
 				apMentions,
 				apHashtags,
 				apEmojis,
@@ -443,8 +459,13 @@ export class ApNoteService implements OnModuleInit {
 		const visibility = noteAudience.visibility;
 		const visibleUsers = noteAudience.visibleUsers;
 
+		const targetsExplicitLocalChannel = this.channelFederationService
+			? ([...getApIds(note.audience), ...getApIds(note.to), ...getApIds(note.cc)].some(u => this.channelFederationService!.parseLocalChannelIdFromUri(u) != null)
+				|| toArray(note.tag ?? []).some(tag => tag?.type === 'Mention' && typeof tag.href === 'string' && this.channelFederationService!.parseLocalChannelIdFromUri(tag.href) != null))
+			: false;
+
 		// Audience (to, cc) が指定されてなかった場合
-		if (visibility === 'specified' && visibleUsers.length === 0) {
+		if (visibility === 'specified' && visibleUsers.length === 0 && !targetsExplicitLocalChannel) {
 			throw new IdentifiableError('dc2ad0d1-36bf-41f5-8e4c-a4d265a28387', `failed to create note ${entryUri}: could not resolve any recipients`);
 		}
 

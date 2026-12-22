@@ -3,16 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import type { MiUser, MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
 import type {
+	ChannelsRepository,
 	InstancesRepository,
 	MiMeta,
 	NotesRepository,
 	UsersRepository,
 } from '@/models/_.js';
 import type { IActivity } from '@/core/activitypub/type.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { RelayService } from '@/core/RelayService.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
 import { DI } from '@/di-symbols.js';
@@ -70,6 +72,10 @@ export class NoteDeleteService {
 		private readonly timeService: TimeService,
 		private readonly collapsedQueueService: CollapsedQueueService,
 		private readonly cacheService: CacheService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {}
 
 	/**
@@ -129,6 +135,23 @@ export class NoteDeleteService {
 						const content = this.apRendererService.addContext(this.apRendererService.renderDelete(this.apRendererService.renderTombstone(`${this.config.url}/notes/${note.id}`), apUser));
 						promises.push(this.deliverToConcerned(apUser, note, content));
 					}
+				}
+				if (
+					note.channelId
+					&& !note.localOnly
+					&& ['public', 'home'].includes(note.visibility)
+					&& !isPureRenote(note)
+					&& this.channelsRepository
+					&& this.channelFederationService
+				) {
+					const noteAuthor = note.userId === user.id ? user : undefined;
+					promises.push(
+						this.channelsRepository.findOneBy({ id: note.channelId }).then(async ch => {
+							if (ch?.federationEnabled) {
+								await this.channelFederationService!.undoAnnounceNote(ch, note, noteAuthor);
+							}
+						}),
+					);
 				}
 			}
 			//#endregion
@@ -266,9 +289,20 @@ export class NoteDeleteService {
 
 	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: IActivity): Promise<void> {
-		await this.apDeliverManagerService.deliverToFollowers(user, content);
-		await this.apDeliverManagerService.deliverToUsers(user, content, await this.getMentionedRemoteUsers(note));
-		await this.relayService.deliverToRelays(user, content);
+		const dm = this.apDeliverManagerService.createDeliverManager(user, content);
+		if (note.channelId == null || note.visibility === 'public') {
+			dm.addFollowersRecipe();
+		}
+		if (note.channelId != null && (note.visibility === 'public' || note.visibility === 'home') && this.channelFederationService) {
+			dm.addInboxes(await this.channelFederationService.collectFederatedChannelInboxes(note.channelId));
+		}
+		for (const u of await this.getMentionedRemoteUsers(note)) {
+			dm.addDirectRecipe(u);
+		}
+		await dm.execute();
+		if (note.visibility === 'public') {
+			await this.relayService.deliverToRelays(user, content);
+		}
 	}
 
 	@bindThis

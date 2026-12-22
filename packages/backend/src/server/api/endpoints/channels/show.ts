@@ -40,8 +40,9 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		channelId: { type: 'string', format: 'misskey:id' },
+		handle: { type: 'string', minLength: 1, maxLength: 64 },
 	},
-	required: ['channelId'],
+	required: [],
 } as const;
 
 @Injectable()
@@ -53,9 +54,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private channelEntityService: ChannelEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			const channel = await this.channelsRepository.findOneBy({
-				id: ps.channelId,
-			});
+			const handleLower = ps.handle ? ps.handle.trim().replace(/^@/, '').toLowerCase() : null;
+			const channel = ps.channelId
+				? await this.channelsRepository.findOneBy({ id: ps.channelId })
+				: handleLower
+					? await this.channelsRepository.findOneBy({ handleLower, federationEnabled: true })
+					: null;
 
 			if (channel == null) {
 				throw new ApiError(meta.errors.noSuchChannel);

@@ -137,7 +137,7 @@ export type PureRenoteEdit =
 		fileIds: [],
 	};
 
-export type MinimalNote = Pick<MiNote, 'id' | 'visibility' | 'userId' | 'replyId' | 'renoteId' | 'text' | 'cw' | 'hasPoll' | 'fileIds'>;
+export type MinimalNote = Pick<MiNote, 'id' | 'visibility' | 'userId' | 'replyId' | 'renoteId' | 'text' | 'cw' | 'hasPoll' | 'fileIds'> & Partial<Pick<MiNote, 'channelId'>>;
 
 export type MinimalRenote = MinimalNote & {
 	renoteId: string;

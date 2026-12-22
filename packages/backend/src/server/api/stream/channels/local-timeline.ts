@@ -49,7 +49,6 @@ class LocalTimelineChannel extends NoteChannel {
 	private async onNote(note: Packed<'Note'>) {
 		if (note.user.host !== null) return;
 		if (note.visibility !== 'public') return;
-		if (note.channelId != null) return;
 		if (this.withFiles && (note.fileIds == null || note.fileIds.length === 0)) return;
 		if (!this.withBots && note.user.isBot) return;
 		if (!this.withRenotes && isPackedPureRenote(note)) return;

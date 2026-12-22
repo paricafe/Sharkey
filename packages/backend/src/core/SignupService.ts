@@ -4,10 +4,11 @@
  */
 
 import { generateKeyPair } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { MiMeta, UsedUsernamesRepository, UsersRepository } from '@/models/_.js';
+import type { ChannelsRepository, MiMeta, UsedUsernamesRepository, UsersRepository } from '@/models/_.js';
+import { MiChannel } from '@/models/Channel.js';
 import { MiUser } from '@/models/User.js';
 import { MiUserProfile } from '@/models/UserProfile.js';
 import { IdService } from '@/core/IdService.js';
@@ -48,6 +49,8 @@ export class SignupService {
 		private usersChart: UsersChart,
 		private readonly timeService: TimeService,
 		private readonly userAuthService: UserAuthService,
+		@Optional() @Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
 	) {
 	}
 
@@ -92,6 +95,11 @@ export class SignupService {
 			throw new Error('USED_USERNAME');
 		}
 
+		// Check federated channel handle duplication
+		if (this.channelsRepository && await this.channelsRepository.exists({ where: { handleLower: username.toLowerCase() } })) {
+			throw new Error('USED_USERNAME');
+		}
+
 		if (!opts.ignorePreservedUsernames && this.meta.rootUserId != null) {
 			const isPreserved = this.meta.preservedUsernames.map(x => x.toLowerCase()).includes(username.toLowerCase());
 			if (isPreserved) {
@@ -126,6 +134,11 @@ export class SignupService {
 			});
 
 			if (exist) throw new Error(' the username is already used');
+
+			const channelExist = await transactionalEntityManager.exists(MiChannel, {
+				where: { handleLower: username.toLowerCase() },
+			});
+			if (channelExist) throw new Error('USED_USERNAME');
 
 			account = await transactionalEntityManager.save(new MiUser({
 				id: this.idService.gen(),

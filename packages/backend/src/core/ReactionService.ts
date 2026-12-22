@@ -233,7 +233,7 @@ export class ReactionService implements OnModuleInit {
 				const policies = await this.roleService.getUserPolicies(author);
 				if (policies.canTrend) {
 					if (note.channelId != null) {
-						if (note.replyId == null) {
+						if ((note.visibility === 'public' || note.visibility === 'home') && note.replyId == null) {
 							this.featuredService.updateInChannelNotesRanking(note.channelId, note, 1);
 						}
 					} else {

@@ -23,6 +23,7 @@ export interface IObject {
 	published?: string;
 	cc?: ApObject;
 	to?: ApObject;
+	audience?: ApObject;
 	attributedTo?: ApObject;
 	attachment?: IApDocument[];
 	inReplyTo?: any;

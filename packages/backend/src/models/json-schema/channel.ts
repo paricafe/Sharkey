@@ -40,6 +40,21 @@ export const packedChannelSchema = {
 			format: 'url',
 			nullable: true, optional: false,
 		},
+		bannerId: {
+			type: 'string',
+			format: 'id',
+			nullable: true, optional: false,
+		},
+		avatarUrl: {
+			type: 'string',
+			format: 'url',
+			nullable: true, optional: false,
+		},
+		avatarId: {
+			type: 'string',
+			format: 'id',
+			nullable: true, optional: false,
+		},
 		pinnedNoteIds: {
 			type: 'array',
 			nullable: false, optional: false,
@@ -71,6 +86,27 @@ export const packedChannelSchema = {
 		allowRenoteToExternal: {
 			type: 'boolean',
 			optional: false, nullable: false,
+		},
+		broadcastToPublicTimeline: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		federationEnabled: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		handle: {
+			type: 'string',
+			optional: false, nullable: true,
+		},
+		postPolicy: {
+			type: 'string',
+			optional: false, nullable: false,
+			enum: ['open', 'followers', 'local_only'],
+		},
+		federatedAddress: {
+			type: 'string',
+			optional: false, nullable: true,
 		},
 		isFollowing: {
 			type: 'boolean',
