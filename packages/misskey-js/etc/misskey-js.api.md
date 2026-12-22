@@ -35,8 +35,12 @@ type Achievement = components['schemas']['Achievement'];
 // @public (undocumented)
 type AchievementName = components['schemas']['AchievementName'];
 
+// Warning: (ae-forgotten-export) The symbol "Ad" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type Ad = components['schemas']['Ad'];
+type Ad_2 = Ad & {
+    isSensitive?: boolean;
+};
 
 // Warning: (ae-forgotten-export) The symbol "operations" needs to be exported by the entry point index.d.ts
 //
@@ -88,8 +92,12 @@ type AdminAccountsFindByEmailRequest = operations['admin___accounts___find-by-em
 // @public (undocumented)
 type AdminAccountsFindByEmailResponse = operations['admin___accounts___find-by-email']['responses']['200']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminAdCreateRequest" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminAdCreateRequest = operations['admin___ad___create']['requestBody']['content']['application/json'];
+type AdminAdCreateRequest_2 = AdminAdCreateRequest & {
+    isSensitive?: boolean;
+};
 
 // @public (undocumented)
 type AdminAdCreateResponse = operations['admin___ad___create']['responses']['200']['content']['application/json'];
@@ -103,11 +111,19 @@ type AdminAdListRequest = operations['admin___ad___list']['requestBody']['conten
 // @public (undocumented)
 type AdminAdListResponse = operations['admin___ad___list']['responses']['200']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminAdUpdateRequest" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminAdUpdateRequest = operations['admin___ad___update']['requestBody']['content']['application/json'];
+type AdminAdUpdateRequest_2 = AdminAdUpdateRequest & {
+    isSensitive?: boolean;
+};
 
+// Warning: (ae-forgotten-export) The symbol "AdminAnnouncementsCreateRequest" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminAnnouncementsCreateRequest = operations['admin___announcements___create']['requestBody']['content']['application/json'];
+type AdminAnnouncementsCreateRequest_2 = AdminAnnouncementsCreateRequest & {
+    autoArchiveAt?: number | null;
+};
 
 // @public (undocumented)
 type AdminAnnouncementsCreateResponse = operations['admin___announcements___create']['responses']['200']['content']['application/json'];
@@ -118,11 +134,26 @@ type AdminAnnouncementsDeleteRequest = operations['admin___announcements___delet
 // @public (undocumented)
 type AdminAnnouncementsListRequest = operations['admin___announcements___list']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminAnnouncementsListResponse" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminAnnouncementsListResponse = operations['admin___announcements___list']['responses']['200']['content']['application/json'];
+type AdminAnnouncementsListResponse_2 = Array<AdminAnnouncementsListResponse[number] & {
+    display?: 'dialog' | 'normal' | 'banner';
+    forExistingUsers?: boolean;
+    silence?: boolean;
+    needConfirmationToRead?: boolean;
+    autoArchiveAt?: string | null;
+    userId?: string | null;
+    isActive?: boolean;
+}>;
 
+// Warning: (ae-forgotten-export) The symbol "AdminAnnouncementsUpdateRequest" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminAnnouncementsUpdateRequest = operations['admin___announcements___update']['requestBody']['content']['application/json'];
+type AdminAnnouncementsUpdateRequest_2 = AdminAnnouncementsUpdateRequest & {
+    autoArchiveAt?: number | null;
+    isActive?: boolean;
+};
 
 // @public (undocumented)
 type AdminApproveUserRequest = operations['admin___approve-user']['requestBody']['content']['application/json'];
@@ -214,8 +245,12 @@ type AdminEmojiImportZipRequest = operations['admin___emoji___import-zip']['requ
 // @public (undocumented)
 type AdminEmojiListRemoteRequest = operations['admin___emoji___list-remote']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminEmojiListRemoteResponse" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminEmojiListRemoteResponse = operations['admin___emoji___list-remote']['responses']['200']['content']['application/json'];
+type AdminEmojiListRemoteResponse_2 = Array<AdminEmojiListRemoteResponse[number] & {
+    license?: string | null;
+}>;
 
 // @public (undocumented)
 type AdminEmojiListRequest = operations['admin___emoji___list']['requestBody']['content']['application/json'];
@@ -280,8 +315,11 @@ type AdminInviteListRequest = operations['admin___invite___list']['requestBody']
 // @public (undocumented)
 type AdminInviteListResponse = operations['admin___invite___list']['responses']['200']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminMetaResponse" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "UpstreamAdminMetaExtras" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminMetaResponse = operations['admin___meta']['responses']['200']['content']['application/json'];
+type AdminMetaResponse_2 = AdminMetaResponse & UpstreamAdminMetaExtras;
 
 // @public (undocumented)
 type AdminNsfwUserRequest = operations['admin___nsfw-user']['requestBody']['content']['application/json'];
@@ -538,8 +576,10 @@ type AdminUnsuspendUserRequest = operations['admin___unsuspend-user']['requestBo
 // @public (undocumented)
 type AdminUpdateAbuseUserReportRequest = operations['admin___update-abuse-user-report']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "AdminUpdateMetaRequest" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type AdminUpdateMetaRequest = operations['admin___update-meta']['requestBody']['content']['application/json'];
+type AdminUpdateMetaRequest_2 = AdminUpdateMetaRequest & UpstreamAdminMetaExtras;
 
 // @public (undocumented)
 type AdminUpdateProxyAccountRequest = operations['admin___update-proxy-account']['requestBody']['content']['application/json'];
@@ -734,8 +774,12 @@ type BubbleGameRankingResponse = operations['bubble-game___ranking']['responses'
 // @public (undocumented)
 type BubbleGameRegisterRequest = operations['bubble-game___register']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "Channel_2" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type Channel = components['schemas']['Channel'];
+type Channel = Channel_2 & {
+    isMuting?: boolean;
+};
 
 // Warning: (ae-forgotten-export) The symbol "AnyOf" needs to be exported by the entry point index.d.ts
 //
@@ -1340,8 +1384,12 @@ type ChatMessagesUserTimelineResponse = operations['chat___messages___user-timel
 // @public (undocumented)
 type ChatReadAllRequest = operations['chat___read-all']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "ChatRoom" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type ChatRoom = components['schemas']['ChatRoom'];
+type ChatRoom_2 = ChatRoom & {
+    invitationExists?: boolean;
+};
 
 // @public (undocumented)
 type ChatRoomInvitation = components['schemas']['ChatRoomInvitation'];
@@ -1700,6 +1748,23 @@ declare namespace entities {
         ModerationLog,
         ServerStats,
         ServerStatsLog,
+        QueueStatsLog,
+        QueueJob,
+        UserWebhook,
+        NoteReactionWithNote,
+        MetaClientOptions,
+        AdminMetaResponse_2 as AdminMetaResponse,
+        AdminUpdateMetaRequest_2 as AdminUpdateMetaRequest,
+        Ad_2 as Ad,
+        AdminAdCreateRequest_2 as AdminAdCreateRequest,
+        AdminAdUpdateRequest_2 as AdminAdUpdateRequest,
+        AdminAnnouncementsListResponse_2 as AdminAnnouncementsListResponse,
+        AdminAnnouncementsCreateRequest_2 as AdminAnnouncementsCreateRequest,
+        AdminAnnouncementsUpdateRequest_2 as AdminAnnouncementsUpdateRequest,
+        AdminEmojiListRemoteResponse_2 as AdminEmojiListRemoteResponse,
+        Channel,
+        ChatRoom_2 as ChatRoom,
+        MeDetailed,
         QUEUE_TYPES,
         QueueType,
         EmojiAdded,
@@ -1736,18 +1801,13 @@ declare namespace entities {
         AdminAccountsDeleteRequest,
         AdminAccountsFindByEmailRequest,
         AdminAccountsFindByEmailResponse,
-        AdminAdCreateRequest,
         AdminAdCreateResponse,
         AdminAdDeleteRequest,
         AdminAdListRequest,
         AdminAdListResponse,
-        AdminAdUpdateRequest,
-        AdminAnnouncementsCreateRequest,
         AdminAnnouncementsCreateResponse,
         AdminAnnouncementsDeleteRequest,
         AdminAnnouncementsListRequest,
-        AdminAnnouncementsListResponse,
-        AdminAnnouncementsUpdateRequest,
         AdminApproveUserRequest,
         AdminAvatarDecorationsCreateRequest,
         AdminAvatarDecorationsCreateResponse,
@@ -1780,7 +1840,6 @@ declare namespace entities {
         AdminEmojiListRequest,
         AdminEmojiListResponse,
         AdminEmojiListRemoteRequest,
-        AdminEmojiListRemoteResponse,
         AdminEmojiRemoveAliasesBulkRequest,
         AdminEmojiSetAliasesBulkRequest,
         AdminEmojiSetCategoryBulkRequest,
@@ -1800,7 +1859,6 @@ declare namespace entities {
         AdminInviteCreateResponse,
         AdminInviteListRequest,
         AdminInviteListResponse,
-        AdminMetaResponse,
         AdminNsfwUserRequest,
         AdminPromoCreateRequest,
         AdminQueueClearRequest,
@@ -1886,7 +1944,6 @@ declare namespace entities {
         AdminUnsilenceUserRequest,
         AdminUnsuspendUserRequest,
         AdminUpdateAbuseUserReportRequest,
-        AdminUpdateMetaRequest,
         AdminUpdateProxyAccountRequest,
         AdminUpdateProxyAccountResponse,
         AdminUpdateUserNoteRequest,
@@ -2454,13 +2511,11 @@ declare namespace entities {
         UserDetailedNotMeOnly,
         MeDetailedOnly,
         UserDetailedNotMe,
-        MeDetailed,
         UserDetailed,
         User,
         UserList,
         Achievement,
         AchievementName,
-        Ad,
         Announcement,
         App,
         Note,
@@ -2477,7 +2532,6 @@ declare namespace entities {
         InviteCode,
         Page,
         PageBlock,
-        Channel,
         QueueStat,
         QueueStats,
         QueueLog,
@@ -2515,7 +2569,6 @@ declare namespace entities {
         ChatMessageLite,
         ChatMessageLiteFor1on1,
         ChatMessageLiteForRoom,
-        ChatRoom,
         ChatRoomInvitation,
         ChatRoomMembership
     }
@@ -3175,11 +3228,23 @@ type IWebhooksTestRequest = operations['i___webhooks___test']['requestBody']['co
 // @public (undocumented)
 type IWebhooksUpdateRequest = operations['i___webhooks___update']['requestBody']['content']['application/json'];
 
+// Warning: (ae-forgotten-export) The symbol "MeDetailed_2" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-type MeDetailed = components['schemas']['MeDetailed'];
+type MeDetailed = MeDetailed_2 & {
+    followApprovalLocalSeconds?: number | null;
+    followApprovalRemoteSeconds?: number | null;
+};
 
 // @public (undocumented)
 type MeDetailedOnly = components['schemas']['MeDetailedOnly'];
+
+// @public (undocumented)
+type MetaClientOptions = {
+    entrancePageStyle: 'classic' | 'simple';
+    showActivitiesForVisitor?: boolean;
+    showTimelineForVisitor?: boolean;
+};
 
 // @public (undocumented)
 type MetaDetailed = components['schemas']['MetaDetailed'];
@@ -3503,6 +3568,11 @@ type NoteFavorite = components['schemas']['NoteFavorite'];
 type NoteReaction = components['schemas']['NoteReaction'];
 
 // @public (undocumented)
+type NoteReactionWithNote = Omit<UsersReactionsResponse[number], 'note'> & {
+    note: Note;
+};
+
+// @public (undocumented)
 type NotesBubbleTimelineRequest = operations['notes___bubble-timeline']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -3760,7 +3830,7 @@ type Notification = components['schemas']['Notification'];
 type NotificationsCreateRequest = operations['notifications___create']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
-export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollVote", "pollEnded", "receiveFollowRequest", "followRequestAccepted", "groupInvited", "app", "roleAssigned", "chatRoomInvitationReceived", "achievementEarned", "edited", "scheduledNoteFailed", "scheduledNotePosted"];
+export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollVote", "pollEnded", "receiveFollowRequest", "followRequestAccepted", "groupInvited", "app", "roleAssigned", "chatRoomInvitationReceived", "achievementEarned", "edited", "scheduledNoteFailed", "scheduledNotePosted", "exportCompleted", "importCompleted", "login", "createToken", "test"];
 
 // @public (undocumented)
 export function nyaize(text: string): string;
@@ -3862,7 +3932,7 @@ type PromoReadRequest = operations['promo___read']['requestBody']['content']['ap
 type PureRenote = Omit<Note, 'renote' | 'renoteId' | 'reply' | 'replyId' | 'text' | 'cw' | 'files' | 'fileIds' | 'poll'> & AllNullRecord<Pick<Note, 'reply' | 'replyId' | 'text' | 'cw' | 'poll'>> & {
     files: [];
     fileIds: [];
-} & NonNullableRecord<Pick<Note, 'renote' | 'renoteId'>>;
+} & NonNullableRecord<Pick<Note, 'renoteId'>> & Pick<Note, 'renote'>;
 
 // @public (undocumented)
 const QUEUE_TYPES: readonly ["daemon", "system", "endedPollNotification", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "scheduleNotePost", "backgroundTask"];
@@ -3872,6 +3942,9 @@ type QueueCount = components['schemas']['QueueCount'];
 
 // @public (undocumented)
 type QueueCounts = components['schemas']['QueueCounts'];
+
+// @public (undocumented)
+type QueueJob = AdminQueueJobsResponse[number];
 
 // @public (undocumented)
 type QueueLog = components['schemas']['QueueLog'];
@@ -3886,7 +3959,13 @@ type QueueStat = components['schemas']['QueueStat'];
 type QueueStats = components['schemas']['QueueStats'];
 
 // @public (undocumented)
+type QueueStatsLog = QueueLogs[];
+
+// @public (undocumented)
 type QueueType = typeof QUEUE_TYPES[number];
+
+// @public (undocumented)
+export const queueTypes: readonly ["daemon", "system", "endedPollNotification", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "scheduleNotePost", "backgroundTask"];
 
 // @public (undocumented)
 type RenoteMuteCreateRequest = operations['renote-mute___create']['requestBody']['content']['application/json'];
@@ -3986,6 +4065,9 @@ type RoleLite = components['schemas']['RoleLite'];
 
 // @public (undocumented)
 type RolePolicies = components['schemas']['RolePolicies'];
+
+// @public (undocumented)
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "scheduleNoteMax", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canUseTranslator", "canFetchLBMetadata", "canHideAds", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "canImportNotes", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "canTrend", "canViewFederation"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];
@@ -4125,7 +4207,7 @@ type SponsorsResponse = operations['sponsors']['responses']['200']['content']['a
 // @public (undocumented)
 type StatsResponse = operations['stats']['responses']['200']['content']['application/json'];
 
-// @public
+// @public (undocumented)
 export class Stream extends EventEmitter<StreamEvents> implements IStream {
     constructor(origin: string, user: {
         token: string;
@@ -4136,6 +4218,7 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
         maxReconnectionDelay?: number;
         connectionTimeout?: number;
     });
+    // (undocumented)
     close(): void;
     // (undocumented)
     disconnectToChannel(connection: NonSharedConnection): void;
@@ -4153,6 +4236,7 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
     removeSharedConnection(connection: SharedConnection): void;
     // (undocumented)
     removeSharedConnectionPool(pool: Pool): void;
+    // (undocumented)
     send(typeOrPayload: string): void;
     // (undocumented)
     send(typeOrPayload: string, payload: unknown): void;
@@ -4405,6 +4489,9 @@ type UsersShowResponse = operations['users___show']['responses']['200']['content
 type UsersUpdateMemoRequest = operations['users___update-memo']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type UserWebhook = IWebhooksListResponse[number];
+
+// @public (undocumented)
 type V2AdminEmojiListRequest = operations['v2___admin___emoji___list']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -4412,7 +4499,7 @@ type V2AdminEmojiListResponse = operations['v2___admin___emoji___list']['respons
 
 // Warnings were encountered during analysis:
 //
-// built/entities.d.ts:32:5 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
+// built/entities.d.ts:33:5 - (ae-forgotten-export) The symbol "ModerationLogPayloads" needs to be exported by the entry point index.d.ts
 // built/streaming.types.d.ts:233:13 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
 // built/streaming.types.d.ts:247:13 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 

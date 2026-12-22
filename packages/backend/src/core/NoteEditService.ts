@@ -263,18 +263,11 @@ export class NoteEditService implements OnApplicationShutdown {
 		// keep the same visibility as the original note
 		data.visibility = oldNote.visibility;
 		data.localOnly = oldNote.localOnly;
-		if (oldNote.channelId && data.channel == null) {
-			data.channel = await this.channelsRepository.findOneBy({ id: oldNote.channelId });
-		}
-
-		if (data.reply && (data.reply.visibility === 'public' || data.reply.visibility === 'home')) {
-			if (data.channel && data.reply.channelId !== data.channel.id) {
-				data.channel = data.reply.channelId
-					? await this.channelsRepository.findOneBy({ id: data.reply.channelId })
-					: null;
-			} else if (data.channel == null && data.reply.channelId) {
-				data.channel = await this.channelsRepository.findOneBy({ id: data.reply.channelId });
-			}
+		data.channel = oldNote.channelId
+			? await this.channelsRepository.findOneBy({ id: oldNote.channelId })
+			: null;
+		if (oldNote.visibility === 'specified' && (!data.visibleUsers || data.visibleUsers.length === 0) && oldNote.visibleUserIds.length > 0) {
+			data.visibleUsers = await this.usersRepository.findBy({ id: In(oldNote.visibleUserIds) });
 		}
 
 		if (data.updatedAt == null) data.updatedAt = this.timeService.date;

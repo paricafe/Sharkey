@@ -35,6 +35,7 @@ import {
 	enrichChannelMuteStateIfNeeded,
 	handleInterceptedCompatEndpoint,
 	isInterceptedCompatEndpoint,
+	LOCAL_NOTE_DRAFT_LIMIT,
 } from '../src/runtime/local-drafts-adapter.js';
 
 describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridge)', () => {
@@ -134,16 +135,33 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 				scheduledAt: new Date(futureMs).toISOString(),
 				note: {
 					text: 'Scheduled hello #sharkey',
-					cw: 'spoiler',
+					cw: 'spoiler' as string | null,
 					visibility: 'home',
-					localOnly: false,
-					fileIds: [],
+					localOnly: true,
+					channel: 'ch-1',
+					fileIds: [] as string[],
 				},
 			},
 		];
 
 		const backend = vi.fn(async (ep: string, params?: Record<string, unknown>) => {
 			if (ep === 'notes/schedule/create') {
+				serverSchedules = [
+					{
+						id: 'sk-sched-2',
+						userId: 'acc-a',
+						scheduledAt: new Date((params?.scheduleNote as { scheduledAt: number }).scheduledAt).toISOString(),
+						note: {
+							text: String(params?.text ?? ''),
+							cw: (params?.cw as string | null) ?? null,
+							visibility: String(params?.visibility ?? 'public'),
+							localOnly: Boolean(params?.localOnly),
+							channel: (params?.channelId as string | undefined) ?? '',
+							fileIds: [],
+						},
+					},
+					...serverSchedules,
+				];
 				return undefined;
 			}
 			if (ep === 'notes/schedule/list') {
@@ -152,6 +170,9 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 			if (ep === 'notes/schedule/delete') {
 				serverSchedules = serverSchedules.filter((item) => item.id !== params?.noteId);
 				return undefined;
+			}
+			if (ep === 'channels/show') {
+				return { id: params?.channelId, name: 'Quiet Channel' };
 			}
 			return {};
 		});
@@ -163,13 +184,15 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 			backend as never,
 		);
 
-		await handleInterceptedCompatEndpoint<Misskey.entities.NotesDraftsUpdateResponse>(
+		const promoted = await handleInterceptedCompatEndpoint<Misskey.entities.NotesDraftsUpdateResponse>(
 			'notes/drafts/update',
 			{
 				draftId: local.createdDraft.id,
 				text: 'Promote me',
 				hashtag: 'tag1 #tag2',
 				visibility: 'home',
+				localOnly: true,
+				channelId: 'ch-1',
 				scheduledAt: futureMs,
 				isActuallyScheduled: true,
 			},
@@ -181,11 +204,18 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 			expect.objectContaining({
 				text: 'Promote me #tag1 #tag2',
 				visibility: 'home',
+				localOnly: true,
+				channelId: 'ch-1',
 				scheduleNote: { scheduledAt: futureMs },
 			}),
 			undefined,
 			undefined,
 		);
+		expect(promoted.updatedDraft.id).toBe('sched:sk-sched-2');
+		expect(promoted.updatedDraft.localOnly).toBe(true);
+		expect(promoted.updatedDraft.channelId).toBe('ch-1');
+		expect(promoted.updatedDraft.channel).toMatchObject({ id: 'ch-1', name: 'Quiet Channel' });
+
 		// Old local draft was cleaned up upon promotion
 		const remainingLocal = await handleInterceptedCompatEndpoint<Misskey.entities.NoteDraft[]>(
 			'notes/drafts/list',
@@ -194,17 +224,19 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 		);
 		expect(remainingLocal).toHaveLength(0);
 
-		// Listing scheduled drafts maps Sharkey schedule rows with sched: prefix
+		// Listing scheduled drafts maps Sharkey schedule rows with sched: prefix, localOnly and channel
 		const scheduledList = await handleInterceptedCompatEndpoint<Misskey.entities.NoteDraft[]>(
 			'notes/drafts/list',
 			{ scheduled: true },
 			backend as never,
 		);
-		expect(scheduledList).toHaveLength(1);
-		expect(scheduledList[0]?.id).toBe('sched:sk-sched-1');
-		expect(scheduledList[0]?.isActuallyScheduled).toBe(true);
+		expect(scheduledList).toHaveLength(2);
+		expect(scheduledList[1]?.id).toBe('sched:sk-sched-1');
+		expect(scheduledList[1]?.isActuallyScheduled).toBe(true);
+		expect(scheduledList[1]?.localOnly).toBe(true);
+		expect(scheduledList[1]?.channelId).toBe('ch-1');
 
-		// Cancelling schedule deletes server schedule and preserves note content as a local draft
+		// Cancelling schedule persists local draft BEFORE deleting server schedule and preserves localOnly + channelId
 		const cancelled = await handleInterceptedCompatEndpoint<Misskey.entities.NotesDraftsUpdateResponse>(
 			'notes/drafts/update',
 			{
@@ -218,6 +250,86 @@ describe('local-drafts-adapter (Sharkey IDB drafts + native notes/schedule bridg
 		expect(cancelled.updatedDraft.id).toMatch(/^ld_/);
 		expect(cancelled.updatedDraft.isActuallyScheduled).toBe(false);
 		expect(cancelled.updatedDraft.text).toBe('Scheduled hello #sharkey');
+		expect(cancelled.updatedDraft.localOnly).toBe(true);
+		expect(cancelled.updatedDraft.channelId).toBe('ch-1');
+		expect(cancelled.updatedDraft.channel).toMatchObject({ id: 'ch-1', name: 'Quiet Channel' });
+	});
+
+	it('never deletes server schedule if list lookup fails and enforces 200-draft capacity limit', async () => {
+		const deleteCalls: string[] = [];
+		const failingListBackend = vi.fn(async (ep: string, params?: Record<string, unknown>) => {
+			if (ep === 'notes/schedule/list') {
+				throw new Error('Network error');
+			}
+			if (ep === 'notes/schedule/delete') {
+				deleteCalls.push(String(params?.noteId));
+			}
+			return {};
+		});
+
+		await expect(
+			handleInterceptedCompatEndpoint(
+				'notes/drafts/update',
+				{ draftId: 'sched:must-not-lose', isActuallyScheduled: false, scheduledAt: null },
+				failingListBackend as never,
+			),
+		).rejects.toThrow('Network error');
+		expect(deleteCalls).toHaveLength(0);
+
+		// If server deleted the schedule row before throwing (ambiguous delete failure), keep the local draft copy
+		let ambiguousSchedules = [{
+			id: 'sk-ambiguous',
+			userId: 'acc-a',
+			scheduledAt: new Date(Date.now() + 3600_000).toISOString(),
+			note: { text: 'Survive dropped delete response', visibility: 'public', localOnly: false, fileIds: [] as string[] },
+		}];
+		const ambiguousDeleteBackend = vi.fn(async (ep: string) => {
+			if (ep === 'notes/schedule/list') return ambiguousSchedules;
+			if (ep === 'notes/schedule/delete') {
+				ambiguousSchedules = [];
+				throw new Error('Socket hang up after DB delete');
+			}
+			return {};
+		});
+		await expect(
+			handleInterceptedCompatEndpoint(
+				'notes/drafts/update',
+				{ draftId: 'sched:sk-ambiguous', isActuallyScheduled: false, scheduledAt: null },
+				ambiguousDeleteBackend as never,
+			),
+		).rejects.toThrow('Socket hang up after DB delete');
+		const survivingDrafts = await handleInterceptedCompatEndpoint<Misskey.entities.NoteDraft[]>(
+			'notes/drafts/list',
+			{ scheduled: false },
+			ambiguousDeleteBackend as never,
+		);
+		expect(survivingDrafts).toHaveLength(1);
+		expect(survivingDrafts[0]?.text).toBe('Survive dropped delete response');
+		await handleInterceptedCompatEndpoint('notes/drafts/delete', { draftId: survivingDrafts[0]!.id }, ambiguousDeleteBackend as never);
+
+		const okBackend = vi.fn(async () => []);
+		for (let i = 0; i < LOCAL_NOTE_DRAFT_LIMIT; i++) {
+			await handleInterceptedCompatEndpoint(
+				'notes/drafts/create',
+				{ text: `Draft #${i + 1}`, isActuallyScheduled: false },
+				okBackend as never,
+			);
+		}
+		await expect(
+			handleInterceptedCompatEndpoint(
+				'notes/drafts/create',
+				{ text: 'Overflow draft', isActuallyScheduled: false },
+				okBackend as never,
+			),
+		).rejects.toThrow(/Note draft limit/);
+
+		const allDrafts = await handleInterceptedCompatEndpoint<Misskey.entities.NoteDraft[]>(
+			'notes/drafts/list',
+			{ scheduled: false, limit: LOCAL_NOTE_DRAFT_LIMIT + 5 },
+			okBackend as never,
+		);
+		expect(allDrafts).toHaveLength(LOCAL_NOTE_DRAFT_LIMIT);
+		expect(allDrafts[LOCAL_NOTE_DRAFT_LIMIT - 1]?.text).toBe('Draft #1');
 	});
 
 	it('stores client-side channel mutes per account and enriches channels/* responses', async () => {

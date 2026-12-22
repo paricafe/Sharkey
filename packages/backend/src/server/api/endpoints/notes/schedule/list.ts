@@ -4,13 +4,14 @@
  */
 
 import ms from 'ms';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
-import type { MiNote, MiUser, MiNoteSchedule, NoteScheduleRepository, NotesRepository } from '@/models/_.js';
+import type { ChannelsRepository, MiChannel, MiNote, MiUser, MiNoteSchedule, NoteScheduleRepository, NotesRepository } from '@/models/_.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
+import { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { Packed } from '@/misc/json-schema.js';
 import { noteVisibilities } from '@/types.js';
@@ -92,6 +93,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private noteEntityService: NoteEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private queryService: QueryService,
+
+		@Optional()
+		@Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+
+		@Optional()
+		private channelEntityService?: ChannelEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const query = this.queryService.makePaginationQuery(this.noteScheduleRepository.createQueryBuilder('note'), ps.sinceId, ps.untilId)
@@ -100,6 +108,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const refNoteIds = scheduleNotes.flatMap(s => [s.note.reply, s.note.renote]).filter(id => id != null);
 			const refNotesList = await this.notesRepository.findBy({ id: In(refNoteIds) });
 			const refNotesMap = new Map(refNotesList.map(n => [n.id, n]));
+			const refChannelIds = [...new Set(scheduleNotes.map(s => s.note.channel).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+			const refChannelsList: MiChannel[] = (refChannelIds.length > 0 && this.channelsRepository)
+				? await this.channelsRepository.findBy({ id: In(refChannelIds) })
+				: [];
+			const refChannelsMap = new Map<string, Packed<'Channel'>>();
+			if (this.channelEntityService) {
+				for (const ch of refChannelsList) {
+					refChannelsMap.set(ch.id, await this.channelEntityService.pack(ch, me));
+				}
+			}
 			const user = await this.userEntityService.pack(me, me);
 			const scheduleNotesPack: {
 				id: string;
@@ -119,6 +137,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}[] = await promiseMap(scheduleNotes, async (item: MiNoteSchedule) => {
 				const renote = await this.fetchNote(item.note.renote, me, refNotesMap);
 				const reply = await this.fetchNote(item.note.reply, me, refNotesMap);
+				const channelId = item.note.channel ?? null;
+				const channel = channelId ? (refChannelsMap.get(channelId) ?? null) : null;
 
 				return {
 					...item,
@@ -128,6 +148,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						text: item.note.text ?? '',
 						user: user,
 						visibility: item.note.visibility ?? 'public',
+						localOnly: Boolean(item.note.localOnly),
 						reactionAcceptance: item.note.reactionAcceptance ?? null,
 						visibleUsers: item.note.visibleUsers ? await this.userEntityService.packMany(item.note.visibleUsers.map(u => u.id), me) : [],
 						fileIds: item.note.files ? item.note.files : [],
@@ -138,6 +159,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						renote, reply,
 						renoteId: item.note.renote,
 						replyId: item.note.reply,
+						channelId,
+						channel,
 						poll: item.note.poll ? await this.fillPoll(item.note.poll) : undefined,
 					},
 				};

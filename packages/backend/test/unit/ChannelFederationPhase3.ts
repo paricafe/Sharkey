@@ -10,6 +10,7 @@ import {
 	ChannelFederationService,
 	normalizeChannelHandle,
 } from '@/core/ChannelFederationService.js';
+import { NoteEditService } from '@/core/NoteEditService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ApMfmService } from '@/core/activitypub/ApMfmService.js';
 import { MfmService } from '@/core/MfmService.js';
@@ -324,5 +325,125 @@ describe('ApRendererService federated channel note footer & audience', () => {
 		expect(rendered.audience).toBe('https://shweet.icu/channels/ch001');
 		expect((rendered as any)._misskey_content).toBe('Contact me at mail@ch_coffee.org\n\n📺 @ch_coffee@shweet.icu');
 		expect(rendered.content).toContain('<span class="channel-inline">📺 <span class="h-card"><a href="https://shweet.icu/channels/ch001" class="u-url mention">@<span>ch_coffee@shweet.icu</span></a></span></span>');
+	});
+});
+
+describe('NoteEditService channel membership invariance on edit', () => {
+	test('never escalates a private or unchanneled reply into parent reply channel on edit', async () => {
+		const idService = new IdService({ now: NOW } as never, BASE_CONFIG as never);
+		const parentChannelNote = {
+			id: idService.gen(NOW - 5000),
+			userId: 'localAlice',
+			userHost: null,
+			channelId: 'ch001',
+			threadId: null,
+			visibility: 'public',
+			localOnly: false,
+		} as unknown as MiNote;
+		const remoteDmReply = {
+			id: idService.gen(NOW - 2000),
+			userId: 'remoteBob',
+			userHost: 'remote.example',
+			replyId: parentChannelNote.id,
+			renoteId: null,
+			channelId: null,
+			visibility: 'specified',
+			visibleUserIds: ['localAlice'],
+			localOnly: false,
+			text: 'Private DM reply',
+			cw: null,
+			fileIds: [],
+			hasPoll: false,
+			reactions: {},
+			reactionAndUserPairCache: [],
+			updatedAt: null,
+		} as unknown as MiNote;
+
+		const updatedPatches: Array<Partial<MiNote>> = [];
+		const notesRepository = {
+			findOneBy: jest.fn(async ({ id }: { id: string }) => {
+				if (id === remoteDmReply.id) return remoteDmReply;
+				if (id === parentChannelNote.id) return parentChannelNote;
+				return null;
+			}),
+			update: jest.fn(async (_id: string, patch: Partial<MiNote>) => {
+				updatedPatches.push(patch);
+				return { affected: 1 };
+			}),
+			findOneByOrFail: jest.fn(async () => ({ ...remoteDmReply, ...updatedPatches.at(-1) })),
+		};
+		const channelsFindOneBy = jest.fn(async () => makeChannel({ id: 'ch001' }));
+
+		const service = new NoteEditService(
+			{ ...BASE_CONFIG, maxNoteLength: 3000, maxRemoteNoteLength: 10000, maxCwLength: 500, maxRemoteCwLength: 1000 } as never,
+			{ sensitiveWords: [], prohibitedWords: [], silencedHosts: [], mediaSilencedHosts: [] } as never,
+			{} as never,
+			{} as never,
+			{ findBy: jest.fn(async () => [{ id: 'localAlice', username: 'alice', host: null, uri: null }]) } as never,
+			notesRepository as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ findOneBy: channelsFindOneBy } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ findOneBy: jest.fn(async () => null), insert: jest.fn(async () => undefined) } as never,
+			{ findOneBy: jest.fn(async () => null) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			idService,
+			{} as never,
+			{ createPostNoteJob: jest.fn(async () => undefined) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ getUserPolicies: jest.fn(async () => ({ canPublicNote: true, mentionLimit: 20 })) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ isSilencedHost: () => false, isMediaSilencedHost: () => false, isKeyWordIncluded: () => false } as never,
+			{} as never,
+			{
+				findUserById: jest.fn(async () => ({ id: 'localAlice', username: 'alice', host: null, uri: null })),
+				userProfileCache: { fetchMany: jest.fn(async () => []) },
+			} as never,
+			{} as never,
+			{
+				checkProhibitedWordsContain: () => false,
+				checkQuotePermissions: jest.fn(async () => undefined),
+				extractMentionedUsers: jest.fn(async () => []),
+			} as never,
+			{ date: new Date(NOW), now: NOW } as never,
+			{} as never,
+			{} as never,
+			{ isChannelFederatable: () => true } as never,
+		);
+
+		const remoteActor = {
+			id: 'remoteBob',
+			username: 'bob',
+			host: 'remote.example',
+			uri: 'https://remote.example/users/bob',
+		} as unknown as MiUser;
+
+		await service.edit(remoteActor, remoteDmReply.id, {
+			text: 'Edited private DM reply',
+			visibility: 'specified',
+			visibleUsers: [],
+		});
+
+		expect(channelsFindOneBy).not.toHaveBeenCalled();
+		expect(updatedPatches).toHaveLength(1);
+		expect(updatedPatches[0]?.channelId).toBeNull();
+		expect(updatedPatches[0]?.visibility).toBe('specified');
+		expect(updatedPatches[0]?.visibleUserIds).toEqual(['localAlice']);
 	});
 });

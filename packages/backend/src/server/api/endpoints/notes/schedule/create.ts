@@ -5,7 +5,7 @@
 
 import ms from 'ms';
 import { In } from 'typeorm';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { isPureRenote } from '@/misc/is-renote.js';
 import type { MiUser } from '@/models/User.js';
 import type {
@@ -14,16 +14,19 @@ import type {
 	BlockingsRepository,
 	DriveFilesRepository,
 	NoteScheduleRepository,
+	ChannelsRepository,
 } from '@/models/_.js';
 import type { Queues } from '@/queue/types.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiNote } from '@/models/Note.js';
+import type { MiChannel } from '@/models/Channel.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { QueueService } from '@/core/QueueService.js';
 import { IdService } from '@/core/IdService.js';
 import { MiScheduleNoteType } from '@/models/NoteSchedule.js';
 import { RoleService } from '@/core/RoleService.js';
+import { ChannelFederationService } from '@/core/ChannelFederationService.js';
 import { TimeService } from '@/global/TimeService.js';
 import { ApiError } from '../../../error.js';
 
@@ -127,12 +130,14 @@ export const paramDef = {
 			type: 'string', format: 'misskey:id',
 		} },
 		cw: { type: 'string', nullable: true, minLength: 1, maxLength: 100 },
+		localOnly: { type: 'boolean', default: false },
 		reactionAcceptance: { type: 'string', nullable: true, enum: [null, 'likeOnly', 'likeOnlyForRemote', 'nonSensitiveOnly', 'nonSensitiveOnlyForLocalLikeOnlyForRemote'], default: null },
 		noExtractMentions: { type: 'boolean', default: false },
 		noExtractHashtags: { type: 'boolean', default: false },
 		noExtractEmojis: { type: 'boolean', default: false },
 		replyId: { type: 'string', format: 'misskey:id', nullable: true },
 		renoteId: { type: 'string', format: 'misskey:id', nullable: true },
+		channelId: { type: 'string', format: 'misskey:id', nullable: true },
 
 		// anyOf内にバリデーションを書いても最初の一つしかチェックされない
 		// See https://github.com/misskey-dev/misskey/pull/10082
@@ -216,6 +221,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private roleService: RoleService,
 		private idService: IdService,
 		private readonly timeService: TimeService,
+
+		@Optional()
+		@Inject(DI.channelsRepository)
+		private channelsRepository?: ChannelsRepository,
+
+		@Optional()
+		private channelFederationService?: ChannelFederationService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const scheduleNoteCount = await this.noteScheduleRepository.countBy({ userId: me.id });
@@ -278,6 +290,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					// specified / direct noteはreject
 					throw new ApiError(meta.errors.cannotRenoteDueToVisibility);
 				}
+
+				if (renote.channelId && renote.channelId !== ps.channelId && this.channelsRepository) {
+					const renoteChannel = await this.channelsRepository.findOneBy({ id: renote.channelId });
+					if (renoteChannel == null) {
+						throw new ApiError(meta.errors.noSuchChannel);
+					} else if (!renoteChannel.allowRenoteToExternal) {
+						throw new ApiError(meta.errors.cannotRenoteOutsideOfChannel);
+					}
+				}
 			}
 
 			let reply: MiNote | null = null;
@@ -325,8 +346,20 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			} else {
 				throw new ApiError(meta.errors.cannotCreateAlreadyExpiredSchedule);
 			}
+			let channel: MiChannel | null = null;
+			if (ps.channelId != null && this.channelsRepository) {
+				channel = await this.channelsRepository.findOneBy({ id: ps.channelId, isArchived: false });
+				if (channel == null) {
+					throw new ApiError(meta.errors.noSuchChannel);
+				}
+				if (this.channelFederationService && await this.channelFederationService.isBlocked(channel.id, me)) {
+					throw new ApiError(meta.errors.youHaveBeenBlocked);
+				}
+			}
+
 			const note: MiScheduleNoteType = {
 				files: files.map(f => f.id),
+				...(channel ? { channel: channel.id } : {}),
 				poll: ps.poll ? {
 					choices: ps.poll.choices,
 					multiple: ps.poll.multiple ?? false,
@@ -336,7 +369,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				reply: reply?.id,
 				renote: renote?.id,
 				cw: ps.cw,
-				localOnly: false,
+				localOnly: Boolean(ps.localOnly),
 				reactionAcceptance: ps.reactionAcceptance,
 				visibility: ps.visibility,
 				visibleUsers,

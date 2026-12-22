@@ -211,7 +211,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				? await this.channelsRepository.findOneBy({ id: existing.channelId })
 				: null;
 
-			let resolvedPoll: { choices: string[]; multiple: boolean; expiresAt: Date | null } | undefined;
+			let resolvedPoll: { choices: string[]; multiple: boolean; expiresAt: Date | null } | null | undefined;
 			if (ps.poll !== undefined) {
 				if (ps.poll != null) {
 					let expiresAtMs = ps.poll.expiresAt ?? null;
@@ -227,6 +227,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						multiple: ps.poll.multiple ?? false,
 						expiresAt: expiresAtMs ? new Date(expiresAtMs) : null,
 					};
+				} else {
+					resolvedPoll = null;
 				}
 			} else if (existing.hasPoll) {
 				const existingPoll = await this.pollsRepository.findOneBy({ noteId: existing.id });
@@ -248,7 +250,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				const updated = await this.noteEditService.edit(me, existing.id, {
 					files,
 					poll: resolvedPoll,
-					text: trimmedText.length > 0 ? nextText : undefined,
+					text: trimmedText.length > 0 ? nextText : null,
 					reply,
 					renote,
 					cw: nextCw || null,

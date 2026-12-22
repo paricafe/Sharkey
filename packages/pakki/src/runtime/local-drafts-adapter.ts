@@ -9,8 +9,9 @@ import type * as Misskey from 'misskey-js';
 import { idbGet, idbSet } from '@/runtime/idb.js';
 import { getAccount } from '@/runtime/session.js';
 
-const LOCAL_NOTE_DRAFT_LIMIT = 200;
+export const LOCAL_NOTE_DRAFT_LIMIT = 200;
 const SCHEDULE_ID_PREFIX = 'sched:';
+const MAX_SCHEDULE_LOOKUP_PAGES = 5;
 
 type StoredDraftRecord = {
 	id: string;
@@ -63,6 +64,8 @@ type SharkeyScheduleListItem = {
 		reply?: Misskey.entities.Note | null;
 		renoteId?: string | null;
 		renote?: Misskey.entities.Note | null;
+		channelId?: string | null;
+		channel?: Misskey.entities.Channel | string | null;
 		poll?: {
 			multiple: boolean;
 			expiresAt: string | null;
@@ -128,9 +131,17 @@ async function readDraftRecords(scopeId: string): Promise<StoredDraftRecord[]> {
 	return raw.filter((item): item is StoredDraftRecord => Boolean(item && typeof item === 'object' && typeof (item as StoredDraftRecord).id === 'string'));
 }
 
-async function writeDraftRecords(scopeId: string, records: StoredDraftRecord[]): Promise<void> {
-	const trimmed = records.slice(0, LOCAL_NOTE_DRAFT_LIMIT);
-	await idbSet(getDraftStoreKey(scopeId), trimmed);
+async function writeDraftRecordsVerified(scopeId: string, records: StoredDraftRecord[], mustContainId?: string): Promise<void> {
+	if (records.length > LOCAL_NOTE_DRAFT_LIMIT) {
+		throw new Error(`Note draft limit (${LOCAL_NOTE_DRAFT_LIMIT}) reached`);
+	}
+	await idbSet(getDraftStoreKey(scopeId), records);
+	if (mustContainId) {
+		const persisted = await readDraftRecords(scopeId);
+		if (!persisted.some((r) => r.id === mustContainId)) {
+			throw new Error('Failed to persist local note draft');
+		}
+	}
 }
 
 function makeFallbackUser(userId: string, user: Misskey.entities.UserLite | null): Misskey.entities.UserLite {
@@ -148,6 +159,14 @@ function makeFallbackUser(userId: string, user: Misskey.entities.UserLite | null
 		emojis: {},
 		onlineStatus: 'unknown',
 	} as unknown as Misskey.entities.UserLite;
+}
+
+function extractScheduleChannelId(note: SharkeyScheduleListItem['note'] | undefined): string | null {
+	if (!note) return null;
+	if (typeof note.channelId === 'string' && note.channelId.length > 0) return note.channelId;
+	if (typeof note.channel === 'string' && note.channel.length > 0) return note.channel;
+	if (note.channel && typeof note.channel === 'object' && typeof note.channel.id === 'string') return note.channel.id;
+	return null;
 }
 
 async function hydrateDraftRecord(
@@ -199,12 +218,22 @@ async function hydrateDraftRecord(
 	};
 }
 
-function mapScheduleItemToNoteDraft(
+async function mapScheduleItemToNoteDraft(
 	item: SharkeyScheduleListItem,
 	fallbackUser: Misskey.entities.UserLite,
-): Misskey.entities.NoteDraft {
+	callBackend: BackendCallFn,
+	tokenOverride?: string | null,
+): Promise<Misskey.entities.NoteDraft> {
 	const scheduledMs = Date.parse(item.scheduledAt);
 	const rawChoices = item.note?.poll?.choices ?? [];
+	const channelId = extractScheduleChannelId(item.note);
+	const inlineChannel = item.note?.channel && typeof item.note.channel === 'object'
+		? item.note.channel
+		: null;
+	const channel = inlineChannel ?? (channelId
+		? await callBackend<Misskey.entities.Channel>('channels/show', { channelId }, tokenOverride).catch(() => null)
+		: null);
+
 	return {
 		id: `${SCHEDULE_ID_PREFIX}${item.id}`,
 		createdAt: item.note?.createdAt ?? item.scheduledAt,
@@ -232,11 +261,36 @@ function mapScheduleItemToNoteDraft(
 		reply: item.note?.reply ?? null,
 		renoteId: item.note?.renoteId ?? null,
 		renote: item.note?.renote ?? null,
-		channelId: null,
-		channel: null,
+		channelId,
+		channel,
 		scheduledAt: Number.isFinite(scheduledMs) ? scheduledMs : null,
 		isActuallyScheduled: true,
 	};
+}
+
+async function findScheduledItemById(
+	noteId: string,
+	callBackend: BackendCallFn,
+	tokenOverride?: string | null,
+	signal?: AbortSignal,
+): Promise<SharkeyScheduleListItem | null> {
+	let untilId: string | undefined;
+	for (let page = 0; page < MAX_SCHEDULE_LOOKUP_PAGES; page++) {
+		const rows = await callBackend<SharkeyScheduleListItem[]>(
+			'notes/schedule/list',
+			{ limit: 100, ...(untilId ? { untilId } : {}) },
+			tokenOverride,
+			signal,
+		);
+		if (!Array.isArray(rows) || rows.length === 0) return null;
+		const matched = rows.find((item) => item.id === noteId);
+		if (matched) return matched;
+		if (rows.length < 100) return null;
+		const nextUntilId = rows[rows.length - 1]?.id;
+		if (!nextUntilId || nextUntilId === untilId) return null;
+		untilId = nextUntilId;
+	}
+	return null;
 }
 
 function mergeHashtagsIntoScheduledText(text: string | null | undefined, hashtag: string | null | undefined): string | null {
@@ -354,7 +408,9 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 				tokenOverride,
 				signal,
 			);
-			const list = Array.isArray(rows) ? rows.map((row) => mapScheduleItemToNoteDraft(row, fallbackUser)) : [];
+			const list = Array.isArray(rows)
+				? await Promise.all(rows.map((row) => mapScheduleItemToNoteDraft(row, fallbackUser, callBackend, tokenOverride)))
+				: [];
 			return list as unknown as T;
 		}
 
@@ -377,7 +433,7 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 			return undefined as T;
 		}
 		const records = await readDraftRecords(scope.scopeId);
-		await writeDraftRecords(scope.scopeId, records.filter((r) => r.id !== draftId));
+		await writeDraftRecordsVerified(scope.scopeId, records.filter((r) => r.id !== draftId));
 		return undefined as T;
 	}
 
@@ -389,26 +445,30 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 		// Case 1: Cancel an existing server-side scheduled note back into local IndexedDB drafts
 		if (endpoint === 'notes/drafts/update' && draftId?.startsWith(SCHEDULE_ID_PREFIX) && !isActuallyScheduled) {
 			const noteId = draftId.slice(SCHEDULE_ID_PREFIX.length);
-			const scheduledRows = await callBackend<SharkeyScheduleListItem[]>('notes/schedule/list', { limit: 100 }, tokenOverride, signal).catch(() => []);
-			const target = scheduledRows.find((item) => item.id === noteId);
-			await callBackend('notes/schedule/delete', { noteId }, tokenOverride, signal);
+			const records = await readDraftRecords(scope.scopeId);
+			if (records.length >= LOCAL_NOTE_DRAFT_LIMIT) {
+				throw new Error(`Note draft limit (${LOCAL_NOTE_DRAFT_LIMIT}) reached`);
+			}
+			const target = await findScheduledItemById(noteId, callBackend, tokenOverride, signal);
+			if (!target) {
+				throw new Error('Scheduled note not found');
+			}
 
 			const nowIso = new Date().toISOString();
-			const records = await readDraftRecords(scope.scopeId);
 			const converted: StoredDraftRecord = {
 				id: genLocalDraftId(),
 				createdAt: nowIso,
 				updatedAt: nowIso,
 				userId: scope.scopeId,
-				text: target?.note?.text && target.note.text.length > 0 ? target.note.text : null,
-				cw: target?.note?.cw ?? null,
-				visibility: target?.note?.visibility ?? 'public',
-				localOnly: Boolean(target?.note?.localOnly),
-				reactionAcceptance: target?.note?.reactionAcceptance ?? null,
-				visibleUserIds: Array.isArray(target?.note?.visibleUsers) ? target.note.visibleUsers.map((u) => u.id) : [],
-				fileIds: target?.note?.fileIds ?? [],
+				text: target.note?.text && target.note.text.length > 0 ? target.note.text : null,
+				cw: target.note?.cw ?? null,
+				visibility: target.note?.visibility ?? 'public',
+				localOnly: Boolean(target.note?.localOnly),
+				reactionAcceptance: target.note?.reactionAcceptance ?? null,
+				visibleUserIds: Array.isArray(target.note?.visibleUsers) ? target.note.visibleUsers.map((u) => u.id) : [],
+				fileIds: target.note?.fileIds ?? [],
 				hashtag: null,
-				poll: target?.note?.poll
+				poll: target.note?.poll
 					? {
 						choices: target.note.poll.choices.map((c) => (typeof c === 'string' ? c : c.text)),
 						multiple: Boolean(target.note.poll.multiple),
@@ -416,12 +476,28 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 						expiredAfter: null,
 					}
 					: null,
-				replyId: target?.note?.replyId ?? null,
-				renoteId: target?.note?.renoteId ?? null,
-				channelId: null,
+				replyId: target.note?.replyId ?? null,
+				renoteId: target.note?.renoteId ?? null,
+				channelId: extractScheduleChannelId(target.note),
 				scheduledAt: null,
 			};
-			await writeDraftRecords(scope.scopeId, [converted, ...records]);
+
+			// Persist and verify local draft BEFORE deleting server schedule so content can never be lost
+			await writeDraftRecordsVerified(scope.scopeId, [converted, ...records], converted.id);
+			try {
+				await callBackend('notes/schedule/delete', { noteId }, tokenOverride, signal);
+			} catch (err) {
+				const stillOnServer = await findScheduledItemById(noteId, callBackend, tokenOverride)
+					.then((found) => found != null)
+					.catch(() => false);
+				if (stillOnServer) {
+					const current = await readDraftRecords(scope.scopeId).catch(() => null);
+					if (current) {
+						await idbSet(getDraftStoreKey(scope.scopeId), current.filter((r) => r.id !== converted.id)).catch(() => {});
+					}
+				}
+				throw err;
+			}
 			const hydrated = await hydrateDraftRecord(converted, fallbackUser, callBackend, tokenOverride);
 			return { updatedDraft: hydrated } as unknown as T;
 		}
@@ -440,14 +516,21 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 			);
 			const cwRaw = typeof params.cw === 'string' && params.cw.trim().length > 0 ? params.cw.slice(0, 100) : null;
 			const rawPoll = params.poll && typeof params.poll === 'object' ? (params.poll as StoredDraftRecord['poll']) : null;
+			const localOnly = Boolean(params.localOnly);
+			const channelId = typeof params.channelId === 'string' && params.channelId.length > 0 ? params.channelId : null;
+			const oldScheduleId = draftId?.startsWith(SCHEDULE_ID_PREFIX)
+				? draftId.slice(SCHEDULE_ID_PREFIX.length)
+				: null;
 
 			await callBackend('notes/schedule/create', {
 				visibility: typeof params.visibility === 'string' ? params.visibility : 'public',
 				...(visibleUserIds.length > 0 ? { visibleUserIds } : {}),
 				cw: cwRaw,
+				localOnly,
 				reactionAcceptance: params.reactionAcceptance ?? null,
 				replyId: typeof params.replyId === 'string' ? params.replyId : null,
 				renoteId: typeof params.renoteId === 'string' ? params.renoteId : null,
+				...(channelId ? { channelId } : {}),
 				...(mergedText ? { text: mergedText } : {}),
 				...(fileIds.length > 0 ? { fileIds } : {}),
 				...(rawPoll ? {
@@ -464,16 +547,28 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 			}, tokenOverride, signal);
 
 			if (draftId) {
-				if (draftId.startsWith(SCHEDULE_ID_PREFIX)) {
-					const oldNoteId = draftId.slice(SCHEDULE_ID_PREFIX.length);
-					await callBackend('notes/schedule/delete', { noteId: oldNoteId }, tokenOverride, signal).catch(() => {});
+				if (oldScheduleId) {
+					await callBackend('notes/schedule/delete', { noteId: oldScheduleId }, tokenOverride, signal);
 				} else {
 					const records = await readDraftRecords(scope.scopeId);
-					await writeDraftRecords(scope.scopeId, records.filter((r) => r.id !== draftId));
+					await writeDraftRecordsVerified(scope.scopeId, records.filter((r) => r.id !== draftId));
 				}
 			}
 
+			const recentRows = await callBackend<SharkeyScheduleListItem[]>('notes/schedule/list', { limit: 10 }, tokenOverride, signal).catch(() => []);
+			const matchedRow = Array.isArray(recentRows)
+				? (recentRows.find((r) => r.id !== oldScheduleId && Math.abs(Date.parse(r.scheduledAt) - scheduledAt) < 2000)
+					?? recentRows.find((r) => r.id !== oldScheduleId))
+				: undefined;
+			if (matchedRow) {
+				const mapped = await mapScheduleItemToNoteDraft(matchedRow, fallbackUser, callBackend, tokenOverride);
+				return (endpoint === 'notes/drafts/create' ? { createdDraft: mapped } : { updatedDraft: mapped }) as unknown as T;
+			}
+
 			const nowIso = new Date().toISOString();
+			const channel = channelId
+				? await callBackend<Misskey.entities.Channel>('channels/show', { channelId }, tokenOverride).catch(() => null)
+				: null;
 			const synthetic: Misskey.entities.NoteDraft = {
 				id: `${SCHEDULE_ID_PREFIX}${Date.now()}`,
 				createdAt: nowIso,
@@ -483,7 +578,7 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 				text: mergedText,
 				cw: cwRaw,
 				visibility: (typeof params.visibility === 'string' ? params.visibility : 'public') as Misskey.entities.Note['visibility'],
-				localOnly: Boolean(params.localOnly),
+				localOnly,
 				reactionAcceptance: (params.reactionAcceptance ?? null) as Misskey.entities.Note['reactionAcceptance'],
 				visibleUserIds,
 				fileIds,
@@ -494,8 +589,8 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 				reply: null,
 				renoteId: typeof params.renoteId === 'string' ? params.renoteId : null,
 				renote: null,
-				channelId: typeof params.channelId === 'string' ? params.channelId : null,
-				channel: null,
+				channelId,
+				channel,
 				scheduledAt,
 				isActuallyScheduled: true,
 			};
@@ -507,6 +602,9 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 		const nowIso = new Date().toISOString();
 		const existingIdx = draftId ? records.findIndex((r) => r.id === draftId) : -1;
 		const existing = existingIdx >= 0 ? records[existingIdx] : null;
+		if (!existing && records.length >= LOCAL_NOTE_DRAFT_LIMIT) {
+			throw new Error(`Note draft limit (${LOCAL_NOTE_DRAFT_LIMIT}) reached`);
+		}
 
 		const nextRecord: StoredDraftRecord = {
 			id: existing?.id ?? genLocalDraftId(),
@@ -549,7 +647,7 @@ export async function handleInterceptedCompatEndpoint<T = unknown>(
 		};
 
 		const nextList = [nextRecord, ...records.filter((r) => r.id !== nextRecord.id)];
-		await writeDraftRecords(scope.scopeId, nextList);
+		await writeDraftRecordsVerified(scope.scopeId, nextList, nextRecord.id);
 		const hydrated = await hydrateDraftRecord(nextRecord, fallbackUser, callBackend, tokenOverride);
 		return (endpoint === 'notes/drafts/create' ? { createdDraft: hydrated } : { updatedDraft: hydrated }) as unknown as T;
 	}

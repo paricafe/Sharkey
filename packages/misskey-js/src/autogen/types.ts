@@ -46012,6 +46012,8 @@ export interface operations {
                     visibility?: 'public' | 'home' | 'followers' | 'specified';
                     visibleUserIds?: string[];
                     cw?: string | null;
+                    /** @default false */
+                    localOnly?: boolean;
                     /**
                      * @default null
                      * @enum {string|null}
@@ -46027,6 +46029,8 @@ export interface operations {
                     replyId?: string | null;
                     /** Format: misskey:id */
                     renoteId?: string | null;
+                    /** Format: misskey:id */
+                    channelId?: string | null;
                     text?: string | null;
                     fileIds?: string[];
                     mediaIds?: string[];
