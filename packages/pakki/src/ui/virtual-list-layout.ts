@@ -89,7 +89,8 @@ export class PakkiVirtualListLayout {
 	): { start: number; end: number; top: number; bottom: number } {
 		const before = typeof overscan === 'number' ? overscan : overscan.before;
 		const after = typeof overscan === 'number' ? overscan : overscan.after;
-		const start = this.indexAt(Math.max(0, top - before));
+		const startPosition = Math.max(0, top - before);
+		const start = startPosition <= 0 ? 0 : this.indexAt(startPosition);
 		const endPosition = top + viewportHeight + after;
 		const end = endPosition <= 0 ? 0 : Math.min(this.ids.length, this.indexAt(endPosition) + 1);
 		const safeStart = Math.min(start, end);

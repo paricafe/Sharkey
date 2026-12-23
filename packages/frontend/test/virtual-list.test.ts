@@ -90,4 +90,20 @@ describe('VirtualListLayout', () => {
 		expect(upRange.start).toBe(4);
 		expect(upRange.end).toBe(15);
 	});
+
+	test('keeps leading zero-height items mounted when startPosition is at top (<= 0)', () => {
+		const layout = new VirtualListLayout(250);
+		const ids = Array.from({ length: 50 }, (_, i) => `note-${i}`);
+		layout.update(ids);
+		for (let i = 0; i < 20; i++) {
+			layout.measure(`note-${i}`, 0);
+		}
+		const atTop = layout.range(0, 800, 1400);
+		expect(atTop.start).toBe(0);
+		expect(atTop.top).toBe(0);
+		expect(atTop.end).toBeGreaterThan(20);
+
+		const scrolledPast = layout.range(1500, 800, 1400);
+		expect(scrolledPast.start).toBe(20);
+	});
 });

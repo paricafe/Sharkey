@@ -543,6 +543,7 @@ function start() {
 				height = rect.height;
 			}
 			if (width === 0 && height === 0) continue;
+			if (height <= props.gap && el.childElementCount === 0 && !(el.textContent?.trim())) continue;
 			// Items mounted directly in DOM flow (never virtualized into topSpacer) already have
 			// their real height reflected in the live scroll position on initial measurement.
 			if (freshFlowUntil.delete(id) && !everInTopSpacer.has(id)) {

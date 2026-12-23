@@ -5,10 +5,8 @@
 
 import { entities } from 'misskey-js';
 import { warningExternalWebsite } from './warning-external-website';
-import { useRouter } from '@/router';
+import { mainRouter } from '@/router';
 import { notePage } from '@/filters/note.js';
-
-const router = useRouter();
 
 /**
  * Show a note on the remote instance, if possible. Otherwise, show the local note.
@@ -18,6 +16,6 @@ export function showNoteOnOriginalInstance(note: entities.Note) {
 	if (remoteUrl) {
 		warningExternalWebsite(remoteUrl);
 	} else {
-		router.push(notePage(note));
+		mainRouter.push(notePage(note));
 	}
 }

@@ -6,7 +6,8 @@ Displays a note with either Misskey or Sharkey style, based on user preference.
 -->
 
 <template>
-<XNote
+<component
+	:is="noteComponent"
 	ref="rootEl"
 	:note="note"
 	:pinned="pinned"
@@ -20,18 +21,16 @@ Displays a note with either Misskey or Sharkey style, based on user preference.
 
 <script setup lang="ts">
 import * as Misskey from 'misskey-js';
-import { defineAsyncComponent, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import type { ComponentExposed } from 'vue-component-type-helpers';
-import type MkNote from '@/components/MkNote.vue';
-import type SkNote from '@/components/SkNote.vue';
+import MkNote from '@/components/MkNote.vue';
+import SkNote from '@/components/SkNote.vue';
 import { prefer } from '@/preferences';
 import { deepAssign } from '@/utility/merge';
 import { useMuteOverrides } from '@/utility/check-word-mute';
 
-const XNote = defineAsyncComponent(() =>
-	prefer.s.noteDesign === 'misskey'
-		? import('@/components/MkNote.vue')
-		: import('@/components/SkNote.vue'));
+const noteComponent = computed(() =>
+	prefer.r.noteDesign.value === 'misskey' ? MkNote : SkNote);
 
 const rootEl = useTemplateRef<ComponentExposed<typeof MkNote | typeof SkNote>>('rootEl');
 const muteOverrides = useMuteOverrides();

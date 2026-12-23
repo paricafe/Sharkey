@@ -11,12 +11,14 @@ const { misskeyApiMock, useChannelMock, channelDisconnectMock } = vi.hoisted(() 
 	const useChannel = vi.fn(() => {
 		const conn = {
 			on: vi.fn(() => conn),
+			off: vi.fn(() => conn),
+			send: vi.fn(),
 			dispose: disconnect,
 		};
 		return conn;
 	});
 	return {
-		misskeyApiMock: vi.fn(),
+		misskeyApiMock: vi.fn<(_ep: string, _params: Record<string, unknown>, _tok?: unknown, _sig?: AbortSignal) => Promise<unknown[]>>(async () => []),
 		useChannelMock: useChannel,
 		channelDisconnectMock: disconnect,
 	};
@@ -29,10 +31,11 @@ vi.mock('@/utility/misskey-api.js', () => ({
 vi.mock('@/stream.js', () => ({
 	useStream: () => ({
 		useChannel: useChannelMock,
+		on: vi.fn(),
+		off: vi.fn(),
+		send: vi.fn(),
 	}),
 }));
-
-vi.mock('@/i.js', () => ({ $i: { id: 'user-me' } }));
 
 import { preferState } from './init.js';
 import type { Paging } from '@/components/MkPagination.vue';
@@ -80,6 +83,45 @@ function mountApp(rootComponent: Parameters<typeof createApp>[0]): HTMLElement {
 	app.directive('tooltip', {});
 	app.directive('ripple', {});
 	app.directive('click-anime', {});
+	app.directive('hotkey', {});
+	app.directive('user-preview', {});
+	app.directive('adaptive-border', {});
+	app.component('I18n', defineComponent({
+		props: ['src', 'tag'],
+		render() {
+			return h('span');
+		},
+	}));
+	app.component('MkTime', defineComponent({
+		props: ['time', 'mode'],
+		render() {
+			return h('time');
+		},
+	}));
+	app.component('Mfm', defineComponent({
+		props: ['text', 'parsedNodes', 'author', 'nyaize', 'emojiUrls', 'enableEmojiMenu', 'enableEmojiMenuReaction', 'isAnim', 'isBlock', 'plain', 'nowrap'],
+		render() {
+			return h('span', {}, this.text);
+		},
+	}));
+	app.component('MkAvatar', defineComponent({
+		props: ['user', 'link', 'preview'],
+		render() {
+			return h('span');
+		},
+	}));
+	app.component('MkUserName', defineComponent({
+		props: ['user'],
+		render() {
+			return h('span');
+		},
+	}));
+	app.component('MkAcct', defineComponent({
+		props: ['user'],
+		render() {
+			return h('span');
+		},
+	}));
 	app.component('MkLoading', defineComponent({
 		props: {
 			em: { type: Boolean, default: false },
@@ -124,6 +166,7 @@ describe('MkPagination and MkTimeline stability regressions', () => {
 		preferState.disableStreamingTimeline = false;
 		preferState.showGapBetweenNotesInTimeline = false;
 		misskeyApiMock.mockReset();
+		misskeyApiMock.mockImplementation(async () => []);
 		useChannelMock.mockClear();
 		channelDisconnectMock.mockClear();
 	});
@@ -295,11 +338,43 @@ describe('MkPagination and MkTimeline stability regressions', () => {
 		expect(host.querySelector('[data-rendered-ids]')?.getAttribute('data-rendered-ids')).toBe('n040,n035');
 	});
 
-	test('defers offscreen pre-mounted MkTimeline stream and HTTP init until timelinePanelVisible becomes true with limit 20', async () => {
-		misskeyApiMock.mockResolvedValue([]);
+	test('defers offscreen pre-mounted MkTimeline stream and HTTP init until timelinePanelVisible becomes true with limit 20, and mounts note DOM synchronously on first page', async () => {
+		const sampleNote = {
+			id: 'n100',
+			createdAt: '2026-12-23T01:00:00.000Z',
+			userId: 'author-1',
+			user: {
+				id: 'author-1',
+				name: 'Alice',
+				username: 'alice',
+				host: null,
+				avatarUrl: 'https://example.com/a.png',
+				avatarBlurhash: null,
+				avatarDecorations: [],
+				isBot: false,
+				isCat: false,
+				emojis: {},
+				onlineStatus: 'online',
+				badgeRoles: [],
+			},
+			text: 'First page note',
+			cw: null,
+			visibility: 'public',
+			localOnly: false,
+			reactionAcceptance: null,
+			renoteCount: 0,
+			repliesCount: 0,
+			reactions: {},
+			reactionEmojis: {},
+			fileIds: [],
+			files: [],
+			replyId: null,
+			renoteId: null,
+		};
+		misskeyApiMock.mockResolvedValue([sampleNote as never]);
 		const panelVisible = ref(false);
 
-		mountApp(defineComponent({
+		const host = mountApp(defineComponent({
 			setup() {
 				provide(DI.timelinePanelVisible, panelVisible);
 				return () => h(MkTimeline, {
@@ -319,5 +394,8 @@ describe('MkPagination and MkTimeline stability regressions', () => {
 		expect(misskeyApiMock).toHaveBeenCalledTimes(1);
 		expect(misskeyApiMock.mock.calls[0]?.[0]).toBe('notes/local-timeline');
 		expect(misskeyApiMock.mock.calls[0]?.[1]).toMatchObject({ limit: 20, allowPartial: true });
+		const firstRow = host.querySelector<HTMLElement>('[data-virtual-item="n100"]');
+		expect(firstRow).not.toBeNull();
+		expect((firstRow?.firstElementChild?.childElementCount ?? 0)).toBeGreaterThan(0);
 	});
 });

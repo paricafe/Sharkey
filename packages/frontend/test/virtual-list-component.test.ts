@@ -661,4 +661,36 @@ describe('MkVirtualList', () => {
 			app.unmount();
 		}
 	});
+
+	test('does not permanently evict page 1 items when initially measured at 0px before content expands', async () => {
+		for (let i = 0; i < 20; i++) {
+			heights.set(`note-${i}`, 0);
+		}
+		const { app, items } = mountList(20, false);
+		try {
+			await flush();
+			const observer = observers.at(-1)!;
+			for (const el of scrollContainer.querySelectorAll<HTMLElement>('[data-virtual-item]')) {
+				observer.notify(el);
+			}
+			await flush();
+
+			items.value = Array.from({ length: 50 }, (_, i) => ({ id: `note-${i}` }));
+			await flush();
+
+			expect(renderedIds()[0]).toBe('note-0');
+
+			for (let i = 0; i < 20; i++) {
+				heights.set(`note-${i}`, 180);
+				const row = scrollContainer.querySelector<HTMLElement>(`[data-virtual-item="note-${i}"]`);
+				if (row) observer.notify(row);
+			}
+			await flush();
+
+			expect(renderedIds()[0]).toBe('note-0');
+			expect(renderedIds()).toContain('note-1');
+		} finally {
+			app.unmount();
+		}
+	});
 });

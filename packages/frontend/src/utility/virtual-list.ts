@@ -111,7 +111,8 @@ export class VirtualListLayout {
 		overscanBefore = 600,
 		overscanAfter = overscanBefore,
 	): { start: number; end: number; top: number; bottom: number } {
-		const start = this.indexAt(Math.max(0, top - overscanBefore));
+		const startPosition = Math.max(0, top - overscanBefore);
+		const start = startPosition <= 0 ? 0 : this.indexAt(startPosition);
 		const endPosition = top + viewportHeight + overscanAfter;
 		const end = endPosition <= 0 ? 0 : Math.min(this.ids.length, this.indexAt(endPosition) + 1);
 		const clampedStart = Math.min(start, end);
