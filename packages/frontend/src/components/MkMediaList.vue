@@ -9,6 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="mediaList.filter(media => previewable(media)).length > 0" :class="$style.container">
 		<div
 			ref="gallery"
+			:style="singleMediaStyle"
 			:class="[
 				$style.medias,
 				count === 1 ? [$style.n1, {
@@ -64,36 +65,30 @@ const popstateHandler = (): void => {
 	}
 };
 
-async function calcAspectRatio() {
-	if (!gallery.value) return;
-
-	const img = props.mediaList[0];
-
-	if (props.mediaList.length !== 1 || !(img.properties.width && img.properties.height)) {
-		gallery.value.style.aspectRatio = '';
-		return;
+const singleMediaStyle = computed(() => {
+	const previewableMedias = props.mediaList.filter(media => previewable(media));
+	if (previewableMedias.length !== 1) return undefined;
+	const item = previewableMedias[0];
+	if (!item || (!item.type.startsWith('image') && !item.type.startsWith('video'))) {
+		return undefined;
 	}
-
-	const ratioMax = (ratio: number) => {
-		if (img.properties.width == null || img.properties.height == null) return '';
-		return `${Math.max(ratio, img.properties.width / img.properties.height).toString()} / 1`;
-	};
+	const w = item.properties.width;
+	const h = item.properties.height;
+	const hasDimensions = typeof w === 'number' && typeof h === 'number' && w > 0 && h > 0;
+	const rawRatio = hasDimensions ? (w / h) : (16 / 9);
+	const ratioMax = (floorRatio: number) => `${Math.max(floorRatio, rawRatio)} / 1`;
 
 	switch (prefer.s.mediaListWithOneImageAppearance) {
 		case '16_9':
-			gallery.value.style.aspectRatio = ratioMax(16 / 9);
-			break;
+			return { aspectRatio: ratioMax(16 / 9) };
 		case '1_1':
-			gallery.value.style.aspectRatio = ratioMax(1 / 1);
-			break;
+			return { aspectRatio: ratioMax(1) };
 		case '2_3':
-			gallery.value.style.aspectRatio = ratioMax(2 / 3);
-			break;
+			return { aspectRatio: ratioMax(2 / 3) };
 		default:
-			gallery.value.style.aspectRatio = '';
-			break;
+			return { aspectRatio: hasDimensions ? `${w} / ${h}` : '16 / 9' };
 	}
-}
+});
 
 const isModule = (file: Misskey.entities.DriveFile): boolean => {
 	return FILE_TYPE_TRACKER_MODULES.includes(file.type) || FILE_EXT_TRACKER_MODULES.some((ext) => {
@@ -108,8 +103,6 @@ const isFlash = (file: Misskey.entities.DriveFile): boolean => {
 };
 
 onMounted(() => {
-	calcAspectRatio();
-
 	lightbox = new PhotoSwipeLightbox({
 		dataSource: props.mediaList
 			.filter(media => {

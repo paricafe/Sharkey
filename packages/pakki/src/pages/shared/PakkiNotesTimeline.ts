@@ -10,7 +10,8 @@ import { useOptionalPakkiBridge, usePakkiSnapshotField } from '../../core/host-c
 import { pakkiI18n } from '../../core/runtime.js';
 import { PakkiNote } from '../../note/PakkiNote.js';
 import { PakkiThreadCard } from '../../note/PakkiThreadCard.js';
-import { invalidatePakkiThreadConversationNote } from '../../note/pakki-note-actions.js';
+import { usePakkiNoteContext } from '../../note/note-context.js';
+import { checkPakkiNoteWordMute, invalidatePakkiThreadConversationNote } from '../../note/pakki-note-actions.js';
 import { Fragment, cx, h } from '../../shell/h.js';
 import { buildTimelineThreadEntries } from '../../timeline/timeline-thread.js';
 import { PakkiButton } from '../../ui/PakkiButton.js';
@@ -25,6 +26,7 @@ import { PakkiResult } from './PakkiResult.js';
 import { computeDateSeparatorPair } from './use-pakki-paginator.js';
 import { usePakkiTimelineMotion } from './use-pakki-timeline-motion.js';
 import styles from './pakki-pages-shared.module.scss';
+import type { ScrollAxis } from '@@/js/dom-scroll-anchor.js';
 import type { PakkiPaginatorHandle } from './use-pakki-paginator.js';
 import type { PakkiTimelineEntry } from '../../timeline/timeline-thread.js';
 import type { PakkiVirtualListProps } from '../../ui/PakkiVirtualList.js';
@@ -38,6 +40,7 @@ export type PakkiNotesTimelineProps = {
 	canSearch?: boolean;
 	pullToRefresh?: boolean;
 	direction?: 'down' | 'up';
+	scrollAxis?: ScrollAxis;
 	noGap?: boolean;
 	forceDisableInfiniteScroll?: boolean;
 	suspended?: boolean;
@@ -59,7 +62,6 @@ const TimelineRow = memo(({ note, threadTree, previousCreatedAt, noGap }: Pick<P
 
 	return h('div', {
 		className: noGap ? styles.timelineSepGroupNoGap : styles.timelineSepGroup,
-		'data-scroll-anchor': note.id,
 	},
 	h(PakkiDateSeparator, { prevText: sep.prevText, nextText: sep.nextText }),
 	card,
@@ -77,6 +79,7 @@ export function PakkiNotesTimeline({
 	canSearch = false,
 	pullToRefresh = true,
 	direction = 'down',
+	scrollAxis = 'normal',
 	noGap = false,
 	forceDisableInfiniteScroll = false,
 	suspended = false,
@@ -86,6 +89,7 @@ export function PakkiNotesTimeline({
 	className,
 }: PakkiNotesTimelineProps) {
 	const bridge = useOptionalPakkiBridge();
+	const noteCtx = usePakkiNoteContext();
 	const uiMode = usePakkiSnapshotField('uiMode');
 	const snapshotPullToRefresh = usePakkiSnapshotField('enablePullToRefresh');
 	const snapshotInfiniteScroll = usePakkiSnapshotField('enableInfiniteScroll');
@@ -108,12 +112,20 @@ export function PakkiNotesTimeline({
 			}
 			return prevEntriesRef.current;
 		}
+		const me = noteCtx?.currentUser;
+		const hardWords = noteCtx?.hardMutedWords;
+		const visibleItems = me && hardWords && hardWords.length > 0
+			? paginator.items.filter((note) => {
+				const appear = Misskey.note.isPureRenote(note) && note.renote != null ? note.renote : note;
+				return !checkPakkiNoteWordMute(appear, me, hardWords);
+			})
+			: paginator.items;
 		const computed = shouldGroupThreads
-			? buildTimelineThreadEntries(paginator.items, prevEntriesRef.current)
-			: paginator.items.map((note) => ({ id: note.id, note, threadTree: null }));
+			? buildTimelineThreadEntries(visibleItems, prevEntriesRef.current)
+			: visibleItems.map((note) => ({ id: note.id, note, threadTree: null }));
 		prevEntriesRef.current = computed;
 		return computed;
-	}, [paginator.items, shouldGroupThreads, suspended]);
+	}, [noteCtx?.currentUser, noteCtx?.hardMutedWords, paginator.items, shouldGroupThreads, suspended]);
 
 	const { rootRef: timelineRef, captureRemoval } = usePakkiTimelineMotion(entries,
 		isPakkiUi && !!snapshotAnimation && !suspended && !disableMotion && !paginator.fetching && !paginator.error,
@@ -176,7 +188,10 @@ export function PakkiNotesTimeline({
 				}, pakkiI18n.ts.retry),
 			);
 		}
-		if (entries.length === 0) {
+		const isLoadingNewer = direction === 'up' ? paginator.order === 'newest' : paginator.order === 'oldest';
+		const canContinuePaging = paginator.items.length > 0
+			&& (isLoadingNewer ? paginator.canFetchNewer : paginator.canFetchOlder);
+		if (entries.length === 0 && !canContinuePaging) {
 			return h(PakkiResult, {
 				type: 'empty',
 				emptyIcon: 'notes',
@@ -188,7 +203,8 @@ export function PakkiNotesTimeline({
 			items: entries,
 			snapshotRef: listSnapshot,
 			suspended,
-			reversed: direction === 'up',
+			reversed: scrollAxis === 'column-reverse',
+			anchorAtOrigin: direction === 'up',
 			gap: isPakkiUi && !noGap ? 12 : 0,
 			className: cx(styles.timelineRoot, noGap && styles.timelineRootNoGap),
 			renderItem: (entry, index) => h(TimelineRow, {

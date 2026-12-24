@@ -3,7 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export type VirtualListAnchor = { id: string; offset: number };
+export type VirtualListAnchor = {
+	id: string;
+	offset: number;
+};
+
+export type PakkiVirtualListAnchor = VirtualListAnchor;
 
 export class VirtualListLayout {
 	private ids: readonly string[] = [];
@@ -12,7 +17,7 @@ export class VirtualListLayout {
 	private offsets = [0];
 	private dirtyFrom = Infinity;
 
-	constructor(private estimatedHeight = 200) {}
+	constructor(private readonly estimatedHeight = 200) {}
 
 	public update(ids: readonly string[]): void {
 		const prevIds = this.ids;
@@ -31,7 +36,6 @@ export class VirtualListLayout {
 
 		this.ids = [...ids];
 
-		// Fast path for pure append (common infinite scroll loadMore)
 		if (firstDiff === prevLen && nextLen > prevLen) {
 			for (let i = prevLen; i < nextLen; i++) {
 				this.indices.set(ids[i], i);
@@ -47,7 +51,9 @@ export class VirtualListLayout {
 			this.indices.set(ids[i], i);
 		}
 		for (const id of this.heights.keys()) {
-			if (!this.indices.has(id)) this.heights.delete(id);
+			if (!this.indices.has(id)) {
+				this.heights.delete(id);
+			}
 		}
 		if (firstDiff < this.dirtyFrom) {
 			this.dirtyFrom = firstDiff;
@@ -64,10 +70,37 @@ export class VirtualListLayout {
 
 	public measure(id: string, height: number): boolean {
 		const index = this.indices.get(id);
-		if (index == null || !Number.isFinite(height) || height < 0 || this.heights.get(id) === height) return false;
+		if (index == null || !Number.isFinite(height) || height < 0 || this.heights.get(id) === height) {
+			return false;
+		}
 		this.heights.set(id, height);
-		if (index < this.dirtyFrom) this.dirtyFrom = index;
+		if (index < this.dirtyFrom) {
+			this.dirtyFrom = index;
+		}
 		return true;
+	}
+
+	public snapshotHeights(): Map<string, number> {
+		return new Map(this.heights);
+	}
+
+	public restoreHeights(saved: Iterable<readonly [string, number]>): void {
+		let earliest = Infinity;
+		for (const [id, height] of saved) {
+			if (!Number.isFinite(height) || height < 0) continue;
+			const index = this.indices.get(id);
+			if (index == null) {
+				this.heights.set(id, height);
+				continue;
+			}
+			if (this.heights.get(id) !== height) {
+				this.heights.set(id, height);
+				if (index < earliest) earliest = index;
+			}
+		}
+		if (earliest < this.dirtyFrom) {
+			this.dirtyFrom = earliest;
+		}
 	}
 
 	private rebuild(): void {
@@ -86,7 +119,7 @@ export class VirtualListLayout {
 
 	public offset(index: number): number {
 		this.rebuild();
-		return this.offsets[Math.max(0, Math.min(index, this.ids.length))];
+		return this.offsets[Math.max(0, Math.min(index, this.ids.length))] ?? 0;
 	}
 
 	public get totalHeight(): number {
@@ -99,8 +132,11 @@ export class VirtualListLayout {
 		let high = this.ids.length;
 		while (low < high) {
 			const middle = (low + high) >>> 1;
-			if (this.offsets[middle + 1] <= position) low = middle + 1;
-			else high = middle;
+			if ((this.offsets[middle + 1] ?? 0) <= position) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
 		}
 		return low;
 	}
@@ -108,15 +144,22 @@ export class VirtualListLayout {
 	public range(
 		top: number,
 		viewportHeight: number,
-		overscanBefore = 600,
-		overscanAfter = overscanBefore,
+		overscan: number | { before: number; after: number } = 600,
+		overscanAfter?: number,
 	): { start: number; end: number; top: number; bottom: number } {
-		const startPosition = Math.max(0, top - overscanBefore);
+		const before = typeof overscan === 'number' ? overscan : overscan.before;
+		const after = typeof overscan === 'number' ? (overscanAfter ?? overscan) : overscan.after;
+		const startPosition = Math.max(0, top - before);
 		const start = startPosition <= 0 ? 0 : this.indexAt(startPosition);
-		const endPosition = top + viewportHeight + overscanAfter;
+		const endPosition = top + viewportHeight + after;
 		const end = endPosition <= 0 ? 0 : Math.min(this.ids.length, this.indexAt(endPosition) + 1);
-		const clampedStart = Math.min(start, end);
-		return { start: clampedStart, end, top: this.offset(clampedStart), bottom: this.totalHeight - this.offset(end) };
+		const safeStart = Math.min(start, end);
+		return {
+			start: safeStart,
+			end,
+			top: this.offset(safeStart),
+			bottom: this.totalHeight - this.offset(end),
+		};
 	}
 
 	public anchor(top: number): VirtualListAnchor | null {
@@ -125,8 +168,31 @@ export class VirtualListLayout {
 		return { id: this.ids[index], offset: top - this.offset(index) };
 	}
 
+	public readingAnchor(
+		top: number,
+		stickyInsetStart = 0,
+		viewportHeight = 0,
+	): VirtualListAnchor | null {
+		if (this.ids.length === 0) return null;
+		const safeSticky = Math.max(0, stickyInsetStart);
+		const clampedTop = Math.max(0, top);
+		const readingTop = clampedTop + safeSticky;
+		const index = Math.min(this.ids.length - 1, this.indexAt(readingTop));
+		const rowStart = this.offset(index);
+		if (safeSticky > 0 && rowStart < readingTop && index + 1 < this.ids.length) {
+			const nextStart = this.offset(index + 1);
+			const viewportBottom = Math.max(readingTop, clampedTop + Math.max(0, viewportHeight));
+			if (nextStart < viewportBottom) {
+				return { id: this.ids[index + 1], offset: clampedTop - nextStart };
+			}
+		}
+		return { id: this.ids[index], offset: clampedTop - rowStart };
+	}
+
 	public position(anchor: VirtualListAnchor): number | null {
 		const index = this.indices.get(anchor.id);
 		return index == null ? null : this.offset(index) + anchor.offset;
 	}
 }
+
+export { VirtualListLayout as PakkiVirtualListLayout };

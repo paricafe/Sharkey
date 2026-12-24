@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@touchstart.passive="touchStart"
 	@touchmove.passive="touchMove"
 	@touchend.passive="touchEnd"
+	@touchcancel.passive="touchCancel"
 >
 	<Transition
 		:class="[{ [$style.swiping]: isSwipingForClass, [$style.transitionChildren]: !isUserHome }]"
@@ -26,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 </template>
 <script lang="ts" setup>
-import { ref, useTemplateRef, computed, nextTick, watch } from 'vue';
+import { ref, useTemplateRef, computed, nextTick, onBeforeUnmount, onDeactivated, watch } from 'vue';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import { isHorizontalSwipeSwiping as isSwiping } from '@/utility/touch.js';
 import { prefer } from '@/preferences.js';
@@ -72,6 +73,32 @@ const isSwipingForClass = ref(false);
 let swipeAborted = false;
 const isUserHome = props.page === 'user' && tabModel.value === 'home';
 let swipeDirectionLocked: 'horizontal' | 'vertical' | null = null;
+let swipingClassResetTimer: number | null = null;
+
+function clearSwipingClassResetTimer() {
+	if (swipingClassResetTimer != null) {
+		window.clearTimeout(swipingClassResetTimer);
+		swipingClassResetTimer = null;
+	}
+}
+
+function finishSwipeGesture(immediateClassReset: boolean) {
+	startScreenX = null;
+	startScreenY = null;
+	swipeAborted = false;
+	swipeDirectionLocked = null;
+	pullDistance.value = 0;
+	isSwiping.value = false;
+	clearSwipingClassResetTimer();
+	if (immediateClassReset) {
+		isSwipingForClass.value = false;
+	} else if (isSwipingForClass.value) {
+		swipingClassResetTimer = window.setTimeout(() => {
+			swipingClassResetTimer = null;
+			isSwipingForClass.value = false;
+		}, 400);
+	}
+}
 
 function touchStart(event: TouchEvent) {
 	if (!prefer.r.enableHorizontalSwipe.value) return;
@@ -114,7 +141,9 @@ function touchMove(event: TouchEvent) {
 		swipeAborted = true;
 		pullDistance.value = 0;
 		isSwiping.value = false;
-		window.setTimeout(() => {
+		clearSwipingClassResetTimer();
+		swipingClassResetTimer = window.setTimeout(() => {
+			swipingClassResetTimer = null;
 			isSwipingForClass.value = false;
 		}, 400);
 		return;
@@ -142,7 +171,7 @@ function touchMove(event: TouchEvent) {
 
 function touchEnd(event: TouchEvent) {
 	if (swipeAborted) {
-		swipeAborted = false;
+		finishSwipeGesture(false);
 		return;
 	}
 
@@ -152,9 +181,15 @@ function touchEnd(event: TouchEvent) {
 
 	if (startScreenX == null) return;
 
-	if (!isSwiping.value) return;
+	if (!isSwiping.value) {
+		finishSwipeGesture(true);
+		return;
+	}
 
-	if (hasSomethingToDoWithXSwipe(event.target as HTMLElement)) return;
+	if (hasSomethingToDoWithXSwipe(event.target as HTMLElement)) {
+		finishSwipeGesture(false);
+		return;
+	}
 
 	const distance = event.changedTouches[0].screenX - startScreenX;
 
@@ -172,14 +207,20 @@ function touchEnd(event: TouchEvent) {
 		}
 	}
 
-	pullDistance.value = 0;
-	isSwiping.value = false;
-	window.setTimeout(() => {
-		isSwipingForClass.value = false;
-	}, 400);
-
-	swipeDirectionLocked = null; // スワイプ方向をリセット
+	finishSwipeGesture(false);
 }
+
+function touchCancel() {
+	finishSwipeGesture(false);
+}
+
+onDeactivated(() => {
+	finishSwipeGesture(true);
+});
+
+onBeforeUnmount(() => {
+	finishSwipeGesture(true);
+});
 
 /** 横スワイプに関与する可能性のある要素を調べる */
 function hasSomethingToDoWithXSwipe(el: HTMLElement) {

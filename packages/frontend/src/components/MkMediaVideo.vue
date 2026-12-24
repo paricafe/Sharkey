@@ -30,6 +30,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<video
 			ref="videoEl"
 			:class="$style.video"
+			:width="video.properties.width || undefined"
+			:height="video.properties.height || undefined"
 			:poster="video.thumbnailUrl ?? undefined"
 			:title="video.comment ?? undefined"
 			:alt="video.comment"
@@ -50,6 +52,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<video
 			ref="videoEl"
 			:class="$style.video"
+			:width="video.properties.width || undefined"
+			:height="video.properties.height || undefined"
 			:poster="video.thumbnailUrl ?? undefined"
 			:title="video.comment ?? undefined"
 			:alt="video.comment"

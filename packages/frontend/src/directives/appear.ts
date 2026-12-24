@@ -3,64 +3,96 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { throttle } from 'throttle-debounce';
 import { getScrollContainer } from '@@/js/scroll.js';
 import type { Directive, DirectiveBinding } from 'vue';
 
-type AppearState = {
+const APPEAR_ROOT_MARGIN = '260px 0px';
+
+type AppearCallback = () => unknown;
+
+type AppearEntry = {
+	rawFn: AppearCallback;
+	fn: throttle<() => void>;
 	observer: IntersectionObserver;
-	fn: () => unknown;
 };
 
-const states = new WeakMap<HTMLElement, AppearState>();
+const callbacks = new WeakMap<Element, AppearEntry>();
+const rootObservers = new WeakMap<Element, IntersectionObserver>();
+let viewportObserver: IntersectionObserver | null = null;
 
-function teardown(el: HTMLElement): void {
-	const existing = states.get(el);
-	if (!existing) return;
-	existing.observer.disconnect();
-	states.delete(el);
+function createAppearObserver(root: Element | null): IntersectionObserver {
+	return new IntersectionObserver((entries) => {
+		for (let i = 0; i < entries.length; i++) {
+			const entry = entries[i];
+			if (!entry.isIntersecting) continue;
+			const item = callbacks.get(entry.target);
+			if (item) item.fn();
+		}
+	}, { root, rootMargin: APPEAR_ROOT_MARGIN });
 }
 
-function syncObserver(el: HTMLElement, fn: (() => unknown) | null | undefined): void {
-	if (fn == null) {
-		teardown(el);
+function getObserverForElement(src: HTMLElement): IntersectionObserver {
+	const scrollRoot = getScrollContainer(src.parentElement);
+	if (scrollRoot == null) {
+		viewportObserver ??= createAppearObserver(null);
+		return viewportObserver;
+	}
+	let observer = rootObservers.get(scrollRoot);
+	if (observer == null) {
+		observer = createAppearObserver(scrollRoot);
+		rootObservers.set(scrollRoot, observer);
+	}
+	return observer;
+}
+
+function detachAppearEntry(src: HTMLElement): void {
+	const existing = callbacks.get(src);
+	if (!existing) return;
+	existing.fn.cancel({ upcomingOnly: true });
+	callbacks.delete(src);
+	existing.observer.unobserve(src);
+}
+
+function syncAppearEntry(src: HTMLElement, rawFn: AppearCallback | null | undefined): void {
+	if (rawFn == null || typeof IntersectionObserver !== 'function') {
+		detachAppearEntry(src);
 		return;
 	}
-
-	const existing = states.get(el);
+	const observer = getObserverForElement(src);
+	const existing = callbacks.get(src);
+	if (existing && existing.observer === observer) {
+		existing.rawFn = rawFn;
+		return;
+	}
 	if (existing) {
-		existing.fn = fn;
-		return;
+		detachAppearEntry(src);
 	}
-
-	if (typeof IntersectionObserver !== 'function') return;
-
-	const observer = new IntersectionObserver(entries => {
-		if (entries.some(entry => entry.isIntersecting)) {
-			states.get(el)?.fn();
-		}
-	}, {
-		root: getScrollContainer(el),
-		rootMargin: '200px 0px',
-	});
-
-	states.set(el, { observer, fn });
-	observer.observe(el);
+	const entry: AppearEntry = {
+		rawFn,
+		observer,
+		fn: throttle(500, () => {
+			void entry.rawFn();
+		}),
+	};
+	callbacks.set(src, entry);
+	observer.observe(src);
 }
 
 export default {
-	mounted(src: HTMLElement, binding: DirectiveBinding<(() => unknown) | null | undefined>) {
-		syncObserver(src, binding.value);
+	mounted(src: HTMLElement, binding: DirectiveBinding<AppearCallback | null | undefined>) {
+		syncAppearEntry(src, binding.value);
 	},
 
-	updated(src: HTMLElement, binding: DirectiveBinding<(() => unknown) | null | undefined>) {
-		syncObserver(src, binding.value);
+	updated(src: HTMLElement, binding: DirectiveBinding<AppearCallback | null | undefined>) {
+		syncAppearEntry(src, binding.value);
 	},
 
 	beforeUnmount(src: HTMLElement) {
-		teardown(src);
+		detachAppearEntry(src);
 	},
 
 	unmounted(src: HTMLElement) {
-		teardown(src);
+		detachAppearEntry(src);
 	},
 } as Directive;

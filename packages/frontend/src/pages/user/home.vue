@@ -287,7 +287,7 @@ const router = useRouter();
 
 const user = ref(props.user);
 const parallaxAnimationId = ref<null | number>(null);
-const narrow = ref<null | boolean>(null);
+const narrow = ref<null | boolean>(typeof window !== 'undefined' ? window.innerWidth < 1000 : null);
 const rootEl = ref<null | HTMLElement>(null);
 const bannerEl = ref<null | HTMLElement>(null);
 const memoTextareaEl = ref<null | HTMLElement>(null);

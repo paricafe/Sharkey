@@ -36,10 +36,10 @@ beforeEach(() => {
 		return animation;
 	}) });
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
-	scrollContainer = document.createElement('div');
+	scrollContainer = window.document.createElement('div');
 	scrollContainer.style.overflowY = 'auto';
 	Object.defineProperty(scrollContainer, 'clientHeight', { value: 300 });
-	document.body.append(scrollContainer);
+	window.document.body.append(scrollContainer);
 	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
 		let top = this === scrollContainer ? 20 : this.hasAttribute('data-virtual-list') ? 120 - scrollContainer.scrollTop : 0;
 		if (this.hasAttribute('data-virtual-item')) {
@@ -94,11 +94,11 @@ describe('MkVirtualList', () => {
 			await flush();
 			const button = scrollContainer.querySelector<HTMLButtonElement>('[data-virtual-item="note-0"] button')!;
 			button.focus();
-			expect(document.activeElement).toBe(button);
+			expect(window.document.activeElement).toBe(button);
 			scrollContainer.scrollTop = 10100;
 			scrollContainer.dispatchEvent(new Event('scroll'));
 			await flush();
-			expect(document.activeElement).toBe(button);
+			expect(window.document.activeElement).toBe(button);
 			expect(renderedIds()).toContain('note-0');
 			expect(renderedIds()).toContain('note-100');
 			expect(renderedIds()).not.toContain('note-50');
@@ -378,10 +378,10 @@ describe('MkVirtualList', () => {
 
 	test('reversed mode keeps reading anchor on older prepend and bottom append while staying pinned at bottom', async () => {
 		const items = ref(Array.from({ length: 100 }, (_, i) => ({ id: `msg-${i}` })));
-		const reversedContainer = document.createElement('div');
+		const reversedContainer = window.document.createElement('div');
 		reversedContainer.style.overflowY = 'auto';
 		Object.defineProperty(reversedContainer, 'clientHeight', { value: 300 });
-		document.body.append(reversedContainer);
+		window.document.body.append(reversedContainer);
 		const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
 			if (this === reversedContainer) {
 				return { x: 0, y: 20, top: 20, bottom: 320, left: 0, right: 100, width: 100, height: 300, toJSON: () => ({}) } as DOMRect;
@@ -689,6 +689,198 @@ describe('MkVirtualList', () => {
 
 			expect(renderedIds()[0]).toBe('note-0');
 			expect(renderedIds()).toContain('note-1');
+		} finally {
+			app.unmount();
+		}
+	});
+
+	test('settles first ResizeObserver delta for prepended items inside overscan when scrollTop > 0', async () => {
+		const { app, items } = mountList(800);
+		try {
+			scrollContainer.scrollTop = 350;
+			scrollContainer.dispatchEvent(new Event('scroll'));
+			await flush();
+
+			heights.set('prep-0', 280);
+			heights.set('prep-1', 240);
+			items.value = [{ id: 'prep-0' }, { id: 'prep-1' }, ...items.value];
+			await flush();
+			expect(scrollContainer.scrollTop).toBe(550);
+
+			const prep0 = scrollContainer.querySelector<HTMLElement>('[data-virtual-item="prep-0"]')!;
+			const prep1 = scrollContainer.querySelector<HTMLElement>('[data-virtual-item="prep-1"]')!;
+			observers.at(-1)!.notify(prep0);
+			observers.at(-1)!.notify(prep1);
+			await flush();
+			expect(scrollContainer.scrollTop).toBe(870);
+		} finally {
+			app.unmount();
+		}
+	});
+
+	test('anchors below sticky header occlusion and updates viewport on container ResizeObserver', async () => {
+		const host = window.document.createElement('div');
+		host.style.overflowY = 'auto';
+		host.dataset.stickyContainerHeaderHeight = '56';
+		let hostHeight = 300;
+		Object.defineProperty(host, 'clientHeight', { configurable: true, get: () => hostHeight });
+		window.document.body.append(host);
+		const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+		const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+			if (this === host) {
+				return new DOMRect(0, 20, 100, hostHeight);
+			}
+			if (this.hasAttribute('data-virtual-list') && host.contains(this)) {
+				return new DOMRect(0, 120 - host.scrollTop, 100, 300);
+			}
+			if (this.hasAttribute('data-virtual-item') && host.contains(this)) {
+				let top = 120 - host.scrollTop;
+				for (const sibling of Array.from(this.parentElement!.children)) {
+					if (sibling === this) break;
+					const el = sibling as HTMLElement;
+					top += el.hasAttribute('data-virtual-item') ? heights.get(el.dataset.virtualItem!) ?? 100 : parseFloat(el.style.height) || 0;
+				}
+				const hVal = heights.get(this.dataset.virtualItem!) ?? 100;
+				return new DOMRect(0, top, 100, hVal);
+			}
+			return origGetRect.call(this);
+		});
+		const items = ref(Array.from({ length: 100 }, (_, i) => ({ id: `note-${i}` })));
+		const app = createApp({
+			render: () => h(MkVirtualList, { items: items.value, estimatedHeight: 100, overscan: 200 }, {
+				default: ({ item }: { item: { id: string } }) => h('button', item.id),
+			}),
+		});
+		app.mount(host);
+		try {
+			host.scrollTop = 160;
+			host.dispatchEvent(new Event('scroll'));
+			await flush();
+
+			const occludedRow = host.querySelector<HTMLElement>('[data-virtual-item="note-1"]')!;
+			heights.set('note-1', 210);
+			observers.at(-1)!.notify(occludedRow);
+			await flush();
+			expect(host.scrollTop).toBe(270);
+
+			const beforeCount = host.querySelectorAll('[data-virtual-item]').length;
+			hostHeight = 700;
+			observers.at(-1)!.notify(host);
+			await flush();
+			expect(host.querySelectorAll('[data-virtual-item]').length).toBeGreaterThan(beforeCount);
+		} finally {
+			app.unmount();
+			rectSpy.mockRestore();
+			host.remove();
+		}
+	});
+
+	test('does not double-subtract above-viewport row shrinkage after browser clamps scrollTop on sticky-header pages', async () => {
+		for (const fireClampScrollEvent of [false, true]) {
+			const host = window.document.createElement('div');
+			host.style.overflowY = 'auto';
+			host.dataset.stickyContainerHeaderHeight = '100';
+			const hostHeight = 500;
+			const rowHeights = new Map<string, number>([
+				['a', 560],
+				['b', 560],
+				['c', 140],
+			]);
+			const totalListHeight = () => (rowHeights.get('a') ?? 0) + (rowHeights.get('b') ?? 0) + (rowHeights.get('c') ?? 0);
+			Object.defineProperty(host, 'clientHeight', { configurable: true, get: () => hostHeight });
+			Object.defineProperty(host, 'scrollHeight', { configurable: true, get: () => totalListHeight() });
+			window.document.body.append(host);
+
+			const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+			const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				if (this === host) {
+					return new DOMRect(0, 0, 360, hostHeight);
+				}
+				if (this.hasAttribute('data-virtual-list') && host.contains(this)) {
+					return new DOMRect(0, -host.scrollTop, 360, totalListHeight());
+				}
+				if (this.hasAttribute('data-virtual-item') && host.contains(this)) {
+					let top = -host.scrollTop;
+					for (const sibling of Array.from(this.parentElement!.children)) {
+						if (sibling === this) break;
+						const el = sibling as HTMLElement;
+						top += el.hasAttribute('data-virtual-item') ? rowHeights.get(el.dataset.virtualItem!) ?? 200 : parseFloat(el.style.height) || 0;
+					}
+					const hVal = rowHeights.get(this.dataset.virtualItem!) ?? 200;
+					return new DOMRect(0, top, 360, hVal);
+				}
+				return origGetRect.call(this);
+			});
+
+			const items = ref([{ id: 'a' }, { id: 'b' }]);
+			const app = createApp({
+				render: () => h(MkVirtualList, { items: items.value, estimatedHeight: 200, overscan: 600 }, {
+					default: ({ item }: { item: { id: string } }) => h('div', item.id),
+				}),
+			});
+			app.mount(host);
+			try {
+				await flush();
+				for (const id of ['a', 'b']) {
+					observers.at(-1)!.notify(host.querySelector<HTMLElement>(`[data-virtual-item="${id}"]`)!);
+				}
+				await flush();
+
+				host.scrollTop = 620;
+				host.dispatchEvent(new Event('scroll'));
+				await flush();
+
+				items.value = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+				await flush();
+				observers.at(-1)!.notify(host.querySelector<HTMLElement>('[data-virtual-item="c"]')!);
+				await flush();
+				expect(host.scrollTop).toBe(620);
+
+				rowHeights.set('a', 140);
+				host.scrollTop = 340;
+				if (fireClampScrollEvent) {
+					host.dispatchEvent(new Event('scroll'));
+				}
+				observers.at(-1)!.notify(host.querySelector<HTMLElement>('[data-virtual-item="a"]')!);
+				await flush();
+
+				expect(host.scrollTop).toBe(200);
+			} finally {
+				app.unmount();
+				rectSpy.mockRestore();
+				host.remove();
+			}
+		}
+	});
+
+	test('does not rewind deep scroll position on same-ID update when top row stays mounted via focus and scroll event has not fired', async () => {
+		const items = ref(Array.from({ length: 75 }, (_, i) => ({ id: `note-${i}` })));
+		const app = createApp({
+			render: () => h(MkVirtualList, { items: items.value, estimatedHeight: 200, overscan: 400 }, {
+				default: ({ item }: { item: { id: string } }) => h('div', { 'data-scroll-anchor': `sub-${item.id}` }, [
+					h('button', item.id),
+				]),
+			}),
+		});
+		for (let i = 0; i < 75; i++) {
+			heights.set(`note-${i}`, 200);
+		}
+		app.mount(scrollContainer);
+		try {
+			await flush();
+			scrollContainer.scrollTop = 128;
+			scrollContainer.dispatchEvent(new Event('scroll'));
+			await flush();
+
+			const topButton = scrollContainer.querySelector<HTMLButtonElement>('[data-virtual-item="note-1"] button')!;
+			topButton.focus();
+			expect(window.document.activeElement).toBe(topButton);
+
+			scrollContainer.scrollTop = 14200;
+			items.value = items.value.map(item => ({ ...item }));
+			await flush();
+
+			expect(scrollContainer.scrollTop).toBe(14200);
 		} finally {
 			app.unmount();
 		}

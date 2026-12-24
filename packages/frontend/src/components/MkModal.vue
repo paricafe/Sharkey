@@ -317,12 +317,17 @@ const alignObserver = new ResizeObserver((entries, observer) => {
 });
 
 onMounted(() => {
-	watch(() => props.src, async () => {
+	watch(() => props.src, async (_src, _oldSrc, onCleanup) => {
 		if (props.src) {
 			// eslint-disable-next-line vue/no-mutating-props
 			props.src.style.pointerEvents = 'none';
 		}
 		fixed.value = (type.value === 'drawer') || (getFixedContainer(props.src) != null);
+
+		window.addEventListener('resize', align, { passive: true });
+		onCleanup(() => {
+			window.removeEventListener('resize', align);
+		});
 
 		await nextTick();
 

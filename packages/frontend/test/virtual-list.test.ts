@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { VirtualListLayout } from '@/utility/virtual-list.js';
+import { VirtualListLayout } from '@@/js/virtual-list-layout.js';
 
 describe('VirtualListLayout', () => {
 	test('returns an empty range and no anchor for an empty list', () => {
@@ -105,5 +105,20 @@ describe('VirtualListLayout', () => {
 
 		const scrolledPast = layout.range(1500, 800, 1400);
 		expect(scrolledPast.start).toBe(20);
+	});
+
+	test('readingAnchor skips rows occluded behind sticky headers and snapshots heights', () => {
+		const layout = new VirtualListLayout(100);
+		layout.update(['a', 'b', 'c', 'd']);
+		const anchor = layout.readingAnchor(60, 56, 300);
+		expect(anchor).toEqual({ id: 'c', offset: -140 });
+		layout.measure('b', 210);
+		expect(layout.position(anchor!)! - 60).toBe(110);
+
+		const saved = layout.snapshotHeights();
+		const restored = new VirtualListLayout(100);
+		restored.update(['a', 'b', 'c', 'd']);
+		restored.restoreHeights(saved);
+		expect(restored.totalHeight).toBe(510);
 	});
 });

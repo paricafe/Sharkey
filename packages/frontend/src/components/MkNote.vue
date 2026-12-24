@@ -915,7 +915,12 @@ function emitUpdReaction(emoji: string, delta: number) {
 	// TODO: これが有効だとTransitionGroupでnoteを追加するときに一瞬がくっとなってしまうのをどうにかしたい
 	// Transitionが完了するのを待ってからskipRenderを付与すれば解決しそうだけどパフォーマンス的な影響が不明
 	content-visibility: auto;
-	contain-intrinsic-size: 0 150px;
+	contain-intrinsic-size: auto 150px;
+}
+
+:global([data-virtual-item]) .skipRender {
+	content-visibility: visible;
+	contain-intrinsic-size: none;
 }
 
 .tip {

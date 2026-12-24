@@ -404,6 +404,8 @@ refresh(false, true);
 
 	&.compact {
 		> .body {
+			min-height: 88px;
+
 			> .header .title, .text, .footer {
 				overflow: hidden;
 				white-space: nowrap;
@@ -531,6 +533,7 @@ refresh(false, true);
 			}
 
 			> .body {
+				min-height: 56px;
 				padding: 4px;
 
 				> .header {

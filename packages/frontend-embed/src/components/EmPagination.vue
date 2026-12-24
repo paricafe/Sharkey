@@ -17,18 +17,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 
 <div v-else ref="rootEl">
-	<div v-show="pagination.reversed && more" key="_more_" class="_margin">
+	<div v-show="pagination.reversed && more" ref="topMoreEl" key="_more_top_" class="_margin" :class="$style.moreSlot">
 		<button v-if="!moreFetching" class="_buttonPrimary" :class="$style.more" :disabled="moreFetching" :style="{ cursor: moreFetching ? 'wait' : 'pointer' }" @click="fetchMoreAhead">
 			{{ i18n.ts.loadMore }}
 		</button>
 		<EmLoading v-else class="loading"/>
 	</div>
 	<slot :items="Array.from(items.values())" :fetching="fetching || moreFetching"></slot>
-	<div v-show="!pagination.reversed && more" key="_more_" class="_margin">
-		<button v-if="!moreFetching" class="_buttonRounded _buttonPrimary" :class="$style.more" :disabled="moreFetching" :style="{ cursor: moreFetching ? 'wait' : 'pointer' }" @click="fetchMore">
-			{{ i18n.ts.loadMore }}
-		</button>
-		<EmLoading v-else class="loading"/>
+	<div :class="$style.moreSlot">
+		<div v-show="!pagination.reversed && more" ref="bottomMoreEl" key="_more_" class="_margin">
+			<button v-if="!moreFetching" class="_buttonRounded _buttonPrimary" :class="$style.more" :disabled="moreFetching" :style="{ cursor: moreFetching ? 'wait' : 'pointer' }" @click="fetchMore">
+				{{ i18n.ts.loadMore }}
+			</button>
+			<EmLoading v-else class="loading"/>
+		</div>
 	</div>
 </div>
 </template>
@@ -101,6 +103,8 @@ const emit = defineEmits<{
 }>();
 
 const rootEl = shallowRef<HTMLElement>();
+const topMoreEl = shallowRef<HTMLElement>();
+const bottomMoreEl = shallowRef<HTMLElement>();
 
 // 遡り中かどうか
 const backed = ref(false);
@@ -145,6 +149,37 @@ const BACKGROUND_PAUSE_WAIT_SEC = 10;
 // 先頭が表示されているかどうかを検出
 // https://qiita.com/mkataigi/items/0154aefd2223ce23398e
 const scrollObserver = ref<IntersectionObserver>();
+const autoLoadObserver = ref<IntersectionObserver>();
+
+watch([
+	() => props.disableAutoLoad,
+	() => props.pagination.reversed,
+	more,
+	moreFetching,
+	fetching,
+	scrollableElement,
+	topMoreEl,
+	bottomMoreEl,
+], () => {
+	autoLoadObserver.value?.disconnect();
+	if (props.disableAutoLoad || !more.value || moreFetching.value || fetching.value || typeof window.IntersectionObserver !== 'function') {
+		return;
+	}
+	const target = props.pagination.reversed ? topMoreEl.value : bottomMoreEl.value;
+	if (!target) return;
+	autoLoadObserver.value = new window.IntersectionObserver((entries) => {
+		if (!entries.some((entry) => entry.isIntersecting)) return;
+		if (props.pagination.reversed) {
+			void appearFetchMoreAhead();
+		} else {
+			void appearFetchMore();
+		}
+	}, {
+		root: scrollableElement.value,
+		rootMargin: '200px 0px',
+	});
+	autoLoadObserver.value.observe(target);
+}, { immediate: true });
 
 watch([() => props.pagination.reversed, scrollableElement], () => {
 	if (scrollObserver.value) scrollObserver.value.disconnect();
@@ -166,13 +201,22 @@ watch(rootEl, () => {
 });
 
 watch([backed, rootEl], () => {
+	if (scrollRemove.value) {
+		scrollRemove.value();
+		scrollRemove.value = null;
+	}
 	if (!backed.value) {
 		if (!rootEl.value) return;
 
-		scrollRemove.value = (props.pagination.reversed ? onScrollBottom : onScrollTop)(rootEl.value, executeQueue, TOLERANCE);
-	} else {
-		if (scrollRemove.value) scrollRemove.value();
-		scrollRemove.value = null;
+		if (props.pagination.reversed) {
+			scrollRemove.value = onScrollBottom(rootEl.value, () => {
+				if (queue.value.size > 0) executeQueue();
+			}, TOLERANCE);
+		} else {
+			scrollRemove.value = onScrollTop(rootEl.value, (topVisible) => {
+				if (topVisible && queue.value.size > 0) executeQueue();
+			}, TOLERANCE);
+		}
 	}
 });
 
@@ -385,6 +429,7 @@ const prepend = (item: MisskeyEntity): void => {
  * @param newItems 新しいアイテムの配列
  */
 function unshiftItems(newItems: MisskeyEntity[]) {
+	if (newItems.length === 0) return;
 	const length = newItems.length + items.value.size;
 	items.value = new Map([...arrayToEntries(newItems), ...items.value].slice(0, props.displayLimit));
 
@@ -403,6 +448,7 @@ function concatItems(oldItems: MisskeyEntity[]) {
 }
 
 function executeQueue() {
+	if (queue.value.size === 0) return;
 	unshiftItems(Array.from(queue.value.values()));
 	queue.value = new Map();
 }
@@ -469,6 +515,11 @@ onBeforeUnmount(() => {
 		preventAppearFetchMoreTimer.value = null;
 	}
 	scrollObserver.value?.disconnect();
+	autoLoadObserver.value?.disconnect();
+	if (scrollRemove.value) {
+		scrollRemove.value();
+		scrollRemove.value = null;
+	}
 });
 
 defineExpose({
@@ -492,6 +543,11 @@ defineExpose({
 .transition_fade_enterFrom,
 .transition_fade_leaveTo {
 	opacity: 0;
+}
+
+.moreSlot {
+	min-height: 44px;
+	overflow-anchor: none;
 }
 
 .more {
