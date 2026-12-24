@@ -3,11 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { DI } from '@/di-symbols.js';
-import type { NotesRepository } from '@/models/_.js';
+import type { NoteEditsRepository, NotesRepository } from '@/models/_.js';
+import { canTokenReadDirectMessages, isDirectMessageNote } from '@/misc/is-direct-message-note.js';
 import { QueryService } from '@/core/QueryService.js';
 import { UserService } from '@/core/UserService.js';
 import { ApiError } from '../../error.js';
@@ -48,6 +50,7 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		noteId: { type: 'string', format: 'misskey:id' },
+		withHistory: { type: 'boolean', default: false },
 	},
 	required: ['noteId'],
 } as const;
@@ -61,8 +64,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private noteEntityService: NoteEntityService,
 		private queryService: QueryService,
 		private readonly userService: UserService,
+		@Optional()
+		@Inject(DI.noteEditsRepository)
+		private noteEditsRepository?: NoteEditsRepository,
+		@Optional()
+		private driveFileEntityService?: DriveFileEntityService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token) => {
 			const query = await this.notesRepository.createQueryBuilder('note')
 				.where('note.id = :noteId', { noteId: ps.noteId })
 				.innerJoinAndSelect('note.user', 'user');
@@ -78,6 +86,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.noSuchNote);
 			}
 
+			if (isDirectMessageNote(note) && !canTokenReadDirectMessages(token)) {
+				throw new ApiError(meta.errors.noSuchNote);
+			}
+
 			if (me != null) {
 				this.userService.markUserActive(me);
 			}
@@ -86,9 +98,38 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.signinRequired);
 			}
 
-			return await this.noteEntityService.pack(note, me, {
+			const packed = await this.noteEntityService.pack(note, me, {
 				detail: true,
 			});
+
+			if (ps.withHistory && this.noteEditsRepository) {
+				const edits = await this.noteEditsRepository.find({
+					where: { noteId: note.id },
+					order: { id: 'ASC' },
+				});
+				const allFileIds = [...new Set(edits.flatMap(e => e.fileIds))];
+				const filesMap = allFileIds.length > 0 && this.driveFileEntityService
+					? await this.driveFileEntityService.packManyByIdsMap(allFileIds)
+					: new Map();
+				packed.history = edits.map(edit => ({
+					createdAt: (edit.oldDate ?? edit.updatedAt).toISOString(),
+					text: edit.text ?? null,
+					cw: edit.cw ?? null,
+					files: edit.fileIds.map(id => filesMap.get(id)).filter((f): f is NonNullable<typeof f> => f != null),
+					...(edit.emojiUrls ? { emojiUrls: edit.emojiUrls } : {}),
+					poll: edit.poll ? {
+						expiresAt: edit.poll.expiresAt,
+						multiple: edit.poll.multiple,
+						choices: edit.poll.choices.map((text, idx) => ({
+							isVoted: false,
+							text,
+							votes: edit.poll!.votes[idx] ?? 0,
+						})),
+					} : null,
+				}));
+			}
+
+			return packed;
 		});
 	}
 }

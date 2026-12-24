@@ -110,7 +110,18 @@ export interface NoteEventTypes {
 	deleted: {
 		deletedAt: Date;
 	};
-	updated: EmptyObject;
+	updated: {
+		cw?: string | null;
+		text?: string;
+		updatedAt?: string;
+		visibility?: MiNote['visibility'];
+		tags?: string[];
+		emojis?: Record<string, string>;
+		fileIds?: MiDriveFile['id'][];
+		files?: Packed<'DriveFile'>[];
+		poll?: Packed<'Note'>['poll'];
+		pollVotesReset?: boolean;
+	};
 	reacted: {
 		reaction: string;
 		emoji?: {
@@ -132,6 +143,13 @@ type NoteStreamEventTypes = {
 	[key in keyof NoteEventTypes]: {
 		id: MiNote['id'];
 		userId: MiUser['id'];
+		userHost?: MiNote['userHost'];
+		channelId?: MiNote['channelId'];
+		visibility?: MiNote['visibility'];
+		previousVisibility?: MiNote['visibility'];
+		visibleUserIds?: MiNote['visibleUserIds'];
+		mentions?: MiNote['mentions'];
+		replyUserId?: MiNote['replyUserId'];
 		body: NoteEventTypes[key];
 	};
 };

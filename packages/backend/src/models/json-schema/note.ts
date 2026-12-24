@@ -321,5 +321,84 @@ export const packedNoteSchema = {
 			type: 'string',
 			optional: true, nullable: true,
 		},
+
+		history: {
+			type: 'array',
+			optional: true, nullable: false,
+			items: {
+				type: 'object',
+				optional: false, nullable: false,
+				properties: {
+					createdAt: {
+						type: 'string',
+						optional: false, nullable: false,
+						format: 'date-time',
+					},
+					text: {
+						type: 'string',
+						optional: false, nullable: true,
+					},
+					cw: {
+						type: 'string',
+						optional: true, nullable: true,
+					},
+					files: {
+						type: 'array',
+						optional: true, nullable: false,
+						items: {
+							type: 'object',
+							optional: false, nullable: false,
+							ref: 'DriveFile',
+						},
+					},
+					emojiUrls: {
+						type: 'object',
+						optional: true, nullable: false,
+						additionalProperties: {
+							anyOf: [{
+								type: 'string',
+							}],
+						},
+					},
+					poll: {
+						type: 'object',
+						optional: true, nullable: true,
+						properties: {
+							expiresAt: {
+								type: 'string',
+								optional: true, nullable: true,
+								format: 'date-time',
+							},
+							multiple: {
+								type: 'boolean',
+								optional: false, nullable: false,
+							},
+							choices: {
+								type: 'array',
+								optional: false, nullable: false,
+								items: {
+									type: 'object',
+									optional: false, nullable: false,
+									properties: {
+										isVoted: {
+											type: 'boolean',
+											optional: false, nullable: false,
+										},
+										text: {
+											type: 'string',
+											optional: false, nullable: false,
+										},
+										votes: {
+											type: 'number',
+											optional: false, nullable: false,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
 	},
 } as const;

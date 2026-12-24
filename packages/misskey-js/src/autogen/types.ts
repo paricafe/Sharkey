@@ -11334,6 +11334,26 @@ export type components = {
             clippedCount?: number;
             processErrors?: string[] | null;
             myReaction?: string | null;
+            history?: {
+                /** Format: date-time */
+                createdAt: string;
+                text: string | null;
+                cw?: string | null;
+                files?: components['schemas']['DriveFile'][];
+                emojiUrls?: {
+                    [key: string]: string;
+                };
+                poll?: {
+                    /** Format: date-time */
+                    expiresAt?: string | null;
+                    multiple: boolean;
+                    choices: {
+                        isVoted: boolean;
+                        text: string;
+                        votes: number;
+                    }[];
+                } | null;
+            }[];
         };
         NoteReaction: {
             /**
@@ -44440,6 +44460,16 @@ export interface operations {
                     text?: string | null;
                     fileIds?: string[];
                     mediaIds?: string[];
+                    fileComments?: {
+                        /** Format: misskey:id */
+                        fileId: string;
+                        comment: string | null;
+                    }[];
+                    fileSensitives?: {
+                        /** Format: misskey:id */
+                        fileId: string;
+                        isSensitive: boolean;
+                    }[];
                     poll?: {
                         choices: string[];
                         multiple?: boolean;
@@ -45503,6 +45533,7 @@ export interface operations {
                     /** Format: misskey:id */
                     noteId: string;
                     choice: number;
+                    choiceText?: string;
                 };
             };
         };
@@ -46517,6 +46548,8 @@ export interface operations {
                 'application/json': {
                     /** Format: misskey:id */
                     noteId: string;
+                    /** @default false */
+                    withHistory?: boolean;
                 };
             };
         };
@@ -47109,7 +47142,19 @@ export interface operations {
                     noteId: string;
                     text?: string | null;
                     cw?: string | null;
+                    /** @enum {string} */
+                    visibility?: 'public' | 'home' | 'followers';
                     fileIds?: string[];
+                    fileComments?: {
+                        /** Format: misskey:id */
+                        fileId: string;
+                        comment: string | null;
+                    }[];
+                    fileSensitives?: {
+                        /** Format: misskey:id */
+                        fileId: string;
+                        isSensitive: boolean;
+                    }[];
                     poll?: {
                         choices: string[];
                         multiple?: boolean;
@@ -47313,6 +47358,17 @@ export interface operations {
                         oldDate: string;
                         updatedAt: string;
                         text: string | null;
+                        cw?: string | null;
+                        files?: components['schemas']['DriveFile'][];
+                        poll?: {
+                            expiresAt?: string | null;
+                            multiple: boolean;
+                            choices: {
+                                isVoted: boolean;
+                                text: string;
+                                votes: number;
+                            }[];
+                        } | null;
                     }[];
                 };
             };

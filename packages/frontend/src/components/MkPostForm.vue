@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</span>
 			</template>
-			<button ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="editId != null || (targetChannel != null && !targetChannel.broadcastToPublicTimeline)" @click="setVisibility">
+			<button ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" :disabled="!canChangeVisibility" @click="setVisibility">
 				<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 				<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
 				<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
@@ -91,7 +91,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
-	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName" @replaceFile="replaceFile"/>
+	<XPostFormAttaches v-model="files" :deferPersistence="editId != null" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeComment="updateFileComment" @changeName="updateFileName" @replaceFile="replaceFile"/>
 	<MkPollEditor v-if="poll" v-model="poll" @destroyed="poll = null"/>
 	<MkScheduleEditor v-if="scheduleNote" v-model="scheduleNote" @destroyed="scheduleNote = null"/>
 	<MkNotePreview v-if="showPreview" :class="$style.preview" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i"/>
@@ -572,15 +572,47 @@ function chooseFileFrom(ev) {
 	});
 }
 
+const pendingFileComments = new Map<string, string | null>();
+const pendingFileSensitives = new Map<string, boolean>();
+
+const allowedEditVisibilities = computed<readonly (typeof Misskey.noteVisibilities[number])[] | null>(() => {
+	if (props.editId == null || !props.initialNote) return null;
+	const base = props.initialNote.visibility;
+	if (base === 'specified' || base === 'followers') return [base];
+	if (targetChannel.value != null || props.initialNote.channelId != null) {
+		return base === 'public' ? ['public', 'home'] : [base];
+	}
+	return base === 'home' ? ['home', 'followers'] : ['public', 'home', 'followers'];
+});
+
+const canChangeVisibility = computed(() => (
+	props.editId != null
+		? (allowedEditVisibilities.value?.length ?? 0) > 1
+		: !(targetChannel.value != null && !targetChannel.value.broadcastToPublicTimeline)
+));
+
 function detachFile(id) {
+	pendingFileComments.delete(id);
+	pendingFileSensitives.delete(id);
 	files.value = files.value.filter(x => x.id !== id);
 }
 
 function updateFileSensitive(file, sensitive) {
+	if (props.editId != null) {
+		pendingFileSensitives.set(file.id, sensitive);
+	}
 	if (props.mock) {
 		emit('fileChangeSensitive', file.id, sensitive);
 	}
 	files.value[files.value.findIndex(x => x.id === file.id)].isSensitive = sensitive;
+}
+
+function updateFileComment(file, comment: string | null) {
+	if (props.editId != null) {
+		pendingFileComments.set(file.id, comment);
+	}
+	const idx = files.value.findIndex(x => x.id === file.id);
+	if (idx >= 0) files.value[idx].comment = comment;
 }
 
 function updateFileName(file, name) {
@@ -600,26 +632,27 @@ function upload(file: File, name?: string): void {
 }
 
 function setVisibility() {
-	if (props.editId != null) return;
-	if (targetChannel.value && !targetChannel.value.broadcastToPublicTimeline) return;
+	if (!canChangeVisibility.value) return;
 
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkVisibilityPicker.vue')), {
 		currentVisibility: visibility.value,
 		isSilenced: $i.isSilenced,
-		localOnly: localOnly.value,
+		localOnly: props.editId != null ? true : localOnly.value,
 		src: visibilityButton.value,
 		disablePublic: targetChannel.value != null && !targetChannel.value.broadcastToPublicTimeline,
-		channelOnly: targetChannel.value != null,
+		channelOnly: targetChannel.value != null || (props.editId != null && props.initialNote?.channelId != null),
+		...(allowedEditVisibilities.value ? { allowedVisibilities: allowedEditVisibilities.value } : {}),
 		...(props.reply ? { isReplyVisibilitySpecified: props.reply.visibility === 'specified' } : {}),
 	}, {
 		changeVisibility: v => {
-			if (targetChannel.value) {
+			if (allowedEditVisibilities.value && !allowedEditVisibilities.value.includes(v)) return;
+			if (targetChannel.value || (props.editId != null && props.initialNote?.channelId != null)) {
 				if (v !== 'public' && v !== 'home') return;
-				visibility.value = targetChannel.value.broadcastToPublicTimeline ? v : 'home';
+				visibility.value = targetChannel.value && !targetChannel.value.broadcastToPublicTimeline ? 'home' : v;
 				return;
 			}
 			visibility.value = v;
-			if (prefer.s.rememberNoteVisibility) {
+			if (props.editId == null && prefer.s.rememberNoteVisibility) {
 				store.set('visibility', visibility.value);
 			}
 		},
@@ -1027,6 +1060,14 @@ async function post(ev?: MouseEvent) {
 		}
 	}
 
+	const activeFileIds = new Set(files.value.map(f => f.id));
+	const fileComments = props.editId != null
+		? [...pendingFileComments.entries()].filter(([id]) => activeFileIds.has(id)).map(([fileId, comment]) => ({ fileId, comment }))
+		: [];
+	const fileSensitives = props.editId != null
+		? [...pendingFileSensitives.entries()].filter(([id]) => activeFileIds.has(id)).map(([fileId, isSensitive]) => ({ fileId, isSensitive }))
+		: [];
+
 	let postData = {
 		text: text.value === '' ? null : text.value,
 		fileIds: files.value.length > 0 ? files.value.map(f => f.id) : undefined,
@@ -1041,6 +1082,8 @@ async function post(ev?: MouseEvent) {
 		reactionAcceptance: reactionAcceptance.value,
 		editId: props.editId ? props.editId : undefined,
 		scheduleNote: scheduleNote.value ?? undefined,
+		...(fileComments.length > 0 ? { fileComments } : {}),
+		...(fileSensitives.length > 0 ? { fileSensitives } : {}),
 	};
 
 	if (withHashtags.value && hashtags.value && hashtags.value.trim() !== '') {
@@ -1081,13 +1124,26 @@ async function post(ev?: MouseEvent) {
 		}
 	}
 
-	if (postData.editId && postData.poll !== initialPoll.value) {
+	if (postData.editId && props.initialNote && postData.visibility !== props.initialNote.visibility) {
 		const { canceled } = await os.confirm({
 			type: 'warning',
-			title: i18n.ts._confirmPollEdit.title,
-			text: i18n.ts._confirmPollEdit.text,
+			text: i18n.ts.narrowVisibilityConfirmWarn,
 		});
 		if (canceled) return;
+	}
+
+	if (postData.editId && initialPoll.value && postData.poll) {
+		const choicesOrMultipleChanged =
+			postData.poll.multiple !== initialPoll.value.multiple
+			|| postData.poll.choices.length !== initialPoll.value.choices.length
+			|| postData.poll.choices.some((c, idx) => c !== initialPoll.value!.choices[idx]);
+		if (choicesOrMultipleChanged) {
+			const { canceled } = await os.confirm({
+				type: 'warning',
+				text: i18n.ts.editPollResetVotesConfirmWarn,
+			});
+			if (canceled) return;
+		}
 	}
 
 	posting.value = true;
@@ -1391,7 +1447,7 @@ onMounted(() => {
 					expiresAt: init.poll.expiresAt ? (new Date(init.poll.expiresAt)).getTime() : null,
 					expiredAfter: null,
 				};
-				if (props.editId) initialPoll.value = poll.value;
+				if (props.editId) initialPoll.value = deepClone(poll.value);
 			}
 			if (init.visibleUserIds) {
 				misskeyApi('users/show', { userIds: init.visibleUserIds }).then(users => {

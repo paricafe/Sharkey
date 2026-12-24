@@ -399,6 +399,7 @@ export type ObjectStorageFileJobData = {
 
 export type EndedPollNotificationJobData = {
 	noteId: MiNote['id'];
+	expiresAt?: number;
 };
 
 export type SystemWebhookDeliverJobData<T extends SystemWebhookEventType = SystemWebhookEventType> = {

@@ -9,7 +9,7 @@ import { host as instanceHost, url as instanceUrl } from '@@/js/config.js';
 import type * as Misskey from 'misskey-js';
 import type { PakkiMenuItemInput } from '@/overlays/pakki-menu-types.js';
 import type { PakkiNoteVisibility, PakkiTimelineSrc } from '@/runtime/types.js';
-import { markPakkiNoteDeleted } from '@/core/entity-store.js';
+import { getPakkiNote, markPakkiNoteDeleted } from '@/core/entity-store.js';
 import { copyPakkiClipboardText } from '@/core/runtime.js';
 import { pakkiPost } from '@/composer/post-form-controller.js';
 import { openExternalLinkMenu } from '@/overlays/PakkiExternalLink.js';
@@ -618,6 +618,20 @@ export function buildNoteMenuItems(
 		text: i18n.ts.details,
 		action: () => navigateTo(`/notes/${appearNote.id}`),
 	});
+	if (appearNote.updatedAt != null) {
+		items.push({
+			icon: 'ti ti-history',
+			text: i18n.ts.editHistory,
+			action: () => void runLazyPakkiOverlayExclusive('bridge:openNoteEditHistory', async () => {
+				try {
+					const m = await withLazyPakkiLoadingFeedback(() => import('@/overlays/PakkiNoteEditHistoryDialog.js'));
+					await m.pakkiOpenNoteEditHistoryDialog(appearNote);
+				} catch (err) {
+					reportDialogLoadError(err);
+				}
+			}),
+		});
+	}
 	const text = appearNote.text;
 	if (text) {
 		items.push({
@@ -761,17 +775,30 @@ export function buildNoteMenuItems(
 
 		if (appearNote.userId === account.id || account.isModerator || account.isAdmin) {
 			items.push({ type: 'divider' });
-			if (((account.policies as { canEditNote?: boolean } | undefined)?.canEditNote ?? true) && appearNote.userId === account.id) {
+			const isPureRenote = appearNote.renoteId != null
+				&& appearNote.text == null
+				&& appearNote.cw == null
+				&& appearNote.poll == null
+				&& (appearNote.fileIds?.length ?? 0) === 0;
+			const cachedAppear = getPakkiNote(appearNote.id);
+			const latestAppear = cachedAppear && cachedAppear.updatedAt != null
+				&& (appearNote.updatedAt == null || cachedAppear.updatedAt >= appearNote.updatedAt)
+				? { ...appearNote, ...cachedAppear }
+				: appearNote;
+			if (((account.policies as { canEditNote?: boolean } | undefined)?.canEditNote ?? true) && appearNote.userId === account.id && !isPureRenote) {
 				items.push({
 					icon: 'ti ti-edit',
 					text: i18n.ts.edit,
 					action: () => void pakkiPost({
-						initialNote: appearNote,
+						initialNote: latestAppear,
+						reply: latestAppear.reply ?? undefined,
+						renote: latestAppear.renote ?? undefined,
+						channel: latestAppear.channel ?? undefined,
 						updateMode: true,
 					}),
 				});
 			}
-			if (appearNote.userId === account.id) {
+			if (appearNote.userId === account.id && !isPureRenote) {
 				items.push({
 					icon: 'ti ti-edit',
 					text: i18n.ts.deleteAndEdit,

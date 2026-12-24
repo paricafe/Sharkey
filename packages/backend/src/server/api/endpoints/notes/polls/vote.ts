@@ -4,7 +4,10 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import type { UsersRepository, PollsRepository, PollVotesRepository } from '@/models/_.js';
+import { MiPoll } from '@/models/Poll.js';
+import { MiPollVote } from '@/models/PollVote.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import { IdService } from '@/core/IdService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -79,6 +82,7 @@ export const paramDef = {
 	properties: {
 		noteId: { type: 'string', format: 'misskey:id' },
 		choice: { type: 'integer' },
+		choiceText: { type: 'string', maxLength: 256 },
 	},
 	required: ['noteId', 'choice'],
 } as const;
@@ -88,6 +92,9 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -128,43 +135,51 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				}
 			}
 
-			const poll = await this.pollsRepository.findOneByOrFail({ noteId: note.id });
-
-			if (poll.expiresAt && poll.expiresAt < createdAt) {
-				throw new ApiError(meta.errors.alreadyExpired);
-			}
-
-			if (poll.choices[ps.choice] == null) {
-				throw new ApiError(meta.errors.invalidChoice);
-			}
-
-			// if already voted
-			const exist = await this.pollVotesRepository.findBy({
-				noteId: note.id,
-				userId: me.id,
-			});
-
-			if (exist.length) {
-				if (poll.multiple) {
-					if (exist.some(x => x.choice === ps.choice)) {
+			let poll!: MiPoll;
+			let vote!: MiPollVote;
+			await this.db.transaction(async em => {
+				const pollRepo = em.getRepository(MiPoll);
+				const voteRepo = em.getRepository(MiPollVote);
+				const lockedPoll = await pollRepo.createQueryBuilder('poll')
+					.setLock('pessimistic_write')
+					.where('poll.noteId = :noteId', { noteId: note.id })
+					.getOne();
+				if (lockedPoll == null) {
+					throw new ApiError(meta.errors.noPoll);
+				}
+				if (lockedPoll.expiresAt && lockedPoll.expiresAt < createdAt) {
+					throw new ApiError(meta.errors.alreadyExpired);
+				}
+				if (lockedPoll.choices[ps.choice] == null) {
+					throw new ApiError(meta.errors.invalidChoice);
+				}
+				if (ps.choiceText !== undefined && lockedPoll.choices[ps.choice] !== ps.choiceText) {
+					throw new ApiError(meta.errors.invalidChoice);
+				}
+				const exist = await voteRepo.findBy({
+					noteId: note.id,
+					userId: me.id,
+				});
+				if (exist.length) {
+					if (lockedPoll.multiple) {
+						if (exist.some(x => x.choice === ps.choice)) {
+							throw new ApiError(meta.errors.alreadyVoted);
+						}
+					} else {
 						throw new ApiError(meta.errors.alreadyVoted);
 					}
-				} else {
-					throw new ApiError(meta.errors.alreadyVoted);
 				}
-			}
-
-			// Create vote
-			const vote = await this.pollVotesRepository.insertOne({
-				id: this.idService.gen(createdAt.getTime()),
-				noteId: note.id,
-				userId: me.id,
-				choice: ps.choice,
+				vote = voteRepo.create({
+					id: this.idService.gen(createdAt.getTime()),
+					noteId: note.id,
+					userId: me.id,
+					choice: ps.choice,
+				});
+				await voteRepo.insert(vote);
+				const index = ps.choice + 1;
+				await pollRepo.query(`UPDATE poll SET votes[${index}] = votes[${index}] + 1 WHERE "noteId" = $1`, [lockedPoll.noteId]);
+				poll = lockedPoll;
 			});
-
-			// Increment votes count
-			const index = ps.choice + 1; // In SQL, array index is 1 based
-			await this.pollsRepository.query(`UPDATE poll SET votes[${index}] = votes[${index}] + 1 WHERE "noteId" = '${poll.noteId}'`);
 
 			this.globalEventService.publishNoteStream(note.id, 'pollVoted', {
 				id: note.id,

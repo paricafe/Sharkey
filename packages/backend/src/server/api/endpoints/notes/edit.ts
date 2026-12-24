@@ -13,7 +13,13 @@ import type { MiChannel } from '@/models/Channel.js';
 import type { Config } from '@/config.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
-import { NoteEditService } from '@/core/NoteEditService.js';
+import {
+	NoteEditService,
+	NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+	NOTE_CANNOT_TOGGLE_POLL_ERROR_ID,
+	NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
+} from '@/core/NoteEditService.js';
+import { RoleService } from '@/core/RoleService.js';
 import { UserService } from '@/core/UserService.js';
 import { DI } from '@/di-symbols.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
@@ -199,6 +205,30 @@ export const meta = {
 			code: 'CONTAINS_TOO_MANY_MENTIONS',
 			id: '4de0363a-3046-481b-9b0f-feff3e211025',
 		},
+
+		accessDenied: {
+			message: 'Access denied.',
+			code: 'ACCESS_DENIED',
+			id: 'c4213199-8268-420e-9e69-9e2be34f4405',
+		},
+
+		restrictedByRole: {
+			message: 'Restricted by role policy.',
+			code: 'RESTRICTED_BY_ROLE',
+			id: NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
+		},
+
+		cannotChangeVisibility: {
+			message: 'Note visibility can only be narrowed.',
+			code: 'CANNOT_CHANGE_VISIBILITY',
+			id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+		},
+
+		cannotTogglePoll: {
+			message: 'Cannot add or remove a poll when editing a note.',
+			code: 'CANNOT_TOGGLE_POLL',
+			id: NOTE_CANNOT_TOGGLE_POLL_ERROR_ID,
+		},
 	},
 } as const;
 
@@ -242,6 +272,30 @@ export const paramDef = {
 			minItems: 1,
 			maxItems: 16,
 			items: { type: 'string', format: 'misskey:id' },
+		},
+		fileComments: {
+			type: 'array',
+			maxItems: 16,
+			items: {
+				type: 'object',
+				properties: {
+					fileId: { type: 'string', format: 'misskey:id' },
+					comment: { type: 'string', nullable: true, maxLength: 512 },
+				},
+				required: ['fileId', 'comment'],
+			},
+		},
+		fileSensitives: {
+			type: 'array',
+			maxItems: 16,
+			items: {
+				type: 'object',
+				properties: {
+					fileId: { type: 'string', format: 'misskey:id' },
+					isSensitive: { type: 'boolean' },
+				},
+				required: ['fileId', 'isSensitive'],
+			},
 		},
 		poll: {
 			type: 'object',
@@ -313,10 +367,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private noteEntityService: NoteEntityService,
 		private noteEditService: NoteEditService,
+		private readonly roleService: RoleService,
 		private readonly timeService: TimeService,
 		private readonly userService: UserService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token) => {
 			if (ps.text && ps.text.length > this.config.maxNoteLength) {
 				throw new ApiError(meta.errors.maxLength);
 			}
@@ -401,15 +456,48 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					throw new ApiError(meta.errors.noSuchChannel);
 				}
 			}
+			const finalFileIds = fileIds ?? [];
+			const hasFileComments = ps.fileComments != null && ps.fileComments.length > 0;
+			const hasFileSensitives = ps.fileSensitives != null && ps.fileSensitives.length > 0;
+			let changedFileComments: { fileId: string; comment: string | null }[] = [];
+			let changedFileSensitives: { fileId: string; isSensitive: boolean }[] = [];
+			if (hasFileComments || hasFileSensitives) {
+				const commentIds = ps.fileComments?.map(e => e.fileId) ?? [];
+				const sensitiveIds = ps.fileSensitives?.map(e => e.fileId) ?? [];
+				if (new Set(commentIds).size !== commentIds.length || commentIds.some(id => !finalFileIds.includes(id))) {
+					throw new ApiError(meta.errors.noSuchFile);
+				}
+				if (new Set(sensitiveIds).size !== sensitiveIds.length || sensitiveIds.some(id => !finalFileIds.includes(id))) {
+					throw new ApiError(meta.errors.noSuchFile);
+				}
+				const fileById = new Map(files.map(f => [f.id, f]));
+				if (hasFileComments) {
+					changedFileComments = ps.fileComments!
+						.map(e => ({ fileId: e.fileId, comment: e.comment != null && e.comment.length > 0 ? e.comment : null }))
+						.filter(e => (fileById.get(e.fileId)!.comment ?? null) !== e.comment);
+				}
+				if (hasFileSensitives) {
+					changedFileSensitives = ps.fileSensitives!
+						.filter(e => Boolean(fileById.get(e.fileId)!.isSensitive) !== e.isSensitive);
+				}
+				if (changedFileComments.length > 0 || changedFileSensitives.length > 0) {
+					if (token != null && !token.permission.includes('write:drive')) {
+						throw new ApiError(meta.errors.accessDenied);
+					}
+					if (changedFileSensitives.some(e => !e.isSensitive) && (await this.roleService.getUserPolicies(me.id)).alwaysMarkNsfw) {
+						throw new ApiError(meta.errors.restrictedByRole);
+					}
+				}
+			}
+
 			try {
-				// 投稿を作成
 				const note = await this.noteEditService.edit(me, ps.editId!, {
 					files: files,
 					poll: ps.poll ? {
 						choices: ps.poll.choices,
 						multiple: ps.poll.multiple ?? false,
 						expiresAt: ps.poll.expiresAt ? new Date(ps.poll.expiresAt) : null,
-					} : undefined,
+					} : (ps.poll === null ? null : undefined),
 					text: ps.text ?? undefined,
 					reply,
 					renote,
@@ -422,6 +510,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					apMentions: ps.noExtractMentions ? [] : undefined,
 					apHashtags: ps.noExtractHashtags ? [] : undefined,
 					apEmojis: ps.noExtractEmojis ? [] : undefined,
+					...(changedFileComments.length > 0 ? { fileComments: changedFileComments } : {}),
+					...(changedFileSensitives.length > 0 ? { fileSensitives: changedFileSensitives } : {}),
 				});
 
 				this.userService.markUserActive(me, true);
@@ -452,6 +542,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						throw new ApiError(meta.errors.cannotReplyToPureRenote);
 					} else if (e.id === 'b98980fa-3780-406c-a935-b6d0eeee10d1') {
 						throw new ApiError(meta.errors.cannotReplyToInvisibleNote);
+					} else if (e.id === NOTE_RESTRICTED_BY_ROLE_ERROR_ID) {
+						throw new ApiError(meta.errors.restrictedByRole);
+					} else if (e.id === NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID) {
+						throw new ApiError(meta.errors.cannotChangeVisibility);
+					} else if (e.id === NOTE_CANNOT_TOGGLE_POLL_ERROR_ID) {
+						throw new ApiError(meta.errors.cannotTogglePoll);
 					}
 				}
 				throw e;

@@ -9,6 +9,7 @@ import { misskeyApi } from './misskey-api.js';
 import { dateTimeFormat } from './intl-const.js';
 import type { MenuItem } from '@/types/menu.js';
 import * as os from '@/os.js';
+import { i18n } from '@/i18n.js';
 
 interface NoteEdit {
 	oldDate: string;
@@ -39,6 +40,17 @@ export async function getNoteVersionsMenu(props: { note: Misskey.entities.Note }
 	}
 
 	const menu: MenuItem[] = [];
+	menu.push({
+		icon: 'ti ti-history',
+		text: i18n.ts.editHistory,
+		action: () => {
+			const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkNoteEditHistoryDialog.vue')), {
+				note: appearNote,
+			}, {
+				closed: () => dispose(),
+			});
+		},
+	});
 	const statePromise = misskeyApi('notes/versions', {
 		noteId: appearNote.id,
 	});

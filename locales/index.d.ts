@@ -15823,6 +15823,18 @@ export interface Locale extends ILocale {
          */
         "installedSuccess": string;
     };
+    /**
+     * Edit history
+     */
+    "editHistory": string;
+    /**
+     * Narrowing visibility cannot be undone. Copies already federated to remote servers may not reflect this change (delete the note to retract it). Continue?
+     */
+    "narrowVisibilityConfirmWarn": string;
+    /**
+     * Changing poll choices or multiple-vote mode will reset all existing votes (previous results remain recorded in edit history). Continue?
+     */
+    "editPollResetVotesConfirmWarn": string;
     "_mfm": {
         /**
          * MFM is a markup language used on Misskey, Sharkey, Firefish, Akkoma, and more that can be used in many places. Here you can view a list of all available MFM syntax.

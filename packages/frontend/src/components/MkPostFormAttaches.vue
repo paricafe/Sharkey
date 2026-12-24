@@ -49,6 +49,7 @@ const Sortable = defineAsyncComponent(() => import('vuedraggable').then(x => x.d
 const props = defineProps<{
 	modelValue: Misskey.entities.DriveFile[];
 	detachMediaFn?: (id: string) => void;
+	deferPersistence?: boolean;
 }>();
 
 const mock = inject(DI.mock, false);
@@ -57,6 +58,7 @@ const emit = defineEmits<{
 	(ev: 'update:modelValue', value: Misskey.entities.DriveFile[]): void;
 	(ev: 'detach', id: string): void;
 	(ev: 'changeSensitive', file: Misskey.entities.DriveFile, isSensitive: boolean): void;
+	(ev: 'changeComment', file: Misskey.entities.DriveFile, comment: string | null): void;
 	(ev: 'changeName', file: Misskey.entities.DriveFile, newName: string): void;
 	(ev: 'replaceFile', file: Misskey.entities.DriveFile, newFile: Misskey.entities.DriveFile): void;
 }>();
@@ -91,16 +93,17 @@ async function detachAndDeleteMedia(file: Misskey.entities.DriveFile) {
 }
 
 function toggleSensitive(file) {
-	if (mock) {
-		emit('changeSensitive', file, !file.isSensitive);
+	const nextSensitive = !file.isSensitive;
+	if (mock || props.deferPersistence) {
+		emit('changeSensitive', file, nextSensitive);
 		return;
 	}
 
 	misskeyApi('drive/files/update', {
 		fileId: file.id,
-		isSensitive: !file.isSensitive,
+		isSensitive: nextSensitive,
 	}).then(() => {
-		emit('changeSensitive', file, !file.isSensitive);
+		emit('changeSensitive', file, nextSensitive);
 	});
 }
 
@@ -130,11 +133,16 @@ async function describe(file: Misskey.entities.DriveFile) {
 		file: file,
 	}, {
 		done: caption => {
-			let comment = caption.length === 0 ? null : caption;
+			const comment = caption.length === 0 ? null : caption;
+			if (props.deferPersistence) {
+				emit('changeComment', file, comment);
+				return;
+			}
 			misskeyApi('drive/files/update', {
 				fileId: file.id,
 				comment: comment,
 			}).then(() => {
+				emit('changeComment', file, comment);
 				file.comment = comment;
 			});
 		},

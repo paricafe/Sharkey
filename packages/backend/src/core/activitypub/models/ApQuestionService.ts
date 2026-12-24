@@ -108,20 +108,39 @@ export class ApQuestionService {
 		const apChoices = question.oneOf ?? question.anyOf;
 		if (apChoices == null) throw new UnrecoverableError(`poll has no choices: ${uri}`);
 
+		const nextMultiple = question.oneOf === undefined;
+		const nextChoices = apChoices.map(ap => ap.name).filter((x): x is string => x != null);
+		const nextExpiresAt = question.endTime ? new Date(question.endTime) : question.closed ? new Date(question.closed) : null;
+		const choicesOrMultipleChanged =
+			nextMultiple !== poll.multiple ||
+			nextChoices.length !== poll.choices.length ||
+			nextChoices.some((c, i) => c !== poll.choices[i]);
+
 		let changed = false;
+		const nextVotes = choicesOrMultipleChanged ? new Array(nextChoices.length).fill(0) : [...poll.votes];
 
-		for (const choice of poll.choices) {
-			const oldCount = poll.votes[poll.choices.indexOf(choice)];
+		for (let i = 0; i < nextChoices.length; i++) {
+			const choice = nextChoices[i];
 			const newCount = apChoices.filter(ap => ap.name === choice).at(0)?.replies?.totalItems;
-			if (newCount == null || !(Number.isInteger(newCount) && newCount >= 0)) throw new UnrecoverableError(`invalid newCount: ${newCount} in ${uri}`);
-
-			if (oldCount <= newCount) {
-				changed = true;
-				poll.votes[poll.choices.indexOf(choice)] = newCount;
+			if (newCount == null || !(Number.isInteger(newCount) && newCount >= 0)) {
+				if (choicesOrMultipleChanged) continue;
+				throw new UnrecoverableError(`invalid newCount: ${newCount} in ${uri}`);
+			}
+			if (choicesOrMultipleChanged || nextVotes[i] <= newCount) {
+				if (nextVotes[i] !== newCount) changed = true;
+				nextVotes[i] = newCount;
 			}
 		}
 
-		await this.pollsRepository.update({ noteId: note.id }, { votes: poll.votes });
+		const expiresAtChanged = (poll.expiresAt?.getTime() ?? null) !== (nextExpiresAt?.getTime() ?? null);
+		if (choicesOrMultipleChanged || expiresAtChanged) changed = true;
+
+		await this.pollsRepository.update({ noteId: note.id }, {
+			choices: nextChoices,
+			multiple: nextMultiple,
+			expiresAt: nextExpiresAt,
+			votes: nextVotes,
+		});
 
 		return changed;
 	}

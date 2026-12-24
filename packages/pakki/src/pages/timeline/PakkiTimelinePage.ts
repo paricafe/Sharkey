@@ -9,7 +9,7 @@ import { connectPakkiChannel, pakkiApi } from '../../core/api-client.js';
 import {
 	getPakkiChannelMuted, getPakkiEntityStoreGeneration, getPakkiNote, getPakkiTimelineCacheVersion,
 	ingestPakkiNotes, isPakkiChannelMuted, setPakkiChannelMuted,
-	subscribePakkiTimelineCacheInvalidation, visiblePageItems, visiblePakkiNote,
+	subscribeNoteEvents, subscribePakkiTimelineCacheInvalidation, visiblePageItems, visiblePakkiNote,
 } from '../../core/entity-store.js';
 import { useOptionalPakkiBridge, useOptionalPakkiShownRoute, usePakkiSnapshotField, usePakkiSnapshotSelector } from '../../core/host-context.js';
 import { pakkiI18n } from '../../core/runtime.js';
@@ -916,7 +916,20 @@ function TimelinePane({
 				const note = visiblePakkiNote(payload);
 				if (!note) return;
 				ingestPakkiNotes([note]);
-				paginatorRef.current.updateItem(note.id, () => note);
+				const isPublicOnly = liveRef.current.feed.kind === 'local' || liveRef.current.feed.kind === 'global';
+				if ((liveRef.current.feed.filter.onlyFiles && !noteHasAttachedFiles(note)) || (isPublicOnly && note.visibility != null && note.visibility !== 'public')) {
+					paginatorRef.current.removeItem(note.id);
+				} else {
+					paginatorRef.current.updateItem(note.id, () => note);
+				}
+			}),
+			subscribeNoteEvents((event) => {
+				if (event.type !== 'updated') return;
+				const isPublicOnly = liveRef.current.feed.kind === 'local' || liveRef.current.feed.kind === 'global';
+				const hasFiles = (event.body.files?.length ?? 0) > 0 || (event.body.fileIds?.length ?? 0) > 0;
+				if ((liveRef.current.feed.filter.onlyFiles && !hasFiles) || (isPublicOnly && event.body.visibility != null && event.body.visibility !== 'public')) {
+					paginatorRef.current.removeItem(event.id);
+				}
 			}),
 			subscribeGlobalEvent('reloadTimeline', (reason) => {
 				if (!liveRef.current.active) return;

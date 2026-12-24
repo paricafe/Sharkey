@@ -796,7 +796,9 @@ export class ApNoteService implements OnModuleInit {
 		// Resolve all files w/ concurrency 2.
 		// This prevents one big file from blocking the others.
 		const results = await promiseMap(attachments.values(), async attach => {
-			attach.sensitive ??= note.sensitive;
+			if (attach.sensitive == null && note.sensitive != null) {
+				attach.sensitive = note.sensitive;
+			}
 			return await this.resolveImage(actor, attach);
 		}, { limiter: 2 });
 

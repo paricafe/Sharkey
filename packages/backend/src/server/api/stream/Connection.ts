@@ -533,6 +533,30 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 		}
 	}
 
+	@bindThis
+	private async canViewNoteStreamVisibility(
+		visibility: MiNote['visibility'],
+		body: NoteStreamEventPayload['body'],
+	): Promise<boolean> {
+		if (visibility === 'public' || visibility === 'home') {
+			return true;
+		}
+		if (!this.user) {
+			return false;
+		}
+		if (body.userId === this.user.id) {
+			return true;
+		}
+		if (visibility === 'specified') {
+			return Boolean(body.visibleUserIds?.includes(this.user.id));
+		}
+		if (body.replyUserId === this.user.id || body.mentions?.includes(this.user.id)) {
+			return true;
+		}
+		const relation = await this.cacheService.getUserRelation(this.user.id, body.userId);
+		return Boolean(relation.isFollowing);
+	}
+
 	/**
 	 * Callback for Note Stream (noteStream:{id}), not the other one.
 	 * This is subscribed only for notes that the client requests.
@@ -540,14 +564,33 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 	@bindThis
 	private async onNoteStreamMessage(payload: NoteStreamEventPayload) {
 		if (payload.type === 'deleted') {
-			// Unsubscribe from deleted notes
 			this.disconnectNoteEvents(payload.body.id);
 		} else {
-			// Make sure author/user blocks haven't changed
 			const { accessible } = await this.checkUserRelation(payload.body.userId);
 			if (!accessible) {
 				this.disconnectNoteEvents(payload.body.id);
 				return;
+			}
+			if (payload.body.visibility != null) {
+				const canViewNext = await this.canViewNoteStreamVisibility(payload.body.visibility, payload.body);
+				if (!canViewNext) {
+					if (
+						payload.type === 'updated'
+						&& payload.body.previousVisibility != null
+						&& payload.body.previousVisibility !== payload.body.visibility
+						&& await this.canViewNoteStreamVisibility(payload.body.previousVisibility, payload.body)
+					) {
+						this.disconnectNoteEvents(payload.body.id);
+						await this.sendMessageToWs('noteUpdated', {
+							type: 'deleted',
+							id: payload.body.id,
+							body: { deletedAt: this.timeService.date.toISOString() },
+						} as NoteUpdatedEvent);
+					} else {
+						this.disconnectNoteEvents(payload.body.id);
+					}
+					return;
+				}
 			}
 		}
 

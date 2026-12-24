@@ -113,4 +113,22 @@ export class NoteEdit {
 		comment: 'Whether this revision had a poll. Will always be false for older edits',
 	})
 	public hasPoll: boolean;
+
+	@Column('jsonb', {
+		nullable: true,
+		default: null,
+	})
+	public poll: {
+		choices: string[];
+		votes: number[];
+		multiple: boolean;
+		expiresAt: string | null;
+		totalVoters?: number;
+	} | null;
+
+	@Column('jsonb', {
+		nullable: true,
+		default: null,
+	})
+	public emojiUrls: Record<string, string> | null;
 }

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
-import type { PollVotesRepository, NotesRepository } from '@/models/_.js';
+import type { PollVotesRepository, NotesRepository, PollsRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { CacheService } from '@/core/CacheService.js';
 import { NotificationService } from '@/core/NotificationService.js';
+import { TimeService } from '@/global/TimeService.js';
 import { bindThis } from '@/decorators.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
@@ -28,6 +29,10 @@ export class EndedPollNotificationProcessorService {
 		private cacheService: CacheService,
 		private notificationService: NotificationService,
 		private queueLoggerService: QueueLoggerService,
+		private readonly timeService: TimeService,
+		@Optional()
+		@Inject(DI.pollsRepository)
+		private pollsRepository?: PollsRepository,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('ended-poll-notification');
 	}
@@ -39,6 +44,22 @@ export class EndedPollNotificationProcessorService {
 			return;
 		}
 
+		if (this.pollsRepository) {
+			const poll = await this.pollsRepository.findOneBy({ noteId: note.id });
+			const now = this.timeService.now;
+			if (poll == null || poll.expiresAt == null || poll.expiresAt.getTime() > now + 1000) {
+				return;
+			}
+			if (job.data.expiresAt != null && poll.expiresAt.getTime() !== job.data.expiresAt) {
+				return;
+			}
+			if (job.data.expiresAt == null && job.timestamp != null && job.opts?.delay != null) {
+				if (Math.abs(poll.expiresAt.getTime() - (job.timestamp + job.opts.delay)) > 5000) {
+					return;
+				}
+			}
+		}
+
 		const votes = await this.pollVotesRepository.createQueryBuilder('vote')
 			.select('vote.userId')
 			.groupBy('vote.userId')
@@ -46,7 +67,7 @@ export class EndedPollNotificationProcessorService {
 			.getRawMany() as { vote_userId: string }[];
 
 		const userIds = new Set(votes.map(v => v.vote_userId));
-		userIds.add(note.id);
+		userIds.add(note.userId);
 
 		const users = await this.cacheService.findUsersById(userIds);
 

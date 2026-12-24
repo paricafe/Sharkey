@@ -19,13 +19,15 @@ import { isPureRenote } from '@/misc/is-renote.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 import type { IMentionedRemoteUsers } from '@/models/Note.js';
 import { MiNote, shouldUserBeToldAboutNote } from '@/models/Note.js';
-import type { NoteEditsRepository, ChannelFollowingsRepository, ChannelsRepository, FollowingsRepository, InstancesRepository, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository, PollsRepository, NoteReactionsRepository } from '@/models/_.js';
-import type { MiDriveFile } from '@/models/DriveFile.js';
+import type { NoteEditsRepository, ChannelFollowingsRepository, ChannelsRepository, DriveFilesRepository, FollowingsRepository, InstancesRepository, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository, PollsRepository, PollVotesRepository, NoteReactionsRepository } from '@/models/_.js';
+import { MiDriveFile } from '@/models/DriveFile.js';
+import { NoteEdit } from '@/models/NoteEdit.js';
 import type { MiApp } from '@/models/App.js';
 import type { Queues } from '@/queue/types.js';
 import { IdService } from '@/core/IdService.js';
 import type { MiUser, MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import { MiPoll, type IPoll } from '@/models/Poll.js';
+import { MiPollVote } from '@/models/PollVote.js';
 import type { MiChannel } from '@/models/Channel.js';
 import { RelayService } from '@/core/RelayService.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
@@ -38,6 +40,7 @@ import { NotificationService } from '@/core/NotificationService.js';
 import { UserWebhookService } from '@/core/UserWebhookService.js';
 import { QueueService } from '@/core/QueueService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
 import { RemoteUserResolveService } from '@/core/RemoteUserResolveService.js';
@@ -50,10 +53,33 @@ import { CacheService } from '@/core/CacheService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { LatestNoteService } from '@/core/LatestNoteService.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
+import { NoteDeleteService } from '@/core/NoteDeleteService.js';
 import { TimeService } from '@/global/TimeService.js';
 import { NoteVisibilityService } from '@/core/NoteVisibilityService.js';
 import { CollapsedQueueService } from '@/core/CollapsedQueueService.js';
 import { ChannelFederationService } from '@/core/ChannelFederationService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+
+export const NOTE_RESTRICTED_BY_ROLE_ERROR_ID = 'd4f7c1a8-3b9e-4e5a-8c2d-6f1a9b3e5c72';
+export const NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID = 'e7a14c29-9b3d-4f6a-8c5e-1d2f3a4b5c6d';
+export const NOTE_CANNOT_TOGGLE_POLL_ERROR_ID = 'b5e7c9d1-4a28-4f3b-9e6c-2d1a0b8c7d6e';
+
+const LOCAL_NARROW_RANK: Record<'public' | 'home' | 'followers', number> = {
+	public: 3,
+	home: 2,
+	followers: 1,
+};
+
+export function canNarrowLocalNoteVisibility(
+	current: MiNote['visibility'],
+	next: MiNote['visibility'],
+	channelId: MiNote['channelId'] | undefined,
+): boolean {
+	if (next === current) return true;
+	if (current === 'specified' || next === 'specified') return false;
+	if (channelId != null) return current === 'public' && next === 'home';
+	return LOCAL_NARROW_RANK[next] < LOCAL_NARROW_RANK[current];
+}
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention' | 'edited';
 
@@ -144,6 +170,8 @@ export type Option = {
 	editcount?: boolean | null;
 	processErrors?: string[] | null;
 	mandatoryCW?: string | null;
+	fileComments?: { fileId: string; comment: string | null }[];
+	fileSensitives?: { fileId: string; isSensitive: boolean }[];
 };
 
 @Injectable()
@@ -231,6 +259,18 @@ export class NoteEditService implements OnApplicationShutdown {
 		private readonly collapsedQueueService: CollapsedQueueService,
 		@Optional()
 		private channelFederationService?: ChannelFederationService,
+		@Optional()
+		@Inject(DI.driveFilesRepository)
+		private driveFilesRepository?: DriveFilesRepository,
+		@Optional()
+		@Inject(DI.pollVotesRepository)
+		private pollVotesRepository?: PollVotesRepository,
+		@Optional()
+		private driveFileEntityService?: DriveFileEntityService,
+		@Optional()
+		private customEmojiService?: CustomEmojiService,
+		@Optional()
+		private noteDeleteService?: NoteDeleteService,
 	) {
 	}
 
@@ -252,16 +292,27 @@ export class NoteEditService implements OnApplicationShutdown {
 			throw new UnrecoverableError(`edit failed for ${editid}: user is not the note author`);
 		}
 
-		// we never want to change the replyId, so fetch the original "parent"
 		if (oldNote.replyId) {
 			data.reply = await this.notesRepository.findOneBy({ id: oldNote.replyId });
 		} else {
 			data.reply = undefined;
 		}
 
-		// changing visibility on an edit is ill-defined, let's try to
-		// keep the same visibility as the original note
-		data.visibility = oldNote.visibility;
+		const previousVisibility = oldNote.visibility;
+		if (user.host == null) {
+			if (data.visibility !== undefined) {
+				if (!canNarrowLocalNoteVisibility(oldNote.visibility, data.visibility as MiNote['visibility'], oldNote.channelId)) {
+					throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
+				}
+			} else {
+				data.visibility = oldNote.visibility;
+			}
+			if (data.poll !== undefined && oldNote.hasPoll !== (data.poll != null)) {
+				throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
+			}
+		} else {
+			data.visibility = oldNote.visibility;
+		}
 		data.localOnly = oldNote.localOnly;
 		data.channel = oldNote.channelId
 			? await this.channelsRepository.findOneBy({ id: oldNote.channelId })
@@ -479,136 +530,348 @@ export class NoteEditService implements OnApplicationShutdown {
 			update.mandatoryCW = data.mandatoryCW;
 		}
 
-		// TODO deep-compare files
-		const filesChanged = oldNote.fileIds.length || data.files?.length;
+		const nextFileIds = data.files ? data.files.map(file => file.id) : oldNote.fileIds;
+		const filesChanged = data.files !== undefined && (
+			nextFileIds.length !== oldNote.fileIds.length ||
+			nextFileIds.some((id, idx) => id !== oldNote.fileIds[idx])
+		);
+		const visibilityChanged = data.visibility !== previousVisibility;
+		if (visibilityChanged) {
+			update.visibility = data.visibility as MiNote['visibility'];
+		}
+
+		const changedFileComments = data.fileComments ?? [];
+		const changedFileSensitives = data.fileSensitives ?? [];
+		const fileMetaChanged = changedFileComments.length > 0 || changedFileSensitives.length > 0;
+		if (changedFileSensitives.some(e => !e.isSensitive) && user.host == null) {
+			if ((await this.roleService.getUserPolicies(user.id)).alwaysMarkNsfw) {
+				throw new IdentifiableError(NOTE_RESTRICTED_BY_ROLE_ERROR_ID, 'Restricted by role policy.');
+			}
+		}
 
 		const oldPoll = await this.pollsRepository.findOneBy({ noteId: oldNote.id });
-		const oldPollData = oldPoll ? { choices: oldPoll.choices, multiple: oldPoll.multiple, expiresAt: oldPoll.expiresAt?.toISOString() ?? null } : null;
-		const newPollData = data.poll ? { choices: data.poll.choices, multiple: data.poll.multiple, expiresAt: data.poll.expiresAt ?? null } : null;
-		const pollChanged = data.poll !== undefined && JSON.stringify(oldPollData) !== JSON.stringify(newPollData);
+		const oldPollChoices = oldPoll?.choices ?? [];
+		const newPollChoices = data.poll?.choices ?? [];
+		const oldExpiresMs = oldPoll?.expiresAt ? oldPoll.expiresAt.getTime() : null;
+		const newExpiresMs = data.poll?.expiresAt ? new Date(data.poll.expiresAt).getTime() : null;
+		const pollChoicesOrMultipleChanged = data.poll !== undefined && (
+			Boolean(oldPoll) !== Boolean(data.poll) ||
+			(oldPoll != null && data.poll != null && (
+				oldPoll.multiple !== data.poll.multiple ||
+				oldPollChoices.length !== newPollChoices.length ||
+				oldPollChoices.some((c, i) => c !== newPollChoices[i])
+			))
+		);
+		const pollDeadlineChanged = data.poll !== undefined && oldPoll != null && data.poll != null && oldExpiresMs !== newExpiresMs;
+		const pollChanged = pollChoicesOrMultipleChanged || pollDeadlineChanged;
 
-		if (Object.keys(update).length > 0 || filesChanged || pollChanged) {
-			const exists = await this.noteEditsRepository.findOneBy({ noteId: oldNote.id });
+		if (Object.keys(update).length > 0 || filesChanged || pollChanged || fileMetaChanged) {
+			const updatedDriveFileIds = new Set<string>();
+			const { edited, nextPollForStream } = await this.db.transaction(async transactionalEntityManager => {
+				let txPoll: MiPoll | null = null;
+				const noteRepo = transactionalEntityManager.getRepository(MiNote);
+				const pollRepo = transactionalEntityManager.getRepository(MiPoll);
+				const pollVoteRepo = transactionalEntityManager.getRepository(MiPollVote);
+				const editRepo = transactionalEntityManager.getRepository(NoteEdit);
+				const fileRepo = transactionalEntityManager.getRepository(MiDriveFile);
 
-			await this.noteEditsRepository.insert({
-				id: this.idService.gen(),
-				userId: oldNote.userId,
-				noteId: oldNote.id,
-				renoteId: oldNote.renoteId,
-				replyId: oldNote.replyId,
-				visibility: oldNote.visibility,
-				text: oldNote.text || undefined,
-				newText: update.text || undefined,
-				cw: oldNote.cw || undefined,
-				newCw: update.cw || undefined,
-				fileIds: oldNote.fileIds,
-				oldDate: exists ? oldNote.updatedAt as Date : this.idService.parse(oldNote.id).date,
-				updatedAt: this.timeService.date,
-				hasPoll: oldPoll != null,
-			});
+				const lockedNote = await noteRepo.createQueryBuilder('note')
+					.setLock('pessimistic_write')
+					.where('note.id = :id', { id: oldNote.id })
+					.getOne();
+				if (lockedNote == null) {
+					throw new UnrecoverableError(`edit failed for ${editid}: missing oldnote`);
+				}
+				if (user.host == null && !canNarrowLocalNoteVisibility(lockedNote.visibility, data.visibility as MiNote['visibility'], lockedNote.channelId)) {
+					throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
+				}
 
-			const note = new MiNote({
-				id: oldNote.id,
-				updatedAt: data.updatedAt ? data.updatedAt : this.timeService.date,
-				fileIds: data.files ? data.files.map(file => file.id) : [],
-				replyId: oldNote.replyId,
-				renoteId: data.renote ? data.renote.id : null,
-				channelId: data.channel ? data.channel.id : null,
-				threadId: data.reply
-					? data.reply.threadId
+				const lockedPoll = lockedNote.hasPoll
+					? await pollRepo.createQueryBuilder('poll')
+						.setLock('pessimistic_write')
+						.where('poll.noteId = :noteId', { noteId: lockedNote.id })
+						.getOne()
+					: null;
+
+				if (user.host == null && data.poll !== undefined && lockedNote.hasPoll !== (data.poll != null)) {
+					throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
+				}
+
+				const exists = await editRepo.findOneBy({ noteId: lockedNote.id });
+				let pollSnapshot: NoteEdit['poll'] = null;
+				if (lockedPoll != null) {
+					let totalVoters: number | undefined;
+					if (lockedPoll.multiple && pollVoteRepo) {
+						const row = await pollVoteRepo.createQueryBuilder('vote')
+							.select('COUNT(DISTINCT vote."userId")', 'count')
+							.where('vote."noteId" = :noteId', { noteId: lockedNote.id })
+							.getRawOne<{ count: string | number }>();
+						if (row != null) totalVoters = Number(row.count);
+					}
+					pollSnapshot = {
+						choices: [...lockedPoll.choices],
+						votes: [...lockedPoll.votes],
+						multiple: lockedPoll.multiple,
+						expiresAt: lockedPoll.expiresAt ? lockedPoll.expiresAt.toISOString() : null,
+						...(totalVoters !== undefined ? { totalVoters } : {}),
+					};
+				}
+
+				const emojiUrls = lockedNote.emojis.length > 0 && this.customEmojiService
+					? await this.customEmojiService.populateEmojis(lockedNote.emojis, lockedNote.userHost ?? this.config.host)
+					: null;
+
+				await editRepo.insert({
+					id: this.idService.gen(),
+					userId: lockedNote.userId,
+					noteId: lockedNote.id,
+					renoteId: lockedNote.renoteId,
+					replyId: lockedNote.replyId,
+					visibility: lockedNote.visibility,
+					text: lockedNote.text || undefined,
+					newText: update.text || undefined,
+					cw: lockedNote.cw || undefined,
+					newCw: update.cw || undefined,
+					fileIds: lockedNote.fileIds,
+					oldDate: exists ? lockedNote.updatedAt as Date : this.idService.parse(lockedNote.id).date,
+					updatedAt: this.timeService.date,
+					hasPoll: lockedPoll != null,
+					poll: pollSnapshot,
+					emojiUrls: emojiUrls && Object.keys(emojiUrls).length > 0 ? emojiUrls : null,
+				});
+
+				for (const item of changedFileComments) {
+					await fileRepo.update({ id: item.fileId, userId: user.id }, { comment: item.comment });
+					updatedDriveFileIds.add(item.fileId);
+				}
+				for (const item of changedFileSensitives) {
+					await fileRepo.update({ id: item.fileId, userId: user.id }, { isSensitive: item.isSensitive });
+					updatedDriveFileIds.add(item.fileId);
+				}
+
+				const note = new MiNote({
+					id: lockedNote.id,
+					updatedAt: data.updatedAt ? data.updatedAt : this.timeService.date,
+					fileIds: data.files ? data.files.map(file => file.id) : lockedNote.fileIds,
+					replyId: lockedNote.replyId,
+					renoteId: data.renote !== undefined ? (data.renote ? data.renote.id : null) : lockedNote.renoteId,
+					channelId: data.channel ? data.channel.id : null,
+					threadId: data.reply
 						? data.reply.threadId
-						: data.reply.id
-					: null,
-				name: data.name,
-				text: data.text,
-				hasPoll: data.poll != null,
-				cw: data.cw ?? null,
-				tags: tags.map(tag => normalizeForSearch(tag)),
-				emojis,
-				reactions: oldNote.reactions,
-				userId: user.id,
-				localOnly: data.localOnly!,
-				reactionAcceptance: data.reactionAcceptance,
-				visibility: data.visibility as any,
-				visibleUserIds: data.visibility === 'specified'
-					? data.visibleUsers
-						? data.visibleUsers.map(u => u.id)
-						: []
-					: [],
+							? data.reply.threadId
+							: data.reply.id
+						: null,
+					name: data.name !== undefined ? data.name : lockedNote.name,
+					text: data.text !== undefined ? data.text : lockedNote.text,
+					hasPoll: data.poll !== undefined ? data.poll != null : lockedNote.hasPoll,
+					cw: data.cw !== undefined ? (data.cw ?? null) : lockedNote.cw,
+					tags: tags.map(tag => normalizeForSearch(tag)),
+					emojis,
+					reactions: lockedNote.reactions,
+					userId: user.id,
+					localOnly: data.localOnly!,
+					reactionAcceptance: data.reactionAcceptance !== undefined ? data.reactionAcceptance : lockedNote.reactionAcceptance,
+					visibility: data.visibility as any,
+					visibleUserIds: data.visibility === 'specified'
+						? data.visibleUsers
+							? data.visibleUsers.map(u => u.id)
+							: []
+						: [],
+					attachedFileTypes: data.files ? data.files.map(file => file.type) : lockedNote.attachedFileTypes,
+					replyUserId: data.reply ? data.reply.userId : null,
+					replyUserHost: data.reply ? data.reply.userHost : null,
+					renoteUserId: data.renote !== undefined ? (data.renote ? data.renote.userId : null) : lockedNote.renoteUserId,
+					renoteUserHost: data.renote !== undefined ? (data.renote ? data.renote.userHost : null) : lockedNote.renoteUserHost,
+					userHost: user.host,
+					reactionAndUserPairCache: lockedNote.reactionAndUserPairCache,
+					mandatoryCW: data.mandatoryCW !== undefined ? data.mandatoryCW : lockedNote.mandatoryCW,
+				});
 
-				attachedFileTypes: data.files ? data.files.map(file => file.type) : [],
+				if (data.uri != null) note.uri = data.uri;
+				if (data.url != null) note.url = data.url;
+				if (data.processErrors !== undefined) note.processErrors = data.processErrors;
 
-				// 以下非正規化データ
-				replyUserId: data.reply ? data.reply.userId : null,
-				replyUserHost: data.reply ? data.reply.userHost : null,
-				renoteUserId: data.renote ? data.renote.userId : null,
-				renoteUserHost: data.renote ? data.renote.userHost : null,
-				userHost: user.host,
-				reactionAndUserPairCache: oldNote.reactionAndUserPairCache,
-				mandatoryCW: data.mandatoryCW,
-			});
+				if (mentionedUsers.length > 0) {
+					note.mentions = mentionedUsers.map(u => u.id);
+					const profiles = new Map(await this.cacheService.userProfileCache.fetchMany(note.mentions));
+					note.mentionedRemoteUsers = JSON.stringify(mentionedUsers.filter(u => isRemoteUser(u)).map(u => {
+						const profile = profiles.get(u.id);
+						const url = profile != null ? profile.url : null;
+						return {
+							uri: u.uri,
+							url: url ?? undefined,
+							username: u.username,
+							host: u.host,
+						} as IMentionedRemoteUsers[0];
+					}));
+				} else {
+					note.mentions = [];
+					note.mentionedRemoteUsers = '[]';
+				}
 
-			if (data.uri != null) note.uri = data.uri;
-			if (data.url != null) note.url = data.url;
-			if (data.processErrors !== undefined) note.processErrors = data.processErrors;
+				await noteRepo.update(lockedNote.id, note);
 
-			if (mentionedUsers.length > 0) {
-				note.mentions = mentionedUsers.map(u => u.id);
-				const profiles = new Map(await this.cacheService.userProfileCache.fetchMany(note.mentions));
-				// when visibility==='specified', should this only list visible remote users?
-				note.mentionedRemoteUsers = JSON.stringify(mentionedUsers.filter(u => isRemoteUser(u)).map(u => {
-					const profile = profiles.get(u.id);
-					const url = profile != null ? profile.url : null;
-					return {
-						uri: u.uri,
-						url: url ?? undefined,
-						username: u.username,
-						host: u.host,
-					} as IMentionedRemoteUsers[0];
-				}));
-			}
-
-			if (pollChanged) {
-				// Start transaction
-				await this.db.transaction(async transactionalEntityManager => {
-					await transactionalEntityManager.update(MiNote, oldNote.id, note);
-
-					// Insert or update poll
+				if (pollChanged) {
 					if (data.poll) {
+						const nextExpiresAt = data.poll.expiresAt ? new Date(data.poll.expiresAt) : null;
+						const nextVotes = (!pollChoicesOrMultipleChanged && lockedPoll != null)
+							? lockedPoll.votes
+							: new Array(data.poll.choices.length).fill(0);
+						if (pollChoicesOrMultipleChanged && lockedPoll != null) {
+							await pollVoteRepo.delete({ noteId: lockedNote.id });
+						}
 						const poll = new MiPoll({
 							noteId: note.id,
 							choices: data.poll.choices,
-							expiresAt: data.poll.expiresAt,
+							expiresAt: nextExpiresAt,
 							multiple: data.poll.multiple,
-							votes: new Array(data.poll.choices.length).fill(0),
+							votes: nextVotes,
 							noteVisibility: note.visibility,
 							userId: user.id,
 							userHost: user.host,
 							channelId: data.channel?.id ?? null,
 						});
-
-						if (oldPoll) {
-							await transactionalEntityManager.update(MiPoll, { noteId: oldPoll.noteId }, poll);
+						if (lockedPoll) {
+							await pollRepo.update({ noteId: lockedPoll.noteId }, poll);
 						} else {
-							await transactionalEntityManager.insert(MiPoll, poll);
+							await pollRepo.insert(poll);
 						}
-					// Delete poll
-					} else if (oldPoll) {
-						await transactionalEntityManager.delete(MiPoll, { noteId: oldPoll.noteId });
+						txPoll = poll;
+					} else if (lockedPoll) {
+						await pollVoteRepo.delete({ noteId: lockedNote.id });
+						await pollRepo.delete({ noteId: lockedPoll.noteId });
 					}
-				});
-			} else {
-				await this.notesRepository.update(oldNote.id, note);
+				} else if (visibilityChanged && lockedPoll != null) {
+					await pollRepo.update({ noteId: lockedPoll.noteId }, { noteVisibility: note.visibility });
+					txPoll = lockedPoll;
+				} else if (lockedPoll != null) {
+					txPoll = lockedPoll;
+				}
+
+				return {
+					edited: await noteRepo.findOneByOrFail({ id: note.id }),
+					nextPollForStream: txPoll,
+				};
+			});
+
+			if (updatedDriveFileIds.size > 0 && this.driveFileEntityService) {
+				const packedMap = await this.driveFileEntityService.packManyByIdsMap([...updatedDriveFileIds]);
+				for (const packedFile of packedMap.values()) {
+					if (packedFile != null) {
+						await this.globalEventService.publishDriveStream(user.id, 'fileUpdated', packedFile);
+					}
+				}
 			}
 
-			// Re-fetch note to get the default values of null / unset fields.
-			const edited = await this.notesRepository.findOneByOrFail({ id: note.id });
+			if (visibilityChanged) {
+				await this.handleVisibilityNarrowed(edited, previousVisibility);
+			}
 
-			await this.queueService.createPostNoteJob(note.id, silent, 'edit');
+			if (!silent) {
+				const packedFiles = edited.fileIds.length > 0 && this.driveFileEntityService
+					? await this.driveFileEntityService.packManyByIdsMap(edited.fileIds).then(m => edited.fileIds.map(id => m.get(id)).filter((f): f is NonNullable<typeof f> => f != null))
+					: [];
+				const streamEmojis = edited.emojis.length > 0 && this.customEmojiService
+					? await this.customEmojiService.populateEmojis(edited.emojis, edited.userHost ?? this.config.host)
+					: undefined;
+				await this.globalEventService.publishNoteStream(edited.id, 'updated', {
+					id: edited.id,
+					userId: edited.userId,
+					userHost: edited.userHost,
+					channelId: edited.channelId,
+					visibility: edited.visibility,
+					previousVisibility,
+					visibleUserIds: edited.visibleUserIds,
+					mentions: edited.mentions,
+					replyUserId: edited.replyUserId,
+					body: {
+						cw: edited.cw,
+						text: edited.text ?? '',
+						updatedAt: (edited.updatedAt ?? this.timeService.date).toISOString(),
+						visibility: edited.visibility,
+						fileIds: edited.fileIds,
+						files: packedFiles,
+						...(edited.tags.length > 0 ? { tags: edited.tags } : {}),
+						...(streamEmojis && Object.keys(streamEmojis).length > 0 ? { emojis: streamEmojis } : {}),
+						...(edited.hasPoll && nextPollForStream != null ? {
+							poll: {
+								expiresAt: nextPollForStream.expiresAt ? nextPollForStream.expiresAt.toISOString() : null,
+								multiple: nextPollForStream.multiple,
+								choices: nextPollForStream.choices.map((c, idx) => ({
+									isVoted: false,
+									text: c,
+									votes: nextPollForStream!.votes[idx] ?? 0,
+								})),
+							},
+							pollVotesReset: pollChoicesOrMultipleChanged,
+						} : {}),
+					},
+				});
+			}
+
+			await this.queueService.createPostNoteJob(edited.id, silent, 'edit');
 
 			return edited;
 		} else {
 			return oldNote;
+		}
+	}
+
+	@bindThis
+	private async handleVisibilityNarrowed(note: MiNote, previousVisibility: MiNote['visibility']): Promise<void> {
+		if (note.visibility !== 'public' && note.visibility !== 'home') {
+			await this.searchService.unindexNote(note);
+		}
+		if (previousVisibility === 'public' && note.visibility !== 'public') {
+			await Promise.all([
+				this.fanoutTimelineService.remove('localTimeline', note.id),
+				this.fanoutTimelineService.remove('localTimelineWithFiles', note.id),
+				this.fanoutTimelineService.remove('localTimelineWithReplies', note.id),
+				...(note.replyUserId ? [this.fanoutTimelineService.remove(`localTimelineWithReplyTo:${note.replyUserId}`, note.id)] : []),
+			]);
+		}
+		if (note.visibility === 'followers' || note.visibility === 'specified') {
+			const pureRenotes = await this.notesRepository.createQueryBuilder('renote')
+				.where('renote.renoteId = :noteId', { noteId: note.id })
+				.andWhere('renote.text IS NULL')
+				.andWhere('renote.cw IS NULL')
+				.andWhere('renote.replyId IS NULL')
+				.andWhere('renote.hasPoll = FALSE')
+				.andWhere('renote.fileIds = \'{}\'')
+				.getMany();
+			const unauthorized = pureRenotes.filter(r => (
+				note.visibility === 'specified'
+				|| r.userId !== note.userId
+				|| r.visibility !== 'followers'
+				|| r.channelId != null
+			));
+			if (unauthorized.length > 0 && this.noteDeleteService) {
+				const authorIds = [...new Set(unauthorized.map(r => r.userId))];
+				const authors = await this.cacheService.findUsersById(authorIds);
+				await Promise.all(unauthorized.map(r => {
+					const author = authors.get(r.userId);
+					if (!author) return Promise.resolve();
+					return this.noteDeleteService!.delete(author, r);
+				}));
+			}
+			const nonFollowers = await this.userListMembershipsRepository.find({
+				where: { userId: note.userId },
+				select: { userListId: true, userListUserId: true },
+			});
+			const followerIds = new Set(
+				(await this.followingsRepository.find({
+					where: { followeeId: note.userId, followerHost: IsNull() },
+					select: { followerId: true },
+				})).map(f => f.followerId),
+			);
+			await Promise.all(
+				nonFollowers
+					.filter(m => m.userListUserId !== note.userId && !followerIds.has(m.userListUserId))
+					.flatMap(m => [
+						this.fanoutTimelineService.remove(`userListTimeline:${m.userListId}`, note.id),
+						this.fanoutTimelineService.remove(`userListTimelineWithFiles:${m.userListId}`, note.id),
+					]),
+			);
 		}
 	}
 
@@ -634,10 +897,11 @@ export class NoteEditService implements OnApplicationShutdown {
 		await this.pushToTl(note, user);
 
 		if (data.poll && data.poll.expiresAt) {
-			const delay = data.poll.expiresAt.getTime() - this.timeService.now;
-			await this.endedPollNotificationQueue.remove(`pollEnd:${note.id}`);
+			const delay = Math.max(0, data.poll.expiresAt.getTime() - this.timeService.now);
+			await this.endedPollNotificationQueue.remove(`pollEnd_${note.id}`);
 			await this.endedPollNotificationQueue.add(note.id, {
 				noteId: note.id,
+				expiresAt: data.poll.expiresAt.getTime(),
 			}, {
 				jobId: `pollEnd_${note.id}`,
 				delay,
@@ -646,9 +910,7 @@ export class NoteEditService implements OnApplicationShutdown {
 		}
 
 		if (!silent) {
-			// Pack the note
 			const noteObj = await this.noteEntityService.pack(note, null, { skipHide: true, withReactionAndUserPairCache: true });
-			await this.globalEventService.publishNoteStream(note.id, 'updated', { id: note.id, userId: note.userId, body: {} });
 
 			await this.roleService.addNoteToRoleTimeline(noteObj);
 
@@ -697,9 +959,8 @@ export class NoteEditService implements OnApplicationShutdown {
 						if (u && isRemoteUser(u)) dm.addDirectRecipe(u);
 					}
 
-					// 投稿がRenoteかつ投稿者がローカルユーザーかつRenote元の投稿の投稿者がリモートユーザーなら配送
-					if (this.isRenote(data) && data.renote.userHost !== null && shouldUserBeToldAboutNote(data.renote.userId, note)) {
-						const u = await this.cacheService.findOptionalUserById(data.renote.id);
+					if (this.isRenote(data) && note.visibility !== 'followers' && data.renote.userHost !== null && shouldUserBeToldAboutNote(data.renote.userId, note)) {
+						const u = await this.cacheService.findOptionalUserById(data.renote.userId);
 						if (u && isRemoteUser(u)) dm.addDirectRecipe(u);
 					}
 

@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import type { NotesRepository } from '@/models/_.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { GetterService } from '@/server/api/GetterService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { ApiError } from '../../error.js';
@@ -34,6 +35,46 @@ export const meta = {
 				text: {
 					type: 'string',
 					optional: false, nullable: true,
+				},
+				cw: {
+					type: 'string',
+					optional: true, nullable: true,
+				},
+				files: {
+					type: 'array',
+					optional: true, nullable: false,
+					items: {
+						type: 'object',
+						optional: false, nullable: false,
+						ref: 'DriveFile',
+					},
+				},
+				poll: {
+					type: 'object',
+					optional: true, nullable: true,
+					properties: {
+						expiresAt: {
+							type: 'string',
+							optional: true, nullable: true,
+						},
+						multiple: {
+							type: 'boolean',
+							optional: false, nullable: false,
+						},
+						choices: {
+							type: 'array',
+							optional: false, nullable: false,
+							items: {
+								type: 'object',
+								optional: false, nullable: false,
+								properties: {
+									isVoted: { type: 'boolean', optional: false, nullable: false },
+									text: { type: 'string', optional: false, nullable: false },
+									votes: { type: 'number', optional: false, nullable: false },
+								},
+							},
+						},
+					},
 				},
 			},
 		},
@@ -77,6 +118,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private getterService: GetterService,
 		private queryService: QueryService,
 		private noteVisibilityService: NoteVisibilityService,
+		@Optional()
+		private driveFileEntityService?: DriveFileEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const query = this.notesRepository.createQueryBuilder('note')
@@ -109,17 +152,29 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw err;
 			});
 
-			let editArray: { oldDate: string, updatedAt: string, text: string | null }[] = [];
+			const allFileIds = [...new Set(edits.flatMap(e => e.fileIds))];
+			const filesMap = allFileIds.length > 0 && this.driveFileEntityService
+				? await this.driveFileEntityService.packManyByIdsMap(allFileIds)
+				: new Map();
 
-			for (const edit of edits) {
-				editArray.push({
-					oldDate: (edit.oldDate ?? edit.updatedAt).toISOString(),
-					updatedAt: edit.updatedAt.toISOString(),
-					text: edit.text ?? null,
-				});
-			}
+			let editArray = edits.map(edit => ({
+				oldDate: (edit.oldDate ?? edit.updatedAt).toISOString(),
+				updatedAt: edit.updatedAt.toISOString(),
+				text: edit.text ?? null,
+				cw: edit.cw ?? null,
+				files: edit.fileIds.map(id => filesMap.get(id)).filter((f): f is NonNullable<typeof f> => f != null),
+				poll: edit.poll ? {
+					expiresAt: edit.poll.expiresAt,
+					multiple: edit.poll.multiple,
+					choices: edit.poll.choices.map((text, idx) => ({
+						isVoted: false,
+						text,
+						votes: edit.poll!.votes[idx] ?? 0,
+					})),
+				} : null,
+			}));
 
-			editArray = editArray.sort((a, b) => { return new Date(b.oldDate).getTime() - new Date(a.oldDate).getTime(); });
+			editArray = editArray.sort((a, b) => new Date(b.oldDate).getTime() - new Date(a.oldDate).getTime());
 
 			return editArray;
 		});

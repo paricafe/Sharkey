@@ -39,15 +39,17 @@ export const PakkiPostForm = forwardRef<PakkiPostFormHandle, PakkiPostFormProps>
 
 	const state = usePakkiPostFormState(props, ref);
 
-	const submitText = state.scheduledAt != null
-		? pakkiI18n.ts.schedule
-		: state.renoteTargetNote
-			? pakkiI18n.ts.quote
-			: state.replyTargetNote
-				? pakkiI18n.ts.reply
-				: pakkiI18n.ts.note;
+	const submitText = updateMode
+		? pakkiI18n.ts.save
+		: state.scheduledAt != null
+			? pakkiI18n.ts.schedule
+			: state.renoteTargetNote
+				? pakkiI18n.ts.quote
+				: state.replyTargetNote
+					? pakkiI18n.ts.reply
+					: pakkiI18n.ts.note;
 
-	const submitIcon = state.posted
+	const submitIcon = state.posted || updateMode
 		? 'ti ti-check'
 		: state.scheduledAt != null
 			? 'ti ti-calendar-time'
@@ -75,6 +77,7 @@ export const PakkiPostForm = forwardRef<PakkiPostFormHandle, PakkiPostFormProps>
 		activeUser: state.activeUser,
 		targetChannel: state.targetChannel,
 		visibility: state.visibility,
+		canChangeVisibility: state.canChangeVisibility,
 		localOnly: state.localOnly,
 		submitText,
 		submitIcon,
@@ -95,7 +98,7 @@ export const PakkiPostForm = forwardRef<PakkiPostFormHandle, PakkiPostFormProps>
 			h('i', { className: 'ti ti-quote' }),
 			' ',
 			pakkiI18n.ts.quoteAttached,
-			h('button', {
+			!updateMode && h('button', {
 				type: 'button',
 				className: '_button',
 				'aria-label': pakkiI18n.ts.remove,
@@ -231,10 +234,18 @@ export const PakkiPostForm = forwardRef<PakkiPostFormHandle, PakkiPostFormProps>
 		}),
 		h(PakkiPostFormAttaches, {
 			files: state.files,
+			deferPersistence: updateMode,
 			onChangeFiles: state.setFiles,
-			onDetach: (id) => state.setFiles((prev) => prev.filter((f) => f.id !== id)),
+			onDetach: (id) => {
+				state.forgetPendingFileMeta(id);
+				state.setFiles((prev) => prev.filter((f) => f.id !== id));
+			},
 			onChangeSensitive: (file, to) => {
+				state.recordPendingFileSensitive(file.id, to);
 				if (mock) onFileChangeSensitive?.(file.id, to);
+			},
+			onChangeComment: (file, comment) => {
+				state.recordPendingFileComment(file.id, comment);
 			},
 			onFileDeleted: (file) => state.runtime.onFileDeleted?.(file),
 			uploadItems: state.uploader.items,
@@ -242,10 +253,10 @@ export const PakkiPostForm = forwardRef<PakkiPostFormHandle, PakkiPostFormProps>
 			devMode: state.runtime.devMode,
 			mock,
 		}),
-		state.poll && !updateMode && h(PakkiPollEditor, {
+		state.poll && (!updateMode || props.initialNote?.poll != null) && h(PakkiPollEditor, {
 			value: state.poll,
 			onChange: state.setPoll,
-			onDestroyed: () => state.setPoll(null),
+			onDestroyed: !updateMode ? () => state.setPoll(null) : undefined,
 		}),
 		h('input', {
 			ref: state.fileInputRef,

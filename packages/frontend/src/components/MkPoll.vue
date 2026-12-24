@@ -95,23 +95,29 @@ const vote = async (id) => {
 
 	pleaseLogin({ openOnRemote: pleaseLoginContext.value });
 
+	const selectedText = props.poll.choices[id]?.text;
+	if (selectedText == null) return;
+
 	if (!props.poll.multiple) {
 		const { canceled } = await os.confirm({
 			type: 'question',
-			text: i18n.tsx.voteConfirm({ choice: props.poll.choices[id].text }),
+			text: i18n.tsx.voteConfirm({ choice: selectedText }),
 		});
 		if (canceled) return;
 	} else {
 		const { canceled } = await os.confirm({
 			type: 'question',
-			text: i18n.tsx.voteConfirmMulti({ choice: props.poll.choices[id].text }),
+			text: i18n.tsx.voteConfirmMulti({ choice: selectedText }),
 		});
 		if (canceled) return;
 	}
 
+	if (props.readOnly || closed.value || isVoted.value || props.poll.choices[id]?.text !== selectedText) return;
+
 	await misskeyApi('notes/polls/vote', {
 		noteId: props.noteId,
 		choice: id,
+		choiceText: selectedText,
 	});
 	if (!showResult.value) showResult.value = !props.poll.multiple;
 };

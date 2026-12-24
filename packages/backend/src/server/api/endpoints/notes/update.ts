@@ -13,7 +13,13 @@ import type { MiUser } from '@/models/User.js';
 import type { Config } from '@/config.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
-import { NoteEditService } from '@/core/NoteEditService.js';
+import {
+	NoteEditService,
+	NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+	NOTE_CANNOT_TOGGLE_POLL_ERROR_ID,
+	NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
+} from '@/core/NoteEditService.js';
+import { RoleService } from '@/core/RoleService.js';
 import { UserService } from '@/core/UserService.js';
 import { DI } from '@/di-symbols.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
@@ -93,6 +99,26 @@ export const meta = {
 			code: 'EMPTY_NOTE',
 			id: '0bc2a8d0-0a0a-4c8d-9382-53e425e496e4',
 		},
+		accessDenied: {
+			message: 'Access denied.',
+			code: 'ACCESS_DENIED',
+			id: 'c4213199-8268-420e-9e69-9e2be34f4405',
+		},
+		restrictedByRole: {
+			message: 'Restricted by role policy.',
+			code: 'RESTRICTED_BY_ROLE',
+			id: NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
+		},
+		cannotChangeVisibility: {
+			message: 'Note visibility can only be narrowed.',
+			code: 'CANNOT_CHANGE_VISIBILITY',
+			id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+		},
+		cannotTogglePoll: {
+			message: 'Cannot add or remove a poll when editing a note.',
+			code: 'CANNOT_TOGGLE_POLL',
+			id: NOTE_CANNOT_TOGGLE_POLL_ERROR_ID,
+		},
 	},
 } as const;
 
@@ -105,11 +131,36 @@ export const paramDef = {
 			nullable: true,
 		},
 		cw: { type: 'string', nullable: true },
+		visibility: { type: 'string', enum: ['public', 'home', 'followers'] },
 		fileIds: {
 			type: 'array',
 			uniqueItems: true,
 			maxItems: 16,
 			items: { type: 'string', format: 'misskey:id' },
+		},
+		fileComments: {
+			type: 'array',
+			maxItems: 16,
+			items: {
+				type: 'object',
+				properties: {
+					fileId: { type: 'string', format: 'misskey:id' },
+					comment: { type: 'string', nullable: true, maxLength: 512 },
+				},
+				required: ['fileId', 'comment'],
+			},
+		},
+		fileSensitives: {
+			type: 'array',
+			maxItems: 16,
+			items: {
+				type: 'object',
+				properties: {
+					fileId: { type: 'string', format: 'misskey:id' },
+					isSensitive: { type: 'boolean' },
+				},
+				required: ['fileId', 'isSensitive'],
+			},
 		},
 		poll: {
 			type: 'object',
@@ -155,10 +206,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private noteEntityService: NoteEntityService,
 		private noteEditService: NoteEditService,
+		private readonly roleService: RoleService,
 		private readonly timeService: TimeService,
 		private readonly userService: UserService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token) => {
 			const existing = await this.notesRepository.findOneBy({ id: ps.noteId });
 			if (existing == null) {
 				throw new ApiError(meta.errors.noSuchNote);
@@ -246,6 +298,39 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.emptyNote);
 			}
 
+			const hasFileComments = ps.fileComments != null && ps.fileComments.length > 0;
+			const hasFileSensitives = ps.fileSensitives != null && ps.fileSensitives.length > 0;
+			let changedFileComments: { fileId: string; comment: string | null }[] = [];
+			let changedFileSensitives: { fileId: string; isSensitive: boolean }[] = [];
+			if (hasFileComments || hasFileSensitives) {
+				const commentIds = ps.fileComments?.map(e => e.fileId) ?? [];
+				const sensitiveIds = ps.fileSensitives?.map(e => e.fileId) ?? [];
+				if (new Set(commentIds).size !== commentIds.length || commentIds.some(id => !fileIds.includes(id))) {
+					throw new ApiError(meta.errors.noSuchFile);
+				}
+				if (new Set(sensitiveIds).size !== sensitiveIds.length || sensitiveIds.some(id => !fileIds.includes(id))) {
+					throw new ApiError(meta.errors.noSuchFile);
+				}
+				const fileById = new Map(files.map(f => [f.id, f]));
+				if (hasFileComments) {
+					changedFileComments = ps.fileComments!
+						.map(e => ({ fileId: e.fileId, comment: e.comment != null && e.comment.length > 0 ? e.comment : null }))
+						.filter(e => (fileById.get(e.fileId)!.comment ?? null) !== e.comment);
+				}
+				if (hasFileSensitives) {
+					changedFileSensitives = ps.fileSensitives!
+						.filter(e => Boolean(fileById.get(e.fileId)!.isSensitive) !== e.isSensitive);
+				}
+				if (changedFileComments.length > 0 || changedFileSensitives.length > 0) {
+					if (token != null && !token.permission.includes('write:drive')) {
+						throw new ApiError(meta.errors.accessDenied);
+					}
+					if (changedFileSensitives.some(e => !e.isSensitive) && (await this.roleService.getUserPolicies(me.id)).alwaysMarkNsfw) {
+						throw new ApiError(meta.errors.restrictedByRole);
+					}
+				}
+			}
+
 			try {
 				const updated = await this.noteEditService.edit(me, existing.id, {
 					files,
@@ -256,9 +341,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					cw: nextCw || null,
 					localOnly: existing.localOnly,
 					reactionAcceptance: existing.reactionAcceptance,
-					visibility: existing.visibility,
+					visibility: ps.visibility ?? existing.visibility,
 					visibleUsers,
 					channel,
+					...(changedFileComments.length > 0 ? { fileComments: changedFileComments } : {}),
+					...(changedFileSensitives.length > 0 ? { fileSensitives: changedFileSensitives } : {}),
 				});
 
 				this.userService.markUserActive(me, true);
@@ -273,6 +360,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					}
 					if (e.id === '9f466dab-c856-48cd-9e65-ff90ff750580') {
 						throw new ApiError(meta.errors.containsTooManyMentions);
+					}
+					if (e.id === NOTE_RESTRICTED_BY_ROLE_ERROR_ID) {
+						throw new ApiError(meta.errors.restrictedByRole);
+					}
+					if (e.id === NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID) {
+						throw new ApiError(meta.errors.cannotChangeVisibility);
+					}
+					if (e.id === NOTE_CANNOT_TOGGLE_POLL_ERROR_ID) {
+						throw new ApiError(meta.errors.cannotTogglePoll);
 					}
 				}
 				throw e;

@@ -1012,7 +1012,10 @@ export const customLocales = {
 			"exit": "Exit",
 			"shareButton": "Share to Timeline",
 			"downloadPng": "Download HD PNG"
-		}
+		},
+		"editHistory": "Edit history",
+		"narrowVisibilityConfirmWarn": "Narrowing visibility cannot be undone. Copies already federated to remote servers may not reflect this change (delete the note to retract it). Continue?",
+		"editPollResetVotesConfirmWarn": "Changing poll choices or multiple-vote mode will reset all existing votes (previous results remain recorded in edit history). Continue?"
 	},
 	"zh-CN": {
 		"cancelFollowRequestConfirm": "要取消申请关注{name}吗？",
@@ -2029,7 +2032,10 @@ export const customLocales = {
 			"exit": "退出",
 			"shareButton": "一键发帖分享",
 			"downloadPng": "下载高清 PNG"
-		}
+		},
+		"editHistory": "编辑历史",
+		"narrowVisibilityConfirmWarn": "可见范围收窄后无法恢复为更公开的状态，且此前已分发至部分远端服务器的副本可能不会自动收窄（如需从远端撤回请直接删除帖子）。是否继续？",
+		"editPollResetVotesConfirmWarn": "修改投票选项或多选模式将清空当前所有投票（修改前的票数将保留在编辑历史中）。是否继续？"
 	},
 	"zh-TW": {
 		"cancelFollowRequestConfirm": "要取消向 {name} 送出的追隨申請嗎？",
@@ -3046,7 +3052,10 @@ export const customLocales = {
 			"exit": "退出",
 			"shareButton": "一鍵發文分享",
 			"downloadPng": "下載高畫質 PNG"
-		}
+		},
+		"editHistory": "編輯歷史",
+		"narrowVisibilityConfirmWarn": "可見範圍收窄後無法恢復為更公開的狀態，且此前已分發至部分遠端伺服器的副本可能不會自動收窄（如需從遠端撤回請直接刪除貼文）。是否繼續？",
+		"editPollResetVotesConfirmWarn": "修改投票選項或多選模式將清空目前所有投票（修改前的票數將保留在編輯歷史中）。是否繼續？"
 	},
 	"es-ES": {
 		"searchThisUsersNotes": "Buscar en las notas de este usuario",
@@ -9763,7 +9772,10 @@ export const customLocales = {
 			"copyUrl": "URLをコピー",
 			"urlCopied": "URLをコピーしました",
 			"installedSuccess": "ホーム画面に追加しました"
-		}
+		},
+		"editHistory": "編集履歴",
+		"narrowVisibilityConfirmWarn": "公開範囲を狭めると元に戻せません。すでに連合先サーバーへ配信されたコピーには反映されない場合があります（完全に撤回するにはノートを削除してください）。続行しますか？",
+		"editPollResetVotesConfirmWarn": "アンケートの選択肢または複数選択の設定を変更すると、これまでの投票はすべてリセットされます（変更前の集計結果は編集履歴に記録されます）。続行しますか？"
 	},
 	"ja-KS": {
 		"softwareName": "ソフトウェア名",

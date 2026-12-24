@@ -14,6 +14,7 @@ import { pakkiApi, subscribePakkiNote } from '../core/api-client.js';
 import {
 	getPakkiNote,
 	markPakkiNoteDeleted,
+	mergePakkiEditedNotePoll,
 	patchPakkiNote,
 	subscribePakkiNote as subscribePakkiEntityNote,
 } from '../core/entity-store.js';
@@ -83,7 +84,7 @@ export type UsePakkiNoteControllerParams = {
 };
 
 type CapturedNotePatch = Partial<
-	Pick<Misskey.entities.Note, 'cw' | 'text' | 'updatedAt' | 'tags' | 'emojis' | 'fileIds' | 'files'>
+	Pick<Misskey.entities.Note, 'cw' | 'text' | 'updatedAt' | 'visibility' | 'tags' | 'emojis' | 'fileIds' | 'files' | 'poll'>
 >;
 
 function isSameShallowMap<T>(
@@ -101,6 +102,51 @@ function isSameShallowMap<T>(
 		}
 	}
 	return true;
+}
+
+function extractEditPatchIfNewer(
+	base: Misskey.entities.Note,
+	candidate: Misskey.entities.Note | undefined,
+): CapturedNotePatch | null {
+	if (!candidate || candidate.id !== base.id) return null;
+	if (candidate.updatedAt != null && base.updatedAt != null && candidate.updatedAt < base.updatedAt) {
+		return null;
+	}
+	const fileIdsChanged = (candidate.fileIds?.join('\0') ?? '') !== (base.fileIds?.join('\0') ?? '');
+	const filesMetaChanged = (candidate.files?.length ?? 0) !== (base.files?.length ?? 0)
+		|| Boolean(candidate.files?.some((f, idx) => {
+			const prev = base.files?.[idx];
+			return !prev || prev.id !== f.id || prev.isSensitive !== f.isSensitive || (prev.comment ?? null) !== (f.comment ?? null) || prev.name !== f.name;
+		}));
+	const pollChanged = Boolean(candidate.poll) !== Boolean(base.poll)
+		|| (candidate.poll != null && base.poll != null && (
+			candidate.poll.multiple !== base.poll.multiple
+			|| (candidate.poll.expiresAt ?? null) !== (base.poll.expiresAt ?? null)
+			|| candidate.poll.choices.length !== base.poll.choices.length
+			|| candidate.poll.choices.some((c, idx) => {
+				const prev = base.poll!.choices[idx];
+				return !prev || prev.text !== c.text || prev.votes !== c.votes || prev.isVoted !== c.isVoted;
+			})
+		));
+	const changed = candidate.updatedAt !== base.updatedAt
+		|| candidate.visibility !== base.visibility
+		|| candidate.text !== base.text
+		|| candidate.cw !== base.cw
+		|| fileIdsChanged
+		|| filesMetaChanged
+		|| pollChanged;
+	if (!changed) return null;
+	return {
+		cw: candidate.cw ?? null,
+		text: candidate.text ?? null,
+		updatedAt: candidate.updatedAt,
+		visibility: candidate.visibility,
+		tags: candidate.tags,
+		emojis: candidate.emojis,
+		fileIds: candidate.fileIds,
+		files: candidate.files,
+		...(candidate.poll !== undefined ? { poll: candidate.poll } : {}),
+	};
 }
 
 function hasSameReactionFields(a: Misskey.entities.Note, b: Misskey.entities.Note): boolean {
@@ -135,7 +181,11 @@ export function usePakkiNoteController({
 	const rawNote = note;
 	const isRenote = Misskey.note.isPureRenote(rawNote);
 	const baseAppearNote = useMemo(() => getPakkiAppearNote(rawNote), [rawNote]);
-	const [capturedPatch, setCapturedPatch] = useState<CapturedNotePatch | null>(null);
+	const [capturedPatch, setCapturedPatch] = useState<CapturedNotePatch | null>(() => (
+		mock ? null : extractEditPatchIfNewer(baseAppearNote, getPakkiNote(baseAppearNote.id))
+	));
+	const capturedPatchRef = useRef<CapturedNotePatch | null>(capturedPatch);
+	capturedPatchRef.current = capturedPatch;
 	const [pollChoices, setPollChoices] = useState<NonNullable<Misskey.entities.Note['poll']>['choices']>(
 		() => baseAppearNote.poll?.choices ?? [],
 	);
@@ -239,9 +289,9 @@ export function usePakkiNoteController({
 		setShowContent(false);
 		setTranslation(null);
 		setTranslating(false);
-		setCapturedPatch(null);
+		setCapturedPatch(mock ? null : extractEditPatchIfNewer(baseAppearNoteRef.current, getPakkiNote(baseAppearNote.id)));
 		setStandaloneRootLine(prev => prev.connected ? { connected: false, scale: 0 } : prev);
-	}, [baseAppearNote.id]);
+	}, [baseAppearNote.id, mock]);
 
 	useEffect(() => {
 		setMuted(computeSoftMuteRef.current(baseAppearNoteRef.current));
@@ -288,13 +338,61 @@ export function usePakkiNoteController({
 
 	useEffect(() => {
 		if (mock) return undefined;
-		const unsubEntity = subscribePakkiEntityNote(baseAppearNote.id, () => {
+		let disposed = false;
+		let editSyncScheduled = false;
+		const flushEditPatchFromStore = () => {
+			editSyncScheduled = false;
+			if (disposed) return;
 			const latest = getPakkiNote(baseAppearNote.id);
-			if (latest) {
-				myReactionRef.current = latest.myReaction ?? null;
-				setReactionNote((prev) => (hasSameReactionFields(prev, latest) ? prev : latest));
+			const nextPatch = extractEditPatchIfNewer(baseAppearNoteRef.current, latest);
+			if (!nextPatch) {
+				if (capturedPatchRef.current !== null && latest && latest.updatedAt === baseAppearNoteRef.current.updatedAt && latest.text === baseAppearNoteRef.current.text) {
+					capturedPatchRef.current = null;
+				}
+				return;
 			}
-		});
+			const prev = capturedPatchRef.current;
+			if (
+				prev
+				&& prev.updatedAt === nextPatch.updatedAt
+				&& prev.visibility === nextPatch.visibility
+				&& prev.text === nextPatch.text
+				&& prev.cw === nextPatch.cw
+				&& (prev.fileIds?.join('\0') ?? '') === (nextPatch.fileIds?.join('\0') ?? '')
+				&& prev.files === nextPatch.files
+				&& prev.poll === nextPatch.poll
+			) {
+				return;
+			}
+			const prevCw = prev !== null ? prev.cw : baseAppearNoteRef.current.cw;
+			capturedPatchRef.current = nextPatch;
+			setCapturedPatch(nextPatch);
+			if (nextPatch.poll) {
+				setPollChoices(nextPatch.poll.choices);
+			}
+			if (nextPatch.cw != null && nextPatch.cw !== prevCw) {
+				setShowContent(false);
+			}
+			setTranslation(null);
+			setMuted(computeSoftMuteRef.current({ ...baseAppearNoteRef.current, ...nextPatch }));
+		};
+		const syncFromStore = () => {
+			const latest = getPakkiNote(baseAppearNote.id);
+			if (!latest) return;
+			myReactionRef.current = latest.myReaction ?? null;
+			setReactionNote((prev) => (hasSameReactionFields(prev, latest) ? prev : latest));
+			if (!editSyncScheduled && extractEditPatchIfNewer(baseAppearNoteRef.current, latest) != null) {
+				editSyncScheduled = true;
+				queueMicrotask(flushEditPatchFromStore);
+			}
+		};
+		const initialLatest = getPakkiNote(baseAppearNote.id);
+		if (initialLatest) {
+			myReactionRef.current = initialLatest.myReaction ?? null;
+			setReactionNote((prev) => (hasSameReactionFields(prev, initialLatest) ? prev : initialLatest));
+			flushEditPatchFromStore();
+		}
+		const unsubEntity = subscribePakkiEntityNote(baseAppearNote.id, syncFromStore);
 		const unsubSync = subscribePakkiReactionSync((noteId, desired, meta) => {
 			if (noteId !== baseAppearNote.id || getPakkiNote(baseAppearNote.id) != null) return;
 			setReactionNote((prev) => {
@@ -305,6 +403,7 @@ export function usePakkiNoteController({
 			});
 		});
 		return () => {
+			disposed = true;
 			unsubEntity();
 			unsubSync();
 		};
@@ -394,16 +493,48 @@ export function usePakkiNoteController({
 					break;
 				}
 				case 'updated': {
+					const incomingUpdatedAt = typeof payload.updatedAt === 'string' ? payload.updatedAt : undefined;
+					const currentUpdatedAt = capturedPatchRef.current?.updatedAt
+						?? getPakkiNote(targetNoteId)?.updatedAt
+						?? baseAppearNoteRef.current.updatedAt;
+					if (incomingUpdatedAt != null && currentUpdatedAt != null && incomingUpdatedAt < currentUpdatedAt) {
+						break;
+					}
+					const rawText = payload.text as string | null | undefined;
+					const rawVisibility = payload.visibility as Misskey.entities.Note['visibility'] | undefined;
+					const currentPoll = capturedPatchRef.current?.poll
+						?? getPakkiNote(targetNoteId)?.poll
+						?? baseAppearNoteRef.current.poll;
+					const mergedPoll = payload.poll != null
+						? mergePakkiEditedNotePoll(
+							currentPoll,
+							payload.poll as Misskey.entities.Note['poll'],
+							Boolean(payload.pollVotesReset),
+						)
+						: undefined;
+					if (payload.pollVotesReset) {
+						latestPollVotedKey = null;
+					}
+					if (mergedPoll) {
+						setPollChoices(mergedPoll.choices);
+					}
 					const patch: CapturedNotePatch = {
 						cw: (payload.cw as string | null | undefined) ?? null,
-						text: (payload.text as string | null | undefined) ?? null,
-						updatedAt: typeof payload.updatedAt === 'string' ? payload.updatedAt : undefined,
+						text: rawText === '' || rawText == null ? null : rawText,
+						updatedAt: incomingUpdatedAt,
+						...(rawVisibility != null ? { visibility: rawVisibility } : {}),
 						tags: Array.isArray(payload.tags) ? (payload.tags as string[]) : undefined,
 						emojis: (payload.emojis as Record<string, string> | undefined) ?? undefined,
 						fileIds: Array.isArray(payload.fileIds) ? (payload.fileIds as string[]) : undefined,
 						files: Array.isArray(payload.files) ? (payload.files as Misskey.entities.DriveFile[]) : undefined,
+						...(mergedPoll !== undefined ? { poll: mergedPoll } : {}),
 					};
+					const prevCw = capturedPatchRef.current !== null ? capturedPatchRef.current.cw : baseAppearNoteRef.current.cw;
+					capturedPatchRef.current = patch;
 					setCapturedPatch(patch);
+					if (patch.cw != null && patch.cw !== prevCw) {
+						setShowContent(false);
+					}
 					setTranslation(null);
 					setMuted(computeSoftMute({ ...baseAppearNote, ...patch }));
 					patchPakkiNote(targetNoteId, patch);

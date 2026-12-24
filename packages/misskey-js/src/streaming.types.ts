@@ -390,7 +390,18 @@ export type NoteUpdatedEvent = { id: Note['id'] } & ({
 	};
 } | {
 	type: 'updated';
-	body: Record<string, never>;
+	body: {
+		cw?: string | null;
+		text?: string;
+		updatedAt?: string;
+		visibility?: Note['visibility'];
+		tags?: string[];
+		emojis?: Record<string, string>;
+		fileIds?: DriveFile['id'][];
+		files?: DriveFile[];
+		poll?: Note['poll'];
+		pollVotesReset?: boolean;
+	};
 } | {
 	type: 'deleted';
 	body: {
