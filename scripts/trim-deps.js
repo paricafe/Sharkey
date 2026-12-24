@@ -30,6 +30,7 @@ const defaultPatterns = [
  * @param {(string | RegExp)[]} [patterns]
  */
 function removeDeps(path, patterns = []) {
+	if (!fs.existsSync(path)) return;
 	let pkg = JSON.parse(fs.readFileSync(path, 'utf-8'));
 
 	// Apply default patterns

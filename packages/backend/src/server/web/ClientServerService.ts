@@ -4,7 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { dirname } from 'node:path';
+import { dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
 import ms from 'ms';
@@ -291,7 +291,12 @@ export class ClientServerService {
 		fastify.register(fastifyStatic, {
 			root: staticAssets,
 			prefix: '/static-assets/',
-			maxAge: ms('7 days'),
+			cacheControl: false,
+			setHeaders: (reply, filePath) => {
+				const relPath = relative(staticAssets, filePath).replaceAll('\\', '/');
+				const isImmutableFontChunk = /^fonts\/[^/]+\/chunks\/[0-9a-f]{32,64}\.woff2$/i.test(relPath);
+				reply.header('Cache-Control', isImmutableFontChunk ? 'public, max-age=31536000, immutable' : 'public, max-age=604800');
+			},
 			decorateReply: false,
 		});
 

@@ -33,8 +33,6 @@ import { $i } from '@/i.js';
 
 export async function common(createVue: () => Promise<App<Element>>) {
 	markBootPhase('start');
-	const fontId = miLocalStorage.getItem('defaultFontFace')?.split('_')[0];
-	if (fontId) void loadFontStyle(fontId);
 
 	console.info(`Sharkey v${version}`);
 
@@ -370,6 +368,11 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	};
 	app.mount(rootEl);
 	markBootPhase('app_mount');
+
+	const savedFontFace = miLocalStorage.getItem('defaultFontFace');
+	if (savedFontFace && savedFontFace !== 'default') {
+		void loadFontStyle(savedFontFace);
+	}
 
 	// boot.jsのやつを解除
 	window.onerror = null;

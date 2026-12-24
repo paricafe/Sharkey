@@ -51,6 +51,13 @@ const externalPackages = [
 				: id;
 		},
 	},
+	{
+		name: 'static-font-chunks',
+		match: /^\/static-assets\/fonts\/[^/]+\/chunks\/[^/]+\.woff2$/,
+		path(id: string): string {
+			return id;
+		},
+	},
 ];
 
 export const hash = (str: string, seed = 0): number => {
@@ -123,15 +130,15 @@ export function getConfig(): UserConfig {
 
 		resolve: {
 			extensions,
-			alias: {
-				'@/': import.meta.dirname + '/src/',
-				'@@/': import.meta.dirname + '/../frontend-shared/',
-				'/client-assets/': import.meta.dirname + '/assets/',
-				'/static-assets/': import.meta.dirname + '/../backend/assets/',
-				'/fluent-emojis/': import.meta.dirname + '/../../fluent-emojis/dist/',
-				'/tossface/': import.meta.dirname + '/../../tossface-emojis/dist/',
-				'/fluent-emoji/': import.meta.dirname + '/../../fluent-emojis/dist/',
-			},
+			alias: [
+				{ find: /^@\//, replacement: `${import.meta.dirname}/src/` },
+				{ find: /^@@\//, replacement: `${import.meta.dirname}/../frontend-shared/` },
+				{ find: /^\/client-assets\//, replacement: `${import.meta.dirname}/assets/` },
+				{ find: /^\/static-assets\/(?!fonts\/[^/]+\/chunks\/)/, replacement: `${import.meta.dirname}/../backend/assets/` },
+				{ find: /^\/fluent-emojis\//, replacement: `${import.meta.dirname}/../../fluent-emojis/dist/` },
+				{ find: /^\/tossface\//, replacement: `${import.meta.dirname}/../../tossface-emojis/dist/` },
+				{ find: /^\/fluent-emoji\//, replacement: `${import.meta.dirname}/../../fluent-emojis/dist/` },
+			],
 		},
 
 		css: {
