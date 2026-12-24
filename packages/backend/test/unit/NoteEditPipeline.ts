@@ -366,12 +366,19 @@ describe('Phase 2 note editing pipeline', () => {
 		const run = async (opts: {
 			nextQuestion: any;
 			noteVisibility?: MiNote['visibility'];
+			noteVisibleUserIds?: string[];
 			audienceVisibility?: MiNote['visibility'];
+			audienceVisibleUsers?: Array<{ id: string }>;
 		}) => {
 			const deleted: any[] = [];
 			const updated: any[] = [];
 			const locks: Array<{ entity: any; mode: string }> = [];
-			const noteRow = { id: 'n1', userId: 'r1', visibility: opts.noteVisibility ?? 'public' };
+			const noteRow = {
+				id: 'n1',
+				userId: 'r1',
+				visibility: opts.noteVisibility ?? 'public',
+				visibleUserIds: opts.noteVisibleUserIds ?? [],
+			};
 			const lockedPollRow = {
 				noteId: 'n1',
 				userId: 'r1',
@@ -423,10 +430,17 @@ describe('Phase 2 note editing pipeline', () => {
 				{ logger: {} } as any,
 				{ isUriLocal: () => false } as any,
 				{ findUserById: async () => ({ id: 'r1', host: 'remote.example', uri: 'https://remote.example/users/bob' }) } as any,
-				{ parseAudience: async () => ({ visibility: opts.audienceVisibility ?? 'public', mentionedUsers: [], visibleUsers: [] }) } as any,
+				{
+					parseAudience: async () => ({
+						visibility: opts.audienceVisibility ?? 'public',
+						mentionedUsers: [],
+						visibleUsers: opts.audienceVisibleUsers ?? [],
+					}),
+				} as any,
 			);
+			const hasNarrower = await service.hasNarrowerAudience(opts.nextQuestion, { id: 'r1' } as any);
 			const changed = await service.updateQuestion(opts.nextQuestion);
-			return { changed, deleted, updated, locks };
+			return { changed, deleted, updated, locks, hasNarrower };
 		};
 
 		const shrunk = await run({
@@ -442,7 +456,7 @@ describe('Phase 2 note editing pipeline', () => {
 		});
 		expect(shrunk.changed).toBe(true);
 		expect(shrunk.locks).toEqual([
-			{ entity: MiNote, mode: 'pessimistic_write' },
+			{ entity: MiNote, mode: 'for_no_key_update' },
 			{ entity: MiPoll, mode: 'pessimistic_write' },
 		]);
 		expect(shrunk.deleted).toEqual([[MiPollVote, { noteId: 'n1' }]]);
@@ -479,6 +493,59 @@ describe('Phase 2 note editing pipeline', () => {
 			noteVisibility: 'public',
 			audienceVisibility: 'followers',
 		})).rejects.toMatchObject({ id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID });
+
+		await expect(run({
+			nextQuestion: {
+				id: 'https://remote.example/notes/q1',
+				type: 'Question',
+				attributedTo: 'https://remote.example/users/bob',
+				oneOf: [
+					{ name: 'Only A', replies: { totalItems: 0 } },
+					{ name: 'Only A 2', replies: { totalItems: 0 } },
+				],
+			},
+			noteVisibility: 'specified',
+			noteVisibleUserIds: ['uA', 'uB'],
+			audienceVisibility: 'specified',
+			audienceVisibleUsers: [{ id: 'uA' }],
+		})).rejects.toMatchObject({ id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID });
+
+		const shrunkRecipientsOnlyCheck = await run({
+			nextQuestion: {
+				id: 'https://remote.example/notes/q1',
+				type: 'Question',
+				attributedTo: 'https://remote.example/users/bob',
+				oneOf: [
+					{ name: 'A', replies: { totalItems: 1 } },
+					{ name: 'B', replies: { totalItems: 2 } },
+					{ name: 'C', replies: { totalItems: 3 } },
+				],
+			},
+			noteVisibility: 'specified',
+			noteVisibleUserIds: ['uA'],
+			audienceVisibility: 'specified',
+			audienceVisibleUsers: [{ id: 'uA' }],
+		});
+		expect(shrunkRecipientsOnlyCheck.hasNarrower).toBe(false);
+
+		const apNarrowSvc = new ApQuestionService(
+			{} as any,
+			{} as any,
+			{ findOneBy: async () => ({ id: 'n1', userId: 'r1', visibility: 'specified', visibleUserIds: ['uA', 'uB'] }) } as any,
+			{} as any,
+			{} as any,
+			{ logger: {} } as any,
+			{ isUriLocal: () => false } as any,
+			{} as any,
+			{
+				parseAudience: async () => ({
+					visibility: 'specified',
+					mentionedUsers: [],
+					visibleUsers: [{ id: 'uA' }],
+				}),
+			} as any,
+		);
+		expect(await apNarrowSvc.hasNarrowerAudience({ id: 'https://remote.example/notes/q1', type: 'Question' }, { id: 'r1' } as any)).toBe(true);
 	});
 
 	test('ApInboxService updates Question note before poll when audience narrows and aborts on updateNote failure', async () => {
@@ -511,6 +578,37 @@ describe('Phase 2 note editing pipeline', () => {
 			failInbox.update({ id: 'r1' }, { object: { id: 'https://remote.example/q1', type: 'Question' } }, { resolve: async (x: any) => x }),
 		).rejects.toThrow('narrowing rejected');
 		expect(order).toEqual(['updateNote']);
+	});
+
+	test('preserves self-quote followers cap across lock re-check and cleans removed specified recipients', async () => {
+		const localUser = { id: 'u1', host: null, username: 'alice', uri: null } as any;
+		const quoteCap = createNoteEditHarness({
+			note: { id: 'nq1', userId: 'u1', visibility: 'public', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		await quoteCap.service.edit(localUser, 'nq1', {
+			text: 'hi quoting followers',
+			visibility: 'public',
+			renote: { id: 'qf1', userId: 'u1', userHost: null, visibility: 'followers', renoteId: null, text: 'fo', cw: null, replyId: null, hasPoll: false, fileIds: [] } as any,
+		});
+		expect(quoteCap.updatedNotes[0]?.visibility).toBe('followers');
+		expect(quoteCap.unindexedNotes).toHaveLength(1);
+		expect(quoteCap.removedTimelines.some(([tl, id]) => tl === 'localTimeline' && id === 'nq1')).toBe(true);
+
+		const remoteUser = { id: 'r1', host: 'remote.example', username: 'bob', uri: 'https://remote.example/users/bob' } as any;
+		const dmShrink = createNoteEditHarness({
+			note: { id: 'dm1', userId: 'r1', visibility: 'specified', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'same', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: ['uA', 'uB'], mentions: ['uA', 'uB'], hasPoll: false },
+		});
+		(dmShrink.service as any).cacheService = { userProfileCache: { fetchMany: async () => [] } };
+		await dmShrink.service.edit(remoteUser, 'dm1', {
+			text: 'same',
+			visibility: 'specified',
+			visibleUsers: [{ id: 'uA', username: 'a', host: null } as any],
+		});
+		expect(dmShrink.updatedNotes[0]?.visibleUserIds).toEqual(['uA']);
+		expect(dmShrink.removedTimelines).toEqual([
+			['homeTimeline:uB', 'dm1'],
+			['homeTimelineWithFiles:uB', 'dm1'],
+		]);
 	});
 
 	test('notes/show skips history query for redacted notes and notes/versions enforces DM token scope', async () => {

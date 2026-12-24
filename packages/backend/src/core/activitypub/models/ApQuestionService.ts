@@ -17,7 +17,7 @@ import type Logger from '@/logger.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { CacheService } from '@/core/CacheService.js';
-import { NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, isNarrowerNoteVisibility } from '@/core/NoteEditService.js';
+import { NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, hasNarrowerNoteAudience } from '@/core/NoteEditService.js';
 import { bindThis } from '@/decorators.js';
 import { getApId, getApType, getNullableApId, getOneApId, isQuestion } from '../type.js';
 import { ApAudienceService } from '../ApAudienceService.js';
@@ -82,7 +82,13 @@ export class ApQuestionService {
 		const note = await this.notesRepository.findOneBy({ uri });
 		if (!note) return false;
 		const audience = await this.apAudienceService.parseAudience(actor, object.to, object.cc, resolver);
-		return isNarrowerNoteVisibility(note.visibility, audience.visibility);
+		return hasNarrowerNoteAudience(
+			note.visibility,
+			note.visibleUserIds,
+			audience.visibility,
+			audience.visibleUsers.map(u => u.id),
+			note.userId,
+		);
 	}
 
 	/**
@@ -131,15 +137,24 @@ export class ApQuestionService {
 		return await this.pollsRepository.manager.transaction(async (manager) => {
 			const lockedNote = await manager.getRepository(MiNote)
 				.createQueryBuilder('note')
-				.setLock('pessimistic_write')
+				.setLock('for_no_key_update')
 				.where('note.id = :id', { id: note.id })
 				.getOne();
 			if (lockedNote == null) throw new Error(`Question is not registered (no note): ${uri}`);
 
-			if (parsedAudience && isNarrowerNoteVisibility(lockedNote.visibility, parsedAudience.visibility)) {
+			if (
+				parsedAudience
+				&& hasNarrowerNoteAudience(
+					lockedNote.visibility,
+					lockedNote.visibleUserIds,
+					parsedAudience.visibility,
+					parsedAudience.visibleUsers.map(u => u.id),
+					lockedNote.userId,
+				)
+			) {
 				throw new IdentifiableError(
 					NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
-					`Refusing to update Question poll before visibility narrowing (${lockedNote.visibility} -> ${parsedAudience.visibility}): ${uri}`,
+					`Refusing to update Question poll before audience narrowing (${lockedNote.visibility} -> ${parsedAudience.visibility}): ${uri}`,
 				);
 			}
 

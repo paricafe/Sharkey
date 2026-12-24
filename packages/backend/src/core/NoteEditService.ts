@@ -95,6 +95,23 @@ export function isNarrowerNoteVisibility(
 	return VISIBILITY_BREADTH_RANK[next] < VISIBILITY_BREADTH_RANK[current];
 }
 
+export function hasNarrowerNoteAudience(
+	currentVisibility: MiNote['visibility'],
+	currentVisibleUserIds: readonly MiUser['id'][],
+	nextVisibility: MiNote['visibility'],
+	nextVisibleUserIds: readonly MiUser['id'][],
+	authorUserId?: MiUser['id'],
+): boolean {
+	if (isNarrowerNoteVisibility(currentVisibility, nextVisibility)) {
+		return true;
+	}
+	if (currentVisibility === 'specified' && nextVisibility === 'specified') {
+		const nextSet = new Set(nextVisibleUserIds);
+		return currentVisibleUserIds.some(id => id !== authorUserId && !nextSet.has(id));
+	}
+	return false;
+}
+
 export function resolveEditedNoteVisibility(
 	current: MiNote['visibility'],
 	requested: MiNote['visibility'] | undefined,
@@ -562,9 +579,19 @@ export class NoteEditService implements OnApplicationShutdown {
 			nextFileIds.length !== oldNote.fileIds.length ||
 			nextFileIds.some((id, idx) => id !== oldNote.fileIds[idx])
 		);
-		const visibilityChanged = data.visibility !== oldNote.visibility;
+		const preTxVisibility = data.visibility as MiNote['visibility'];
+		const visibilityChanged = preTxVisibility !== oldNote.visibility;
 		if (visibilityChanged) {
-			update.visibility = data.visibility as MiNote['visibility'];
+			update.visibility = preTxVisibility;
+		}
+		const nextVisibleUserIds = preTxVisibility === 'specified'
+			? (data.visibleUsers ? data.visibleUsers.map(u => u.id) : [])
+			: [];
+		const visibleUsersChanged = preTxVisibility === 'specified'
+			? (nextVisibleUserIds.length !== oldNote.visibleUserIds.length || nextVisibleUserIds.some((id, idx) => id !== oldNote.visibleUserIds[idx]))
+			: oldNote.visibleUserIds.length > 0;
+		if (visibleUsersChanged) {
+			update.visibleUserIds = nextVisibleUserIds;
 		}
 
 		const changedFileComments = data.fileComments ?? [];
@@ -600,6 +627,7 @@ export class NoteEditService implements OnApplicationShutdown {
 				txPreviousVisibility,
 				txVisibilityChanged,
 				txPollChoicesOrMultipleChanged,
+				txRemovedSpecifiedUserIds,
 			} = await this.db.transaction(async transactionalEntityManager => {
 				let txPoll: MiPoll | null = null;
 				const noteRepo = transactionalEntityManager.getRepository(MiNote);
@@ -609,7 +637,7 @@ export class NoteEditService implements OnApplicationShutdown {
 				const fileRepo = transactionalEntityManager.getRepository(MiDriveFile);
 
 				const lockedNote = await noteRepo.createQueryBuilder('note')
-					.setLock('pessimistic_write')
+					.setLock('for_no_key_update')
 					.where('note.id = :id', { id: oldNote.id })
 					.getOne();
 				if (lockedNote == null) {
@@ -621,8 +649,14 @@ export class NoteEditService implements OnApplicationShutdown {
 					lockedNote.channelId,
 					user.host != null,
 				);
-				if (lockedNextVisibility === 'public' && data.visibility === 'home') {
-					lockedNextVisibility = 'home';
+				if (isNarrowerNoteVisibility(lockedNextVisibility, preTxVisibility)) {
+					lockedNextVisibility = preTxVisibility;
+				}
+				if (
+					isNarrowerNoteVisibility(lockedNote.visibility, lockedNextVisibility)
+					&& !canNarrowLocalNoteVisibility(lockedNote.visibility, lockedNextVisibility, lockedNote.channelId)
+				) {
+					throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
 				}
 				data.visibility = lockedNextVisibility;
 				const lockedVisibilityChanged = lockedNextVisibility !== lockedNote.visibility;
@@ -741,7 +775,7 @@ export class NoteEditService implements OnApplicationShutdown {
 					mandatoryCW: data.mandatoryCW !== undefined ? data.mandatoryCW : lockedNote.mandatoryCW,
 				});
 
-				if (data.uri != null) note.uri = data.uri;
+				if (data.uri != null && data.uri !== lockedNote.uri) note.uri = data.uri;
 				if (data.url != null) note.url = data.url;
 				if (data.processErrors !== undefined) note.processErrors = data.processErrors;
 
@@ -802,12 +836,17 @@ export class NoteEditService implements OnApplicationShutdown {
 					txPoll = lockedPoll;
 				}
 
+				const removedSpecifiedUserIds = lockedNote.visibility === 'specified'
+					? lockedNote.visibleUserIds.filter(id => id !== lockedNote.userId && !note.visibleUserIds.includes(id))
+					: [];
+
 				return {
 					edited: await noteRepo.findOneByOrFail({ id: note.id }),
 					nextPollForStream: txPoll,
 					txPreviousVisibility: lockedNote.visibility,
 					txVisibilityChanged: lockedVisibilityChanged,
 					txPollChoicesOrMultipleChanged: lockedPollChoicesOrMultipleChanged,
+					txRemovedSpecifiedUserIds: removedSpecifiedUserIds,
 				};
 			});
 
@@ -822,6 +861,15 @@ export class NoteEditService implements OnApplicationShutdown {
 
 			if (txVisibilityChanged) {
 				await this.handleVisibilityNarrowed(edited, txPreviousVisibility);
+			}
+
+			if (txRemovedSpecifiedUserIds.length > 0) {
+				await Promise.all(
+					txRemovedSpecifiedUserIds.flatMap(removedId => [
+						this.fanoutTimelineService.remove(`homeTimeline:${removedId}`, edited.id),
+						this.fanoutTimelineService.remove(`homeTimelineWithFiles:${removedId}`, edited.id),
+					]),
+				);
 			}
 
 			if (!silent) {
