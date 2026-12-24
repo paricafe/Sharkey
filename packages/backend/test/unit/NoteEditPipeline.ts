@@ -12,6 +12,7 @@ import {
 	NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
 	canNarrowLocalNoteVisibility,
 } from '@/core/NoteEditService.js';
+import { ApInboxService } from '@/core/activitypub/ApInboxService.js';
 import { ApQuestionService } from '@/core/activitypub/models/ApQuestionService.js';
 import { SearchService } from '@/core/SearchService.js';
 import { EndedPollNotificationProcessorService } from '@/queue/processors/EndedPollNotificationProcessorService.js';
@@ -320,7 +321,7 @@ describe('Phase 2 note editing pipeline', () => {
 		expect(notified.sort()).toEqual(['author1', 'voter1']);
 	});
 
-	test('allows remote author unidirectional visibility narrowing and blocks widening', async () => {
+	test('allows supported remote narrowing, rejects unsupported remote narrowing, and ignores remote widening', async () => {
 		const remoteUser = { id: 'r1', host: 'remote.example', username: 'bob', uri: 'https://remote.example/users/bob' } as any;
 		const narrow = createNoteEditHarness({
 			note: { id: 'n1', userId: 'r1', visibility: 'public', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
@@ -330,6 +331,29 @@ describe('Phase 2 note editing pipeline', () => {
 		expect(narrow.unindexedNotes).toHaveLength(1);
 		expect(narrow.streamEvents[0]?.[2]).toMatchObject({ visibility: 'followers', previousVisibility: 'public' });
 
+		const channelNarrow = createNoteEditHarness({
+			note: { id: 'nc1', userId: 'r1', visibility: 'public', localOnly: false, channelId: 'ch1', replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		(channelNarrow.service as any).channelsRepository = { findOneBy: async () => ({ id: 'ch1', broadcastToPublicTimeline: true }) };
+		await channelNarrow.service.edit(remoteUser, 'nc1', { text: 'hi2', visibility: 'home' });
+		expect(channelNarrow.updatedNotes[0]?.visibility).toBe('home');
+
+		const publicToSpecified = createNoteEditHarness({
+			note: { id: 'n3', userId: 'r1', visibility: 'public', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		await expect(publicToSpecified.service.edit(remoteUser, 'n3', { text: 'secret', visibility: 'specified' })).rejects.toMatchObject({
+			id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+		});
+		expect(publicToSpecified.updatedNotes).toHaveLength(0);
+
+		const channelToFollowers = createNoteEditHarness({
+			note: { id: 'nc2', userId: 'r1', visibility: 'public', localOnly: false, channelId: 'ch1', replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		await expect(channelToFollowers.service.edit(remoteUser, 'nc2', { text: 'secret', visibility: 'followers' })).rejects.toMatchObject({
+			id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+		});
+		expect(channelToFollowers.updatedNotes).toHaveLength(0);
+
 		const widen = createNoteEditHarness({
 			note: { id: 'n2', userId: 'r1', visibility: 'followers', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
 		});
@@ -338,68 +362,155 @@ describe('Phase 2 note editing pipeline', () => {
 		expect(widen.unindexedNotes).toHaveLength(0);
 	});
 
-	test('ApQuestionService clears poll votes in transaction only when choices or multiple change', async () => {
-		const run = async (nextQuestion: any) => {
+	test('ApQuestionService locks note then poll in transaction, rejects narrowed audience, and clears votes on choice changes', async () => {
+		const run = async (opts: {
+			nextQuestion: any;
+			noteVisibility?: MiNote['visibility'];
+			audienceVisibility?: MiNote['visibility'];
+		}) => {
 			const deleted: any[] = [];
 			const updated: any[] = [];
+			const locks: Array<{ entity: any; mode: string }> = [];
+			const noteRow = { id: 'n1', userId: 'r1', visibility: opts.noteVisibility ?? 'public' };
+			const lockedPollRow = {
+				noteId: 'n1',
+				userId: 'r1',
+				choices: ['A', 'B', 'C'],
+				votes: [1, 2, 3],
+				multiple: false,
+				expiresAt: new Date('2026-01-03T00:00:00Z'),
+			};
+			const makeRepoQb = (entity: any, row: any) => {
+				const qb: any = {
+					setLock(mode: string) {
+						locks.push({ entity, mode });
+						return qb;
+					},
+					where() { return qb; },
+					getOne: jest.fn(async () => row),
+				};
+				return qb;
+			};
 			const txManager = {
-				delete: jest.fn(async (entity: any, where: any) => { deleted.push([entity, where]); }),
-				update: jest.fn(async (entity: any, where: any, patch: any) => { updated.push([entity, where, patch]); }),
+				getRepository(entity: any) {
+					if (entity === MiNote) {
+						return { createQueryBuilder: () => makeRepoQb(MiNote, noteRow) };
+					}
+					if (entity === MiPoll) {
+						return {
+							createQueryBuilder: () => makeRepoQb(MiPoll, lockedPollRow),
+							update: jest.fn(async (where: any, patch: any) => { updated.push([MiPoll, where, patch]); }),
+						};
+					}
+					if (entity === MiPollVote) {
+						return {
+							delete: jest.fn(async (where: any) => { deleted.push([MiPollVote, where]); }),
+						};
+					}
+					throw new Error(`unexpected entity ${entity?.name}`);
+				},
 			};
 			const service = new ApQuestionService(
 				{} as any,
 				{} as any,
-				{ findOneBy: async () => ({ id: 'n1' }) } as any,
+				{ findOneBy: async () => noteRow } as any,
 				{
-					findOneBy: async () => ({
-						noteId: 'n1',
-						userId: 'r1',
-						choices: ['A', 'B', 'C'],
-						votes: [1, 2, 3],
-						multiple: false,
-						expiresAt: new Date('2026-01-03T00:00:00Z'),
-					}),
 					manager: {
-						transaction: jest.fn(async (fn: (em: any) => Promise<void>) => await fn(txManager)),
+						transaction: jest.fn(async (fn: (em: any) => Promise<boolean>) => await fn(txManager)),
 					},
 				} as any,
-				{ createResolver: () => ({ resolve: async () => nextQuestion }) } as any,
+				{ createResolver: () => ({ resolve: async () => opts.nextQuestion }) } as any,
 				{ logger: {} } as any,
 				{ isUriLocal: () => false } as any,
-				{ findUserById: async () => ({ id: 'r1', uri: 'https://remote.example/users/bob' }) } as any,
+				{ findUserById: async () => ({ id: 'r1', host: 'remote.example', uri: 'https://remote.example/users/bob' }) } as any,
+				{ parseAudience: async () => ({ visibility: opts.audienceVisibility ?? 'public', mentionedUsers: [], visibleUsers: [] }) } as any,
 			);
-			const changed = await service.updateQuestion(nextQuestion);
-			return { changed, deleted, updated };
+			const changed = await service.updateQuestion(opts.nextQuestion);
+			return { changed, deleted, updated, locks };
 		};
 
 		const shrunk = await run({
-			id: 'https://remote.example/notes/q1',
-			type: 'Question',
-			attributedTo: 'https://remote.example/users/bob',
-			oneOf: [
-				{ name: 'A', replies: { totalItems: 4 } },
-				{ name: 'B', replies: { totalItems: 1 } },
-			],
+			nextQuestion: {
+				id: 'https://remote.example/notes/q1',
+				type: 'Question',
+				attributedTo: 'https://remote.example/users/bob',
+				oneOf: [
+					{ name: 'A', replies: { totalItems: 4 } },
+					{ name: 'B', replies: { totalItems: 1 } },
+				],
+			},
 		});
 		expect(shrunk.changed).toBe(true);
+		expect(shrunk.locks).toEqual([
+			{ entity: MiNote, mode: 'pessimistic_write' },
+			{ entity: MiPoll, mode: 'pessimistic_write' },
+		]);
 		expect(shrunk.deleted).toEqual([[MiPollVote, { noteId: 'n1' }]]);
 		expect(shrunk.updated[0]?.[0]).toBe(MiPoll);
 		expect(shrunk.updated[0]?.[2]).toMatchObject({ choices: ['A', 'B'], votes: [4, 1] });
 
 		const votesOnly = await run({
-			id: 'https://remote.example/notes/q1',
-			type: 'Question',
-			attributedTo: 'https://remote.example/users/bob',
-			oneOf: [
-				{ name: 'A', replies: { totalItems: 2 } },
-				{ name: 'B', replies: { totalItems: 2 } },
-				{ name: 'C', replies: { totalItems: 3 } },
-			],
-			endTime: '2026-01-03T00:00:00Z',
+			nextQuestion: {
+				id: 'https://remote.example/notes/q1',
+				type: 'Question',
+				attributedTo: 'https://remote.example/users/bob',
+				oneOf: [
+					{ name: 'A', replies: { totalItems: 2 } },
+					{ name: 'B', replies: { totalItems: 2 } },
+					{ name: 'C', replies: { totalItems: 3 } },
+				],
+				endTime: '2026-01-03T00:00:00Z',
+			},
 		});
 		expect(votesOnly.changed).toBe(true);
 		expect(votesOnly.deleted).toHaveLength(0);
 		expect(votesOnly.updated[0]?.[2]).toMatchObject({ choices: ['A', 'B', 'C'], votes: [2, 2, 3] });
+
+		await expect(run({
+			nextQuestion: {
+				id: 'https://remote.example/notes/q1',
+				type: 'Question',
+				attributedTo: 'https://remote.example/users/bob',
+				oneOf: [
+					{ name: 'Secret A', replies: { totalItems: 0 } },
+					{ name: 'Secret B', replies: { totalItems: 0 } },
+				],
+			},
+			noteVisibility: 'public',
+			audienceVisibility: 'followers',
+		})).rejects.toMatchObject({ id: NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID });
+	});
+
+	test('ApInboxService updates Question note before poll when audience narrows and aborts on updateNote failure', async () => {
+		const order: string[] = [];
+		const makeInbox = (failUpdateNote: boolean) => {
+			const inbox = Object.create(ApInboxService.prototype) as any;
+			inbox.logger = { debug: jest.fn(), error: jest.fn(), warn: jest.fn(), info: jest.fn() };
+			inbox.apResolverService = { createResolver: () => ({ resolve: async (x: any) => x }) };
+			inbox.apNoteService = {
+				hasNote: jest.fn(async () => true),
+				updateNote: jest.fn(async () => {
+					order.push('updateNote');
+					if (failUpdateNote) throw new Error('narrowing rejected');
+				}),
+			};
+			inbox.apQuestionService = {
+				hasNarrowerAudience: jest.fn(async () => true),
+				updateQuestion: jest.fn(async () => { order.push('updateQuestion'); }),
+			};
+			return inbox;
+		};
+
+		const okInbox = makeInbox(false);
+		await okInbox.update({ id: 'r1' }, { object: { id: 'https://remote.example/q1', type: 'Question' } }, { resolve: async (x: any) => x });
+		expect(order).toEqual(['updateNote', 'updateQuestion']);
+
+		order.length = 0;
+		const failInbox = makeInbox(true);
+		await expect(
+			failInbox.update({ id: 'r1' }, { object: { id: 'https://remote.example/q1', type: 'Question' } }, { resolve: async (x: any) => x }),
+		).rejects.toThrow('narrowing rejected');
+		expect(order).toEqual(['updateNote']);
 	});
 
 	test('notes/show skips history query for redacted notes and notes/versions enforces DM token scope', async () => {

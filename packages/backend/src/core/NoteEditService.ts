@@ -81,6 +81,38 @@ export function canNarrowLocalNoteVisibility(
 	return LOCAL_NARROW_RANK[next] < LOCAL_NARROW_RANK[current];
 }
 
+const VISIBILITY_BREADTH_RANK: Record<MiNote['visibility'], number> = {
+	specified: 0,
+	followers: 1,
+	home: 2,
+	public: 3,
+};
+
+export function isNarrowerNoteVisibility(
+	current: MiNote['visibility'],
+	next: MiNote['visibility'],
+): boolean {
+	return VISIBILITY_BREADTH_RANK[next] < VISIBILITY_BREADTH_RANK[current];
+}
+
+export function resolveEditedNoteVisibility(
+	current: MiNote['visibility'],
+	requested: MiNote['visibility'] | undefined,
+	channelId: MiNote['channelId'] | undefined,
+	isRemoteAuthor: boolean,
+): MiNote['visibility'] {
+	if (requested === undefined || requested === current) {
+		return current;
+	}
+	if (canNarrowLocalNoteVisibility(current, requested, channelId)) {
+		return requested;
+	}
+	if (!isRemoteAuthor || isNarrowerNoteVisibility(current, requested)) {
+		throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
+	}
+	return current;
+}
+
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention' | 'edited';
 
 class NotificationManager {
@@ -298,29 +330,21 @@ export class NoteEditService implements OnApplicationShutdown {
 			data.reply = undefined;
 		}
 
-		const previousVisibility = oldNote.visibility;
-		if (user.host == null) {
-			if (data.visibility !== undefined) {
-				if (!canNarrowLocalNoteVisibility(oldNote.visibility, data.visibility as MiNote['visibility'], oldNote.channelId)) {
-					throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
-				}
-			} else {
-				data.visibility = oldNote.visibility;
-			}
-			if (data.poll !== undefined && oldNote.hasPoll !== (data.poll != null)) {
-				throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
-			}
-		} else if (
-			data.visibility === undefined
-			|| !canNarrowLocalNoteVisibility(oldNote.visibility, data.visibility as MiNote['visibility'], oldNote.channelId)
-		) {
-			data.visibility = oldNote.visibility;
+		const requestedVisibility = data.visibility as MiNote['visibility'] | undefined;
+		data.visibility = resolveEditedNoteVisibility(
+			oldNote.visibility,
+			requestedVisibility,
+			oldNote.channelId,
+			user.host != null,
+		);
+		if (user.host == null && data.poll !== undefined && oldNote.hasPoll !== (data.poll != null)) {
+			throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
 		}
 		data.localOnly = oldNote.localOnly;
 		data.channel = oldNote.channelId
 			? await this.channelsRepository.findOneBy({ id: oldNote.channelId })
 			: null;
-		if (oldNote.visibility === 'specified' && (!data.visibleUsers || data.visibleUsers.length === 0) && oldNote.visibleUserIds.length > 0) {
+		if (user.host == null && oldNote.visibility === 'specified' && (!data.visibleUsers || data.visibleUsers.length === 0) && oldNote.visibleUserIds.length > 0) {
 			data.visibleUsers = await this.usersRepository.findBy({ id: In(oldNote.visibleUserIds) });
 		}
 
@@ -538,7 +562,7 @@ export class NoteEditService implements OnApplicationShutdown {
 			nextFileIds.length !== oldNote.fileIds.length ||
 			nextFileIds.some((id, idx) => id !== oldNote.fileIds[idx])
 		);
-		const visibilityChanged = data.visibility !== previousVisibility;
+		const visibilityChanged = data.visibility !== oldNote.visibility;
 		if (visibilityChanged) {
 			update.visibility = data.visibility as MiNote['visibility'];
 		}
@@ -570,7 +594,13 @@ export class NoteEditService implements OnApplicationShutdown {
 
 		if (Object.keys(update).length > 0 || filesChanged || pollChanged || fileMetaChanged) {
 			const updatedDriveFileIds = new Set<string>();
-			const { edited, nextPollForStream } = await this.db.transaction(async transactionalEntityManager => {
+			const {
+				edited,
+				nextPollForStream,
+				txPreviousVisibility,
+				txVisibilityChanged,
+				txPollChoicesOrMultipleChanged,
+			} = await this.db.transaction(async transactionalEntityManager => {
 				let txPoll: MiPoll | null = null;
 				const noteRepo = transactionalEntityManager.getRepository(MiNote);
 				const pollRepo = transactionalEntityManager.getRepository(MiPoll);
@@ -585,9 +615,17 @@ export class NoteEditService implements OnApplicationShutdown {
 				if (lockedNote == null) {
 					throw new UnrecoverableError(`edit failed for ${editid}: missing oldnote`);
 				}
-				if (user.host == null && !canNarrowLocalNoteVisibility(lockedNote.visibility, data.visibility as MiNote['visibility'], lockedNote.channelId)) {
-					throw new IdentifiableError(NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, 'Note visibility can only be narrowed.');
+				let lockedNextVisibility = resolveEditedNoteVisibility(
+					lockedNote.visibility,
+					requestedVisibility,
+					lockedNote.channelId,
+					user.host != null,
+				);
+				if (lockedNextVisibility === 'public' && data.visibility === 'home') {
+					lockedNextVisibility = 'home';
 				}
+				data.visibility = lockedNextVisibility;
+				const lockedVisibilityChanged = lockedNextVisibility !== lockedNote.visibility;
 
 				const lockedPoll = lockedNote.hasPoll
 					? await pollRepo.createQueryBuilder('poll')
@@ -599,6 +637,19 @@ export class NoteEditService implements OnApplicationShutdown {
 				if (user.host == null && data.poll !== undefined && lockedNote.hasPoll !== (data.poll != null)) {
 					throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
 				}
+
+				const lockedPollChoices = lockedPoll?.choices ?? [];
+				const lockedExpiresMs = lockedPoll?.expiresAt ? lockedPoll.expiresAt.getTime() : null;
+				const lockedPollChoicesOrMultipleChanged = data.poll !== undefined && (
+					Boolean(lockedPoll) !== Boolean(data.poll) ||
+					(lockedPoll != null && data.poll != null && (
+						lockedPoll.multiple !== data.poll.multiple ||
+						lockedPollChoices.length !== newPollChoices.length ||
+						lockedPollChoices.some((c, i) => c !== newPollChoices[i])
+					))
+				);
+				const lockedPollDeadlineChanged = data.poll !== undefined && lockedPoll != null && data.poll != null && lockedExpiresMs !== newExpiresMs;
+				const lockedPollChanged = lockedPollChoicesOrMultipleChanged || lockedPollDeadlineChanged;
 
 				const exists = await editRepo.findOneBy({ noteId: lockedNote.id });
 				let pollSnapshot: NoteEdit['poll'] = null;
@@ -714,13 +765,13 @@ export class NoteEditService implements OnApplicationShutdown {
 
 				await noteRepo.update(lockedNote.id, note);
 
-				if (pollChanged) {
+				if (lockedPollChanged) {
 					if (data.poll) {
 						const nextExpiresAt = data.poll.expiresAt ? new Date(data.poll.expiresAt) : null;
-						const nextVotes = (!pollChoicesOrMultipleChanged && lockedPoll != null)
+						const nextVotes = (!lockedPollChoicesOrMultipleChanged && lockedPoll != null)
 							? lockedPoll.votes
 							: new Array(data.poll.choices.length).fill(0);
-						if (pollChoicesOrMultipleChanged && lockedPoll != null) {
+						if (lockedPollChoicesOrMultipleChanged && lockedPoll != null) {
 							await pollVoteRepo.delete({ noteId: lockedNote.id });
 						}
 						const poll = new MiPoll({
@@ -744,7 +795,7 @@ export class NoteEditService implements OnApplicationShutdown {
 						await pollVoteRepo.delete({ noteId: lockedNote.id });
 						await pollRepo.delete({ noteId: lockedPoll.noteId });
 					}
-				} else if (visibilityChanged && lockedPoll != null) {
+				} else if (lockedVisibilityChanged && lockedPoll != null) {
 					await pollRepo.update({ noteId: lockedPoll.noteId }, { noteVisibility: note.visibility });
 					txPoll = lockedPoll;
 				} else if (lockedPoll != null) {
@@ -754,6 +805,9 @@ export class NoteEditService implements OnApplicationShutdown {
 				return {
 					edited: await noteRepo.findOneByOrFail({ id: note.id }),
 					nextPollForStream: txPoll,
+					txPreviousVisibility: lockedNote.visibility,
+					txVisibilityChanged: lockedVisibilityChanged,
+					txPollChoicesOrMultipleChanged: lockedPollChoicesOrMultipleChanged,
 				};
 			});
 
@@ -766,8 +820,8 @@ export class NoteEditService implements OnApplicationShutdown {
 				}
 			}
 
-			if (visibilityChanged) {
-				await this.handleVisibilityNarrowed(edited, previousVisibility);
+			if (txVisibilityChanged) {
+				await this.handleVisibilityNarrowed(edited, txPreviousVisibility);
 			}
 
 			if (!silent) {
@@ -783,7 +837,7 @@ export class NoteEditService implements OnApplicationShutdown {
 					userHost: edited.userHost,
 					channelId: edited.channelId,
 					visibility: edited.visibility,
-					previousVisibility,
+					previousVisibility: txPreviousVisibility,
 					visibleUserIds: edited.visibleUserIds,
 					mentions: edited.mentions,
 					replyUserId: edited.replyUserId,
@@ -806,7 +860,7 @@ export class NoteEditService implements OnApplicationShutdown {
 									votes: nextPollForStream!.votes[idx] ?? 0,
 								})),
 							},
-							pollVotesReset: pollChoicesOrMultipleChanged,
+							pollVotesReset: txPollChoicesOrMultipleChanged,
 						} : {}),
 					},
 				});

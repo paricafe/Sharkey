@@ -8,15 +8,19 @@ import { UnrecoverableError } from 'bullmq';
 import { DI } from '@/di-symbols.js';
 import type { UsersRepository, NotesRepository, PollsRepository } from '@/models/_.js';
 import type { Config } from '@/config.js';
+import { MiNote } from '@/models/Note.js';
 import { MiPoll } from '@/models/Poll.js';
 import type { IPoll } from '@/models/Poll.js';
 import { MiPollVote } from '@/models/PollVote.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import type Logger from '@/logger.js';
+import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { CacheService } from '@/core/CacheService.js';
+import { NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID, isNarrowerNoteVisibility } from '@/core/NoteEditService.js';
 import { bindThis } from '@/decorators.js';
 import { getApId, getApType, getNullableApId, getOneApId, isQuestion } from '../type.js';
+import { ApAudienceService } from '../ApAudienceService.js';
 import { ApLoggerService } from '../ApLoggerService.js';
 import { ApResolverService } from '../ApResolverService.js';
 import type { Resolver } from '../ApResolverService.js';
@@ -43,6 +47,7 @@ export class ApQuestionService {
 		private apLoggerService: ApLoggerService,
 		private utilityService: UtilityService,
 		private readonly cacheService: CacheService,
+		private readonly apAudienceService: ApAudienceService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}
@@ -70,6 +75,16 @@ export class ApQuestionService {
 		return { choices, votes, multiple, expiresAt };
 	}
 
+	@bindThis
+	public async hasNarrowerAudience(object: IObject, actor: MiRemoteUser, resolver?: Resolver): Promise<boolean> {
+		const uri = getNullableApId(object);
+		if (!uri) return false;
+		const note = await this.notesRepository.findOneBy({ uri });
+		if (!note) return false;
+		const audience = await this.apAudienceService.parseAudience(actor, object.to, object.cc, resolver);
+		return isNarrowerNoteVisibility(note.visibility, audience.visibility);
+	}
+
 	/**
 	 * Update votes of Question
 	 * @param uri URI of AP Question object
@@ -82,15 +97,10 @@ export class ApQuestionService {
 		// URIがこのサーバーを指しているならスキップ
 		if (this.utilityService.isUriLocal(uri)) throw new Error(`uri points local: ${uri}`);
 
-		//#region このサーバーに既に登録されているか
 		const note = await this.notesRepository.findOneBy({ uri });
 		if (note == null) throw new Error(`Question is not registered (no note): ${uri}`);
 
-		const poll = await this.pollsRepository.findOneBy({ noteId: note.id });
-		if (poll == null) throw new Error(`Question is not registered (no poll): ${uri}`);
-
-		const user = await this.cacheService.findUserById(poll.userId);
-		//#endregion
+		const user = await this.cacheService.findUserById(note.userId);
 
 		// resolve new Question object
 		// eslint-disable-next-line no-param-reassign
@@ -113,42 +123,68 @@ export class ApQuestionService {
 		const nextMultiple = question.oneOf === undefined;
 		const nextChoices = apChoices.map(ap => ap.name).filter((x): x is string => x != null);
 		const nextExpiresAt = question.endTime ? new Date(question.endTime) : question.closed ? new Date(question.closed) : null;
-		const choicesOrMultipleChanged =
-			nextMultiple !== poll.multiple ||
-			nextChoices.length !== poll.choices.length ||
-			nextChoices.some((c, i) => c !== poll.choices[i]);
+		const remoteOwner = actor ?? (user.host != null ? (user as MiRemoteUser) : null);
+		const parsedAudience = remoteOwner
+			? await this.apAudienceService.parseAudience(remoteOwner, question.to, question.cc, resolver)
+			: null;
 
-		let changed = false;
-		const nextVotes = choicesOrMultipleChanged ? new Array(nextChoices.length).fill(0) : [...poll.votes];
+		return await this.pollsRepository.manager.transaction(async (manager) => {
+			const lockedNote = await manager.getRepository(MiNote)
+				.createQueryBuilder('note')
+				.setLock('pessimistic_write')
+				.where('note.id = :id', { id: note.id })
+				.getOne();
+			if (lockedNote == null) throw new Error(`Question is not registered (no note): ${uri}`);
 
-		for (let i = 0; i < nextChoices.length; i++) {
-			const choice = nextChoices[i];
-			const newCount = apChoices.filter(ap => ap.name === choice).at(0)?.replies?.totalItems;
-			if (newCount == null || !(Number.isInteger(newCount) && newCount >= 0)) {
-				if (choicesOrMultipleChanged) continue;
-				throw new UnrecoverableError(`invalid newCount: ${newCount} in ${uri}`);
+			if (parsedAudience && isNarrowerNoteVisibility(lockedNote.visibility, parsedAudience.visibility)) {
+				throw new IdentifiableError(
+					NOTE_CANNOT_CHANGE_VISIBILITY_ERROR_ID,
+					`Refusing to update Question poll before visibility narrowing (${lockedNote.visibility} -> ${parsedAudience.visibility}): ${uri}`,
+				);
 			}
-			if (choicesOrMultipleChanged || nextVotes[i] <= newCount) {
-				if (nextVotes[i] !== newCount) changed = true;
-				nextVotes[i] = newCount;
+
+			const lockedPoll = await manager.getRepository(MiPoll)
+				.createQueryBuilder('poll')
+				.setLock('pessimistic_write')
+				.where('poll.noteId = :noteId', { noteId: note.id })
+				.getOne();
+			if (lockedPoll == null) throw new Error(`Question is not registered (no poll): ${uri}`);
+
+			const choicesOrMultipleChanged =
+				nextMultiple !== lockedPoll.multiple ||
+				nextChoices.length !== lockedPoll.choices.length ||
+				nextChoices.some((c, i) => c !== lockedPoll.choices[i]);
+
+			let changed = false;
+			const nextVotes = choicesOrMultipleChanged ? new Array(nextChoices.length).fill(0) : [...lockedPoll.votes];
+
+			for (let i = 0; i < nextChoices.length; i++) {
+				const choice = nextChoices[i];
+				const newCount = apChoices.filter(ap => ap.name === choice).at(0)?.replies?.totalItems;
+				if (newCount == null || !(Number.isInteger(newCount) && newCount >= 0)) {
+					if (choicesOrMultipleChanged) continue;
+					throw new UnrecoverableError(`invalid newCount: ${newCount} in ${uri}`);
+				}
+				if (choicesOrMultipleChanged || nextVotes[i] <= newCount) {
+					if (nextVotes[i] !== newCount) changed = true;
+					nextVotes[i] = newCount;
+				}
 			}
-		}
 
-		const expiresAtChanged = (poll.expiresAt?.getTime() ?? null) !== (nextExpiresAt?.getTime() ?? null);
-		if (choicesOrMultipleChanged || expiresAtChanged) changed = true;
+			const expiresAtChanged = (lockedPoll.expiresAt?.getTime() ?? null) !== (nextExpiresAt?.getTime() ?? null);
+			if (choicesOrMultipleChanged || expiresAtChanged) changed = true;
 
-		await this.pollsRepository.manager.transaction(async (manager) => {
 			if (choicesOrMultipleChanged) {
-				await manager.delete(MiPollVote, { noteId: note.id });
+				await manager.getRepository(MiPollVote).delete({ noteId: note.id });
 			}
-			await manager.update(MiPoll, { noteId: note.id }, {
+			await manager.getRepository(MiPoll).update({ noteId: note.id }, {
 				choices: nextChoices,
 				multiple: nextMultiple,
 				expiresAt: nextExpiresAt,
 				votes: nextVotes,
 			});
-		});
 
-		return changed;
+			return changed;
+		});
 	}
 }

@@ -870,12 +870,10 @@ export class ApInboxService {
 				return await this.create(actor, activity, resolver, true);
 			}
 
-			await this.apQuestionService.updateQuestion(object, actor, resolver);
-			if (typeof object.updated === 'string') {
-				await this.apNoteService.updateNote(object, actor, resolver).catch(err => {
-					this.logger.warn(`Failed to sync Question note update ${getNullableApId(object)}: ${renderInlineError(err)}`);
-				});
+			if (typeof object.updated === 'string' || await this.apQuestionService.hasNarrowerAudience(object, actor, resolver)) {
+				await this.apNoteService.updateNote(object, actor, resolver);
 			}
+			await this.apQuestionService.updateQuestion(object, actor, resolver);
 			return 'ok: Question updated';
 		} else if (isPost(object)) {
 			// If we get an Update(Note) for a note that doesn't exist, then create it instead
