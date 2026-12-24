@@ -234,6 +234,9 @@ export const PREF_DEF = {
 	emojiPickerStyle: {
 		default: 'auto' as 'auto' | 'popup' | 'drawer',
 	},
+	emojiPickerShowRandom: {
+		default: true,
+	},
 	squareAvatars: {
 		default: true,
 	},

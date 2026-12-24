@@ -1183,4 +1183,88 @@ describe('Batch 2.1 Pakki emoji & reaction picker suite', () => {
 		expect(childButton).toBeDefined();
 		expect(childButton!.style.backgroundColor).toBe('var(--MI_THEME-bg)');
 	});
+
+	it('renders non-text horizontal random strip above recently used, appends infinitely on right scroll while keeping history, resets on reopen, and respects emojiPickerShowRandom toggle', () => {
+		const pool = Array.from({ length: 12 }, (_, idx) => makeEmoji({ name: `rand_${idx}` }));
+		const onChosen = vi.fn();
+		const pickerRef = createRef<PakkiEmojiPickerHandle>();
+
+		setPakkiEmojiPickerRuntime({
+			customEmojis: [
+				...pool,
+				makeEmoji({ name: 'nsfw_hidden', isSensitive: true }),
+				makeEmoji({ name: 'muted_hidden' }),
+			],
+			mutingEmojis: [':muted_hidden:'],
+			recentlyUsedEmojis: ['😀'],
+		});
+
+		const host = mount(createElement(PakkiEmojiPicker, {
+			ref: pickerRef,
+			showPinned: false,
+			onChosen,
+		}));
+
+		const sections = Array.from(host.querySelectorAll('section')).filter((sec) => sec.children.length > 0);
+		expect(sections.length).toBeGreaterThanOrEqual(2);
+		const randomSection = sections[0]!;
+		const recentSection = sections[1]!;
+		expect(randomSection.getAttribute('aria-label')).toBe('Show random emojis');
+		expect(randomSection.querySelector('header')).toBeNull();
+		expect(randomSection.querySelector('.ti-dice-5')).not.toBeNull();
+		expect(recentSection.querySelector('header')?.textContent).toContain('Recently used');
+
+		const track = randomSection.querySelector<HTMLDivElement>('[style*="--fade-left"]')!;
+		expect(track).not.toBeNull();
+
+		const initialButtons = Array.from(track.querySelectorAll<HTMLButtonElement>('button[data-emoji]'));
+		expect(initialButtons).toHaveLength(32);
+		const initialKeys = initialButtons.map((b) => b.dataset.emoji);
+		expect(initialKeys).not.toContain(':nsfw_hidden:');
+		expect(initialKeys).not.toContain(':muted_hidden:');
+
+		const firstImg = initialButtons[0]!.querySelector('img')!;
+		const aheadImg = initialButtons[10]!.querySelector('img')!;
+		expect(firstImg.getAttribute('loading')).toBe('eager');
+		expect(firstImg.getAttribute('fetchpriority')).toBeNull();
+		expect(aheadImg.getAttribute('loading')).toBe('eager');
+		expect(aheadImg.getAttribute('fetchpriority')).toBe('low');
+
+		Object.defineProperty(track, 'clientWidth', { configurable: true, value: 240 });
+		Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 1440 });
+		track.scrollLeft = 600;
+
+		const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+			cb(16);
+			return 1;
+		});
+
+		act(() => {
+			track.dispatchEvent(new window.Event('scroll'));
+		});
+
+		const expandedButtons = Array.from(track.querySelectorAll<HTMLButtonElement>('button[data-emoji]'));
+		expect(expandedButtons).toHaveLength(56);
+		expect(expandedButtons.slice(0, 32).map((b) => b.dataset.emoji)).toEqual(initialKeys);
+		expect(track.style.getPropertyValue('--fade-left')).toBe('30px');
+
+		act(() => {
+			expandedButtons[0]!.click();
+		});
+		expect(onChosen).toHaveBeenCalledWith(initialKeys[0]);
+
+		act(() => {
+			pickerRef.current!.reset();
+		});
+		expect(track.scrollLeft).toBe(0);
+		expect(track.style.getPropertyValue('--fade-left')).toBe('0px');
+		expect(track.querySelectorAll('button[data-emoji]')).toHaveLength(32);
+
+		act(() => {
+			setPakkiEmojiPickerRuntime({ emojiPickerShowRandom: false });
+		});
+		expect(host.querySelector('section[aria-label="Show random emojis"]')).toBeNull();
+
+		rafSpy.mockRestore();
+	});
 });

@@ -8,6 +8,7 @@ import { defineAsyncComponent, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { popup } from '@/os.js';
 import { prefer } from '@/preferences.js';
+import { notifyClassicPickerClosed, notifyClassicPickerOpened } from '@/utility/emoji-warmup.js';
 
 class ReactionPicker {
 	private src: Ref<HTMLElement | null> = ref(null);
@@ -15,6 +16,7 @@ class ReactionPicker {
 	private targetNote: Ref<Misskey.entities.Note | null> = ref(null);
 	private onChosen?: (reaction: string) => void;
 	private onClosed?: () => void;
+	private sessionToken?: number;
 
 	constructor() {
 		// nop
@@ -44,12 +46,19 @@ class ReactionPicker {
 			},
 			closed: () => {
 				this.src.value = null;
+				const token = this.sessionToken;
+				this.sessionToken = undefined;
+				notifyClassicPickerClosed({ superseded: false, sessionToken: token });
 				if (this.onClosed) this.onClosed();
 			},
 		});
 	}
 
 	public show(src: HTMLElement | null, targetNote: Misskey.entities.Note | null, onChosen?: ReactionPicker['onChosen'], onClosed?: ReactionPicker['onClosed']) {
+		if (this.manualShowing.value) {
+			notifyClassicPickerClosed({ superseded: true, sessionToken: this.sessionToken });
+		}
+		this.sessionToken = notifyClassicPickerOpened();
 		this.src.value = src;
 		this.targetNote.value = targetNote;
 		this.manualShowing.value = true;

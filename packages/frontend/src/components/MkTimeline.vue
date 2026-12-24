@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkVirtualList :items="notes" :estimatedHeight="250" :gap="noGap ? 0 : 12" :class="[$style.root, { [$style.noGap]: noGap }]" :animate="prefer.s.animation">
 				<template #default="{ item: note }">
 					<div :class="{ '_gaps': !noGap }">
-						<DynamicNote :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id" @vue:mounted="markBootPhase('first_note')"/>
+						<DynamicNote :class="$style.note" :note="note as Misskey.entities.Note" :withHardMute="true" :data-scroll-anchor="note.id" @vue:mounted="onFirstNoteMounted"/>
 						<MkAd v-if="(note as TimelineNote)._shouldInsertAd_" :preferForms="['horizontal', 'horizontal-big']" :class="$style.ad"/>
 					</div>
 				</template>
@@ -39,7 +39,13 @@ import MkPagination from '@/components/MkPagination.vue';
 import { i18n } from '@/i18n.js';
 import MkVirtualList from '@/components/MkVirtualList.vue';
 import { isDirectMessageNote } from '@/utility/unified-chat.js';
+import { markFrontendBootSettled } from '@/utility/route-warmup.js';
 import { DI } from '@/di.js';
+
+function onFirstNoteMounted(): void {
+	markBootPhase('first_note');
+	markFrontendBootSettled();
+}
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';

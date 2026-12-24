@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkA v-if="$i.isAdmin || $i.isModerator" v-click-anime v-tooltip="i18n.ts.controlPanel" class="item" activeClass="active" to="/admin" :behavior="settingsWindowed ? 'window' : null">
 				<i class="ti ti-dashboard ti-fw"></i>
 			</MkA>
-			<button v-click-anime class="item _button" @click="more">
+			<button v-click-anime class="item _button" @pointerenter="prefetchLaunchPadHover" @pointerdown="prefetchLaunchPadPress" @click="more">
 				<i class="ti ti-dots ti-fw"></i>
 				<span v-if="otherNavItemIndicated" class="indicator _blink"><i class="_indicatorCircle"></i></span>
 			</button>
@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-click-anime class="item _button account" @click="openAccountMenu">
 				<MkAvatar :user="$i" class="avatar"/><MkAcct class="acct" :user="$i"/>
 			</button>
-			<div class="post" @click="os.post()">
+			<div class="post" @pointerenter="prefetchPostFormHover" @pointerdown="prefetchPostFormPress" @click="os.post()">
 				<MkButton class="button" gradate full rounded>
 					<i class="ti ti-pencil ti-fw"></i>
 				</MkButton>
@@ -57,6 +57,24 @@ import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { openAccountMenu as openAccountMenu_ } from '@/accounts.js';
 import { ensureSignin } from '@/i.js';
+import { loadLaunchPad, loadPostForm } from '@/utility/interactive-components.js';
+import { prefetchFrontendDialogOnHover, prefetchFrontendDialogOnPress } from '@/utility/route-warmup.js';
+
+function prefetchLaunchPadHover() {
+	prefetchFrontendDialogOnHover('dialog:launchpad', loadLaunchPad);
+}
+
+function prefetchLaunchPadPress() {
+	void prefetchFrontendDialogOnPress('dialog:launchpad', loadLaunchPad);
+}
+
+function prefetchPostFormHover() {
+	prefetchFrontendDialogOnHover('dialog:post-form', loadPostForm);
+}
+
+function prefetchPostFormPress() {
+	void prefetchFrontendDialogOnPress('dialog:post-form', loadPostForm);
+}
 
 const $i = ensureSignin();
 

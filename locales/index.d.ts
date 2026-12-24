@@ -5668,6 +5668,10 @@ export interface Locale extends ILocale {
          * リアクションで使用するパレット
          */
         "paletteForReaction": string;
+        /**
+         * Show random emojis
+         */
+        "showRandomEmojis": string;
     };
     "_settings": {
         /**

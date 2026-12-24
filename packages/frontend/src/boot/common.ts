@@ -27,6 +27,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { initExperienceTelemetry, markBootPhase, recordUiBoundaryCrash } from '@@/js/telemetry/index.js';
 import { loadFontStyle } from '@/utility/load-font.js';
 import { customEmojisReady, fetchCustomEmojisForBoot } from '@/custom-emojis.js';
+import { enqueueFrontendWarmup } from '@/utility/route-warmup.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 
@@ -283,7 +284,20 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	await customEmojisReady;
 	if ($i) void import('@/utility/note-reactions.js').then(({ outbox }) => outbox.flushNow());
-	void fetchCustomEmojisForBoot();
+	void fetchCustomEmojisForBoot((run) => {
+		enqueueFrontendWarmup({
+			id: 'boot:emojis-sync',
+			group: 'boot:sync',
+			lane: 'idle',
+			priority: 1,
+			mode: 'repeatable',
+			resource: 'network',
+			allowOnSaveData: true,
+			run: async () => {
+				await run();
+			},
+		});
+	});
 	markBootPhase('css_ready');
 	const app = await createVue();
 

@@ -40,8 +40,16 @@ import {
 	markFederatedDmUnread,
 } from '@/utility/unified-chat.js';
 import { migrateOldSettings } from '@/pref-migrate.js';
+import { startFrontendCoreWarmup } from '@/utility/core-warmup.js';
+import {
+	armFrontendBootGate,
+	enqueueFrontendWarmup,
+	markFrontendBootSettled,
+} from '@/utility/route-warmup.js';
 
 export async function mainBoot() {
+	armFrontendBootGate(3000);
+	let bootedUiStyle = ui;
 	const { isClientUpdated, lastVersion } = await common(async () => {
 		let uiStyle = ui;
 		const searchParams = new URLSearchParams(window.location.search);
@@ -52,6 +60,7 @@ export async function mainBoot() {
 		if (uiStyle === 'deck' && prefer.s['deck.useSimpleUiForNonRootPages'] && window.location.pathname !== '/') uiStyle = 'zen';
 
 		if (searchParams.has('ui')) uiStyle = searchParams.get('ui');
+		bootedUiStyle = uiStyle;
 
 		let rootComponent: Component;
 		switch (uiStyle) {
@@ -122,32 +131,47 @@ export async function mainBoot() {
 
 	launchPlugins();
 
-	try {
-		if (prefer.s.enableSeasonalScreenEffect) {
-			const month = new Date().getMonth() + 1;
-			if (prefer.s.hemisphere === 'S') {
-				// ▼南半球
-				if (month === 7 || month === 8) {
-					const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SnowfallEffect({}).render();
+	if (prefer.s.enableSeasonalScreenEffect) {
+		enqueueFrontendWarmup({
+			id: 'boot:seasonal-effect',
+			group: 'boot:extras',
+			lane: 'idle',
+			priority: 3,
+			mode: 'once',
+			resource: 'network',
+			run: async () => {
+				try {
+					const month = new Date().getMonth() + 1;
+					if (prefer.s.hemisphere === 'S') {
+						if (month === 7 || month === 8) {
+							const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
+							new SnowfallEffect({}).render();
+						}
+					} else {
+						if (month === 12 || month === 1) {
+							const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
+							new SnowfallEffect({}).render();
+						} else if (month === 3 || month === 4) {
+							const SakuraEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
+							new SakuraEffect({
+								sakura: true,
+							}).render();
+						}
+					}
+				} catch (error) {
+					console.error('Failed to initialise the seasonal screen effect canvas context:', error);
 				}
-			} else {
-				// ▼北半球
-				if (month === 12 || month === 1) {
-					const SnowfallEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SnowfallEffect({}).render();
-				} else if (month === 3 || month === 4) {
-					const SakuraEffect = (await import('@/utility/snowfall-effect.js')).SnowfallEffect;
-					new SakuraEffect({
-						sakura: true,
-					}).render();
-				}
-			}
-		}
-	} catch (error) {
-		// console.error(error);
-		console.error('Failed to initialise the seasonal screen effect canvas context:', error);
+			},
+		});
 	}
+
+	const isTimelineEntry = window.location.pathname === '/timeline' || (window.location.pathname === '/' && $i != null);
+	if (!isTimelineEntry) {
+		window.requestAnimationFrame(() => {
+			markFrontendBootSettled();
+		});
+	}
+	startFrontendCoreWarmup({ uiStyle: bootedUiStyle });
 
 	if ($i) {
 		store.loaded.then(async () => {

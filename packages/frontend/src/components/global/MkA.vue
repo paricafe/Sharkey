@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<a ref="el" :href="to" :class="active ? activeClass : null" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu" @click.stop>
+<a ref="el" :href="to" :class="active ? activeClass : null" @pointerenter="prefetchRouteHover" @pointerdown="prefetchRoutePress" @click.prevent="nav" @contextmenu.prevent.stop="onContextmenu" @click.stop>
 	<slot></slot>
 </a>
 </template>
@@ -20,6 +20,7 @@ import * as os from '@/os.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
 import { useRouter } from '@/router.js';
+import { prefetchResolvedRoute, prefetchResolvedRouteOnHover } from '@/utility/route-warmup.js';
 
 const props = withDefaults(defineProps<{
 	to: string;
@@ -83,6 +84,16 @@ function onContextmenu(ev) {
 
 function openWindow() {
 	os.pageWindow(props.to);
+}
+
+function prefetchRouteHover() {
+	if (behavior === 'browser' || !props.to.startsWith('/')) return;
+	prefetchResolvedRouteOnHover(router.resolve(props.to));
+}
+
+function prefetchRoutePress() {
+	if (behavior === 'browser' || !props.to.startsWith('/')) return;
+	prefetchResolvedRoute(router.resolve(props.to));
 }
 
 function nav(ev: MouseEvent) {

@@ -39,7 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkA v-if="$i != null && ($i.isAdmin || $i.isModerator)" v-tooltip.noDelay.right="i18n.ts.controlPanel" :class="$style.item" :activeClass="$style.active" to="/admin">
 				<i :class="$style.itemIcon" class="ti ti-dashboard ti-fw" style="viewTransitionName: navbar-controlPanel;"></i><span :class="$style.itemText">{{ i18n.ts.controlPanel }}</span>
 			</MkA>
-			<button class="_button" :class="$style.item" @click="more">
+			<button class="_button" :class="$style.item" @pointerenter="prefetchLaunchPadHover" @pointerdown="prefetchLaunchPadPress" @click="more">
 				<i :class="$style.itemIcon" class="ti ti-grid-dots ti-fw" style="viewTransitionName: navbar-more;"></i><span :class="$style.itemText">{{ i18n.ts.more }}</span>
 				<span v-if="otherMenuItemIndicated" :class="$style.itemIndicator" class="_blink"><i class="_indicatorCircle"></i></span>
 			</button>
@@ -51,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="showWidgetButton" class="_button" :class="[$style.widget]" @click="() => emit('widgetButtonClick')">
 				<i class="ti ti-apps ti-fw"></i>
 			</button>
-			<button v-tooltip.noDelay.right="i18n.ts.note" class="_button" :class="[$style.post]" data-cy-open-post-form @click="os.post()">
+			<button v-tooltip.noDelay.right="i18n.ts.note" class="_button" :class="[$style.post]" data-cy-open-post-form @pointerenter="prefetchPostFormHover" @pointerdown="prefetchPostFormPress" @click="os.post()">
 				<i class="ti ti-pencil ti-fw" :class="$style.postIcon"></i><span :class="$style.postText">{{ i18n.ts.note }}</span>
 			</button>
 			<button v-if="$i != null" v-tooltip.noDelay.right="`${i18n.ts.account}: @${$i.username}`" class="_button" :class="[$style.account]" @click="openAccountMenu">
@@ -104,6 +104,24 @@ import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
 import { openAccountMenu as openAccountMenu_ } from '@/accounts.js';
 import { $i } from '@/i.js';
+import { loadLaunchPad, loadPostForm } from '@/utility/interactive-components.js';
+import { prefetchFrontendDialogOnHover, prefetchFrontendDialogOnPress } from '@/utility/route-warmup.js';
+
+function prefetchLaunchPadHover() {
+	prefetchFrontendDialogOnHover('dialog:launchpad', loadLaunchPad);
+}
+
+function prefetchLaunchPadPress() {
+	void prefetchFrontendDialogOnPress('dialog:launchpad', loadLaunchPad);
+}
+
+function prefetchPostFormHover() {
+	prefetchFrontendDialogOnHover('dialog:post-form', loadPostForm);
+}
+
+function prefetchPostFormPress() {
+	void prefetchFrontendDialogOnPress('dialog:post-form', loadPostForm);
+}
 
 const router = useRouter();
 

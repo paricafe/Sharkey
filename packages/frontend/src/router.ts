@@ -10,6 +10,7 @@ import { $i } from '@/i.js';
 import { Nirax } from '@/lib/nirax.js';
 import { ROUTE_DEF } from '@/router.definition.js';
 import { DI } from '@/di.js';
+import { cancelFrontendWarmupGroup } from '@/utility/route-warmup.js';
 
 export type Router = Nirax<typeof ROUTE_DEF>;
 
@@ -32,6 +33,7 @@ mainRouter.addListener('replace', ctx => {
 });
 
 mainRouter.addListener('change', ctx => {
+	cancelFrontendWarmupGroup('page:');
 	const start = performance.now();
 	requestAnimationFrame(() => recordNavSwitch(ctx.fullPath, performance.now() - start));
 });

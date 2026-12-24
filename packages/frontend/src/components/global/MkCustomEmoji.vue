@@ -15,10 +15,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <span v-else-if="errored">:{{ customEmojiName }}:</span>
 <img
 	v-else
+	v-bind="fetchPriorityAttr"
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
 	:src="url"
 	:alt="alt"
 	:title="alt"
+	:loading="eager ? 'eager' : 'lazy'"
 	decoding="async"
 	draggable="false"
 	@error="errored = true"
@@ -29,6 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, ref } from 'vue';
+import { resolveCustomEmojiRenderUrl } from '@@/js/emoji-render-url.js';
 import type { MenuItem } from '@/types/menu.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
 import { customEmojisMap } from '@/custom-emojis.js';
@@ -51,7 +54,13 @@ const props = defineProps<{
 	menu?: boolean;
 	menuReaction?: boolean;
 	fallbackToImage?: boolean;
+	eager?: boolean;
+	fetchPriority?: 'high' | 'low';
 }>();
+
+const fetchPriorityAttr = computed<Record<string, string> | undefined>(() => (
+	props.fetchPriority ? { fetchpriority: props.fetchPriority } : undefined
+));
 
 const react = inject(DI.mfmEmojiReactCallback, null);
 
@@ -68,22 +77,14 @@ const rawUrl = computed(() => {
 	return props.host ? `/emoji/${customEmojiName.value}@${props.host}.webp` : `/emoji/${customEmojiName.value}.webp`;
 });
 
-const url = computed(() => {
-	if (rawUrl.value == null) return undefined;
-
-	const proxied =
-		(rawUrl.value.startsWith('/emoji/') || (props.useOriginalSize && isLocal.value))
-			? rawUrl.value
-			: getProxiedImageUrl(
-				rawUrl.value,
-				props.useOriginalSize ? undefined : 'emoji',
-				false,
-				true,
-			);
-	return prefer.s.disableShowingAnimatedImages
-		? getStaticImageUrl(proxied)
-		: proxied;
-});
+const url = computed(() => resolveCustomEmojiRenderUrl({
+	rawUrl: rawUrl.value,
+	isLocal: isLocal.value,
+	useOriginalSize: props.useOriginalSize,
+	disableShowingAnimatedImages: prefer.s.disableShowingAnimatedImages,
+	getProxiedImageUrl,
+	getStaticImageUrl,
+}));
 
 const alt = computed(() => `:${customEmojiName.value}:`);
 const errored = ref(url.value == null);

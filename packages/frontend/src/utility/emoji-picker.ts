@@ -8,6 +8,7 @@ import type { Ref } from 'vue';
 import { popup } from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { notifyClassicPickerClosed, notifyClassicPickerOpened } from '@/utility/emoji-warmup.js';
 
 /**
  * 絵文字ピッカーを表示する。
@@ -20,6 +21,7 @@ class EmojiPicker {
 	private manualShowing = ref(false);
 	private onChosen?: (emoji: string) => void;
 	private onClosed?: () => void;
+	private sessionToken?: number;
 
 	constructor() {
 		// nop
@@ -49,6 +51,9 @@ class EmojiPicker {
 			},
 			closed: () => {
 				this.src.value = null;
+				const token = this.sessionToken;
+				this.sessionToken = undefined;
+				notifyClassicPickerClosed({ superseded: false, sessionToken: token });
 				if (this.onClosed) this.onClosed();
 			},
 		});
@@ -59,12 +64,15 @@ class EmojiPicker {
 		onChosen?: EmojiPicker['onChosen'],
 		onClosed?: EmojiPicker['onClosed'],
 	) {
+		if (this.manualShowing.value) {
+			notifyClassicPickerClosed({ superseded: true, sessionToken: this.sessionToken });
+		}
+		this.sessionToken = notifyClassicPickerOpened();
 		this.src.value = src;
 		this.manualShowing.value = true;
 		this.onChosen = onChosen;
 		this.onClosed = onClosed;
 
-		// Lazy-refresh emojis
 		fetchCustomEmojis();
 	}
 }

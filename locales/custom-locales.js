@@ -1015,7 +1015,10 @@ export const customLocales = {
 		},
 		"editHistory": "Edit history",
 		"narrowVisibilityConfirmWarn": "Narrowing visibility cannot be undone. Copies already federated to remote servers may not reflect this change (delete the note to retract it). Continue?",
-		"editPollResetVotesConfirmWarn": "Changing poll choices or multiple-vote mode will reset all existing votes (previous results remain recorded in edit history). Continue?"
+		"editPollResetVotesConfirmWarn": "Changing poll choices or multiple-vote mode will reset all existing votes (previous results remain recorded in edit history). Continue?",
+		"_emojiPalette": {
+			"showRandomEmojis": "Show random emojis"
+		}
 	},
 	"zh-CN": {
 		"cancelFollowRequestConfirm": "要取消申请关注{name}吗？",
@@ -2035,7 +2038,10 @@ export const customLocales = {
 		},
 		"editHistory": "编辑历史",
 		"narrowVisibilityConfirmWarn": "可见范围收窄后无法恢复为更公开的状态，且此前已分发至部分远端服务器的副本可能不会自动收窄（如需从远端撤回请直接删除帖子）。是否继续？",
-		"editPollResetVotesConfirmWarn": "修改投票选项或多选模式将清空当前所有投票（修改前的票数将保留在编辑历史中）。是否继续？"
+		"editPollResetVotesConfirmWarn": "修改投票选项或多选模式将清空当前所有投票（修改前的票数将保留在编辑历史中）。是否继续？",
+		"_emojiPalette": {
+			"showRandomEmojis": "显示随机表情"
+		}
 	},
 	"zh-TW": {
 		"cancelFollowRequestConfirm": "要取消向 {name} 送出的追隨申請嗎？",
@@ -3055,7 +3061,10 @@ export const customLocales = {
 		},
 		"editHistory": "編輯歷史",
 		"narrowVisibilityConfirmWarn": "可見範圍收窄後無法恢復為更公開的狀態，且此前已分發至部分遠端伺服器的副本可能不會自動收窄（如需從遠端撤回請直接刪除貼文）。是否繼續？",
-		"editPollResetVotesConfirmWarn": "修改投票選項或多選模式將清空目前所有投票（修改前的票數將保留在編輯歷史中）。是否繼續？"
+		"editPollResetVotesConfirmWarn": "修改投票選項或多選模式將清空目前所有投票（修改前的票數將保留在編輯歷史中）。是否繼續？",
+		"_emojiPalette": {
+			"showRandomEmojis": "顯示隨機表情符號"
+		}
 	},
 	"es-ES": {
 		"searchThisUsersNotes": "Buscar en las notas de este usuario",
@@ -9775,7 +9784,10 @@ export const customLocales = {
 		},
 		"editHistory": "編集履歴",
 		"narrowVisibilityConfirmWarn": "公開範囲を狭めると元に戻せません。すでに連合先サーバーへ配信されたコピーには反映されない場合があります（完全に撤回するにはノートを削除してください）。続行しますか？",
-		"editPollResetVotesConfirmWarn": "アンケートの選択肢または複数選択の設定を変更すると、これまでの投票はすべてリセットされます（変更前の集計結果は編集履歴に記録されます）。続行しますか？"
+		"editPollResetVotesConfirmWarn": "アンケートの選択肢または複数選択の設定を変更すると、これまでの投票はすべてリセットされます（変更前の集計結果は編集履歴に記録されます）。続行しますか？",
+		"_emojiPalette": {
+			"showRandomEmojis": "ランダムな絵文字を表示"
+		}
 	},
 	"ja-KS": {
 		"softwareName": "ソフトウェア名",

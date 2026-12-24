@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<img v-if="!useOsNativeEmojis" :class="$style.root" :src="url" :alt="props.emoji" decoding="async" @pointerenter="computeTitle" @click="onClick"/>
+<img v-if="!useOsNativeEmojis" v-bind="fetchPriorityAttr" :class="$style.root" :src="url" :alt="props.emoji" :loading="props.eager ? 'eager' : 'lazy'" decoding="async" @pointerenter="computeTitle" @click="onClick"/>
 <span v-else :alt="props.emoji" @pointerenter="computeTitle" @click="onClick">{{ colorizedNativeEmoji }}</span>
 </template>
 
@@ -23,7 +23,14 @@ const props = defineProps<{
 	emoji: string;
 	menu?: boolean;
 	menuReaction?: boolean;
+	normal?: boolean;
+	eager?: boolean;
+	fetchPriority?: 'high' | 'low';
 }>();
+
+const fetchPriorityAttr = computed<Record<string, string> | undefined>(() => (
+	props.fetchPriority ? { fetchpriority: props.fetchPriority } : undefined
+));
 
 const react = inject(DI.mfmEmojiReactCallback, null);
 

@@ -16,9 +16,33 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
 import { signout } from '@/signout.js';
+import { isSigningOut } from '@/signout-state.js';
 import * as os from '@/os';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
+
+function readPersistedAccount(): { id: string; token: string | null } | null {
+	const raw = miLocalStorage.getItem('account');
+	if (!raw) return null;
+	try {
+		const parsed = JSON.parse(raw) as { id?: unknown; token?: unknown } | null;
+		if (typeof parsed?.id !== 'string') return null;
+		return {
+			id: parsed.id,
+			token: typeof parsed.token === 'string' ? parsed.token : null,
+		};
+	} catch {
+		return null;
+	}
+}
+
+function canWriteCurrentAccount(expectedId: string, expectedToken: string): boolean {
+	if (isSigningOut() || !$i || $i.id !== expectedId || $i.token !== expectedToken) {
+		return false;
+	}
+	const persisted = readPersistedAccount();
+	return persisted !== null && persisted.id === expectedId && persisted.token === expectedToken;
+}
 
 export async function getAccounts(): Promise<{
 	host: string;
@@ -141,7 +165,7 @@ function fetchAccount(token: string, id?: string, forceShowDialog?: boolean): Pr
 }
 
 export function updateCurrentAccount(accountData: Misskey.entities.MeDetailed) {
-	if (!$i) return;
+	if (!$i || !canWriteCurrentAccount($i.id, $i.token)) return;
 	const token = $i.token;
 	for (const key of Object.keys($i)) {
 		delete $i[key];
@@ -155,7 +179,7 @@ export function updateCurrentAccount(accountData: Misskey.entities.MeDetailed) {
 }
 
 export function updateCurrentAccountPartial(accountData: Partial<Misskey.entities.MeDetailed>) {
-	if (!$i) return;
+	if (!$i || !canWriteCurrentAccount($i.id, $i.token)) return;
 	for (const [key, value] of Object.entries(accountData)) {
 		$i[key] = value;
 	}
@@ -166,13 +190,30 @@ export function updateCurrentAccountPartial(accountData: Partial<Misskey.entitie
 }
 
 export async function refreshCurrentAccount() {
-	if (!$i) return;
+	if (!$i || isSigningOut()) return;
 	const currentId = $i.id;
-	return fetchAccount($i.token, currentId).then(updateCurrentAccount).catch(reason => {
+	const expectedToken = $i.token;
+	const hadPersistedAccount = readPersistedAccount() !== null;
+	const canCommitAccountRefresh = () => {
+		if (isSigningOut() || !$i || $i.id !== currentId || $i.token !== expectedToken) {
+			return false;
+		}
+		if (hadPersistedAccount) {
+			const persisted = readPersistedAccount();
+			return persisted !== null && persisted.id === currentId && persisted.token === expectedToken;
+		}
+		return true;
+	};
+	return fetchAccount(expectedToken, currentId).then(accountData => {
+		if (!canCommitAccountRefresh()) return;
+		updateCurrentAccount(accountData);
+	}).catch(reason => {
+		if (!canCommitAccountRefresh()) return;
 		if (reason === isAccountDeleted) {
 			removeAccount(host, currentId);
+			if (!canCommitAccountRefresh()) return;
 			if (Object.keys(store.s.accountTokens).length > 0) {
-				login(Object.values(store.s.accountTokens)[0]);
+				login(Object.values(store.s.accountTokens)[0], undefined, canCommitAccountRefresh);
 			} else {
 				signout();
 			}
@@ -180,7 +221,7 @@ export async function refreshCurrentAccount() {
 	});
 }
 
-export async function login(token: AccountWithToken['token'], redirect?: string) {
+export async function login(token: AccountWithToken['token'], redirect?: string, canCommit?: () => boolean) {
 	const showing = ref(true);
 	const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkWaitingDialog.vue')), {
 		success: false,
@@ -193,6 +234,11 @@ export async function login(token: AccountWithToken['token'], redirect?: string)
 		showing.value = false;
 		throw reason;
 	});
+
+	if (isSigningOut() || (canCommit && !canCommit())) {
+		showing.value = false;
+		return;
+	}
 
 	miLocalStorage.setItem('account', JSON.stringify({
 		...me,

@@ -28,9 +28,13 @@ import type { PakkiNotificationToastItem } from '@/overlays/PakkiToast.js';
 import type { PakkiAnnouncementItem } from '@/overlays/PakkiTopBanners.js';
 import { setPakkiApiRuntime } from '@/core/api-client.js';
 import {
+	armPakkiBootGate,
+	cancelPakkiWarmupGroup,
 	disposePakkiWarmup,
 	enqueuePakkiRouteWarmup,
 	enqueuePakkiTaskWarmup,
+	enqueuePakkiWarmup,
+	markPakkiBootSettled,
 } from '@/core/pakki-warmup.js';
 import { setPakkiThreadConversationLookup } from '@/core/runtime.js';
 import {
@@ -39,6 +43,7 @@ import {
 } from '@/drive/drive-launchers.js';
 import { PakkiMfm } from '@/mfm/PakkiMfm.js';
 import { warmupPakkiEmojiPickerDialog } from '@/emoji/emoji-picker-controller.js';
+import { disposePakkiEmojiWarmup, initPakkiEmojiWarmup } from '@/emoji/pakki-emoji-warmup.js';
 import {
 	pakkiConfirm,
 	pakkiSelectDialog,
@@ -88,10 +93,11 @@ import {
 } from '@/runtime/preferences.js';
 import { dismissReloadSuggestion, useReloadSuggested, watchModuleLoadFailures } from '@/runtime/reload-suggest.js';
 import { onPageExit } from '@/runtime/page-exit.js';
-import { bindShellScrollElement, commitRouteScroll, getCurrentFullPath, initRouter, isTimelineRoutePath, navigateTo } from '@/runtime/router.js';
+import { bindShellScrollElement, commitRouteScroll, getCurrentFullPath, initRouter, isTimelineRoutePath, navigateTo, subscribeRoute } from '@/runtime/router.js';
 import {
 	PAKKI_VERSION,
 	fetchCustomEmojisIfNeeded,
+	hydrateCachedCustomEmojis,
 	getAccount,
 	getInstance,
 	recordClientVersion,
@@ -544,6 +550,9 @@ async function bootPakki(): Promise<void> {
 	const stopTimelineSync = startPakkiTimelineSync(bridge);
 	const stopNavSync = startPakkiNavSync();
 	const stopPreferenceSync = startPakkiPreferenceSync();
+	const unsubRouteWarmup = subscribeRoute(() => {
+		cancelPakkiWarmupGroup('page:');
+	});
 
 	let autoBackupTimer: number | null = null;
 	const clearAutoBackupTimer = () => {
@@ -567,6 +576,7 @@ async function bootPakki(): Promise<void> {
 	const unsubAutoBackupPref = subscribeAnyPref(scheduleAutoCloudBackup);
 	const unsubAutoBackupToggle = subscribeStoreKey('enablePreferencesAutoCloudBackup', scheduleAutoCloudBackup);
 
+	armPakkiBootGate(3000);
 	const mountEl = getOrCreateMountRoot();
 	const reactRoot: Root = createRoot(mountEl);
 	reactRoot.render(createElement(PakkiStandaloneRoot, { bridge }));
@@ -576,6 +586,12 @@ async function bootPakki(): Promise<void> {
 	window.onunhandledrejection = null;
 	removeSplash();
 	markBootPhase('splash_dismiss');
+
+	if (!isTimelineRoutePath()) {
+		window.requestAnimationFrame(() => {
+			markPakkiBootSettled();
+		});
+	}
 
 	const runPostMount = () => {
 		const inst = getInstance();
@@ -588,7 +604,24 @@ async function bootPakki(): Promise<void> {
 			getRoutePath: () => getCurrentFullPath(),
 		});
 		void refreshInstanceIfStale();
-		void fetchCustomEmojisIfNeeded();
+		void hydrateCachedCustomEmojis().then((hasCached) => {
+			if (!hasCached) {
+				void fetchCustomEmojisIfNeeded();
+				return;
+			}
+			enqueuePakkiWarmup({
+				id: 'boot:emojis-sync',
+				group: 'boot:sync',
+				lane: 'idle',
+				priority: 1,
+				mode: 'repeatable',
+				resource: 'network',
+				allowOnSaveData: true,
+				run: async () => {
+					await fetchCustomEmojisIfNeeded();
+				},
+			});
+		});
 		const current = getAccount();
 		if (current?.token) {
 			void refreshCurrentAccount();
@@ -599,7 +632,9 @@ async function bootPakki(): Promise<void> {
 
 		// P0: Core interactive dialogs & overlays (staggered idle queue)
 		enqueuePakkiTaskWarmup('overlay:media-lightbox', warmupPakkiMediaLightbox, 0);
-		enqueuePakkiTaskWarmup('overlay:emoji-picker', warmupPakkiEmojiPickerDialog, 0);
+		enqueuePakkiTaskWarmup('overlay:emoji-picker', () => warmupPakkiEmojiPickerDialog().then(() => {
+			initPakkiEmojiWarmup();
+		}), 0);
 		if (current?.token) {
 			enqueuePakkiTaskWarmup('overlay:drive-file-select', warmupPakkiDriveFileSelectDialog, 0);
 			enqueuePakkiTaskWarmup('overlay:uploader', warmupPakkiUploaderDialog, 0);
@@ -630,6 +665,7 @@ async function bootPakki(): Promise<void> {
 
 	onPageExit(() => {
 		disposeExperienceTelemetry({ flush: true });
+		disposePakkiEmojiWarmup();
 		disposePakkiWarmup();
 		clearAutoBackupTimer();
 		unsubFontPref();
@@ -637,6 +673,7 @@ async function bootPakki(): Promise<void> {
 		unsubAutoBackupToggle();
 		for (const disposeRoute of routeDisposers) disposeRoute();
 		stopPreferenceSync();
+		unsubRouteWarmup();
 		stopNavSync();
 		stopTimelineSync();
 		disposeStream();
