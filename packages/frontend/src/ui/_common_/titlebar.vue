@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root">
 	<div :class="$style.title">
-		<img :src="instance.sidebarLogoUrl || instance.iconUrl || '/static-assets/icons/shweet.png'" alt="" :class="instance.sidebarLogoUrl ? $style.wideInstanceIcon : $style.instanceIcon"/>
+		<MkInstanceIcon :src="instance.sidebarLogoUrl || instance.iconUrl" :wide="Boolean(instance.sidebarLogoUrl)" :class="instance.sidebarLogoUrl ? $style.wideInstanceIcon : $style.instanceIcon"/>
 		<span :class="$style.instanceTitle">{{ instance.name ?? host }}</span>
 	</div>
 	<div :class="$style.controls">
@@ -23,6 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { host } from '@@/js/config.js';
 import { ref } from 'vue';
 import { instance } from '@/instance.js';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import { prefer } from '@/preferences.js';
 
 const canBack = ref(true);
@@ -62,6 +63,7 @@ function goBack() {
 .instanceIcon {
 	display: inline-block;
 	width: 20px;
+	height: 20px;
 	aspect-ratio: 1;
 	border-radius: 5px;
 	margin-right: 8px;
@@ -72,6 +74,7 @@ function goBack() {
 	min-width: 38px;
 	max-width: 100%;
 	max-height: var(--height);
+	margin-right: 8px;
 }
 
 .instanceTitle {

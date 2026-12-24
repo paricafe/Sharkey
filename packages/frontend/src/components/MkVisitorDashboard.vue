@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="instance" :class="$style.root">
 	<div :class="[$style.main, $style.panel]">
-		<img :src="instance.sidebarLogoUrl || instance.iconUrl || '/static-assets/icons/shweet.png'" alt="" :class="instance.sidebarLogoUrl ? $style.wideIcon : $style.mainIcon"/>
+		<MkInstanceIcon :src="instance.sidebarLogoUrl || instance.iconUrl" :wide="Boolean(instance.sidebarLogoUrl)" :class="instance.sidebarLogoUrl ? $style.wideIcon : $style.mainIcon"/>
 		<button class="_button _acrylic" :class="$style.mainMenu" @click="showMenu"><i class="ti ti-dots"></i></button>
 		<div :class="$style.mainFg">
 			<h1 :class="$style.mainTitle">
@@ -65,6 +65,7 @@ import sanitizeHtml from '@/utility/sanitize-html.js';
 import XSigninDialog from '@/components/MkSigninDialog.vue';
 import XSignupDialog from '@/components/MkSignupDialog.vue';
 import MkButton from '@/components/MkButton.vue';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import MkTimeline from '@/components/MkTimeline.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { instanceName } from '@@/js/config.js';
@@ -126,6 +127,7 @@ function showMenu(ev: MouseEvent) {
 
 .mainIcon {
 	width: 85px;
+	height: 85px;
 	margin-top: -47px;
 	vertical-align: bottom;
 	filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5));
@@ -134,6 +136,7 @@ function showMenu(ev: MouseEvent) {
 .wideIcon {
 	min-width: 85px;
 	max-width: 60%;
+	max-height: 120px;
 	margin-top: -47px;
 	vertical-align: bottom;
 	filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5));

@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.top">
 			<div :class="$style.banner" :style="{ backgroundImage: `url(${ instance.bannerUrl })` }"></div>
 			<button v-tooltip.noDelay.right="instance.name ?? i18n.ts.instance" class="_button" :class="$style.instance" @click="openInstanceMenu">
-				<img :src="instance.sidebarLogoUrl && !iconOnly ? instance.sidebarLogoUrl : instance.iconUrl || '/static-assets/icons/shweet.png'" alt="" :class="instance.sidebarLogoUrl && !iconOnly ? $style.wideInstanceIcon : $style.instanceIcon" style="viewTransitionName: navbar-serverIcon;"/>
+				<MkInstanceIcon :src="instance.sidebarLogoUrl && !iconOnly ? instance.sidebarLogoUrl : instance.iconUrl" :wide="Boolean(instance.sidebarLogoUrl && !iconOnly)" :class="instance.sidebarLogoUrl && !iconOnly ? $style.wideInstanceIcon : $style.instanceIcon" style="view-transition-name: navbar-serverIcon;"/>
 			</button>
 		</div>
 		<div :class="$style.middle">
@@ -99,6 +99,7 @@ import { navbarItemDef } from '@/navbar.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import { getHTMLElementOrNull } from '@/utility/get-dom-node-or-null.js';
 import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
@@ -349,6 +350,7 @@ function menuEdit() {
 	.instanceIcon {
 		display: inline-block;
 		width: 38px;
+		height: 38px;
 		aspect-ratio: 1;
 		border-radius: 8px;
 	}
@@ -581,6 +583,7 @@ function menuEdit() {
 	.instanceIcon {
 		display: inline-block;
 		width: 30px;
+		height: 30px;
 		aspect-ratio: 1;
 		border-radius: 8px;
 	}

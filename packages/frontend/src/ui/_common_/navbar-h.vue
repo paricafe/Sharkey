@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="body">
 		<div class="left">
 			<button v-click-anime class="item _button instance" @click="openInstanceMenu">
-				<img :src="instance.iconUrl ?? '/static-assets/icons/shweet.png'" draggable="false"/>
+				<MkInstanceIcon class="instanceIcon" :src="instance.iconUrl" :draggable="false"/>
 			</button>
 			<MkA v-click-anime v-tooltip="i18n.ts.timeline" class="item index" activeClass="active" to="/" exact>
 				<i class="ti ti-home ti-fw"></i>
@@ -52,6 +52,7 @@ import { openInstanceMenu } from './common.js';
 import * as os from '@/os.js';
 import { navbarItemDef } from '@/navbar.js';
 import MkButton from '@/components/MkButton.vue';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
@@ -191,9 +192,10 @@ onMounted(() => {
 				height: 100%;
 				vertical-align: bottom;
 
-				> img {
+				> .instanceIcon {
 					display: inline-block;
 					width: 24px;
+					height: 24px;
 					position: absolute;
 					top: 0;
 					right: 0;

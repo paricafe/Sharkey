@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.top">
 		<div :class="$style.banner" :style="{ backgroundImage: `url(${ instance.bannerUrl })` }"></div>
 		<button class="_button" :class="$style.instance" @click="openInstanceMenu">
-			<img :src="instance.sidebarLogoUrl || instance.iconUrl || '/static-assets/icons/shweet.png'" alt="" :class="instance.sidebarLogoUrl ? $style.wideInstanceIcon : $style.instanceIcon"/>
+			<MkInstanceIcon :src="instance.sidebarLogoUrl || instance.iconUrl" :wide="Boolean(instance.sidebarLogoUrl)" :class="instance.sidebarLogoUrl ? $style.wideInstanceIcon : $style.instanceIcon"/>
 		</button>
 	</div>
 	<div :class="$style.middle">
@@ -56,6 +56,7 @@ import { navbarItemDef } from '@/navbar.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import { openAccountMenu as openAccountMenu_ } from '@/accounts.js';
 import { ensureSignin } from '@/i.js';
 
@@ -122,6 +123,7 @@ function more() {
 .instanceIcon {
 	display: inline-block;
 	width: 38px;
+	height: 38px;
 	aspect-ratio: 1;
 	border-radius: 8px;
 }

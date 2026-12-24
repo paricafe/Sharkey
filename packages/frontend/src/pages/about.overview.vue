@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="_gaps_m">
 	<div :class="$style.banner" :style="{ backgroundImage: `url(${ instance.bannerUrl })` }">
 		<div style="overflow: clip;">
-			<img :src="instance.sidebarLogoUrl ?? instance.iconUrl ?? '/static-assets/icons/shweet.png'" alt="" :class="$style.bannerIcon"/>
+			<MkInstanceIcon :src="instance.sidebarLogoUrl ?? instance.iconUrl" :wide="Boolean(instance.sidebarLogoUrl)" :class="instance.sidebarLogoUrl ? $style.wideBannerIcon : $style.bannerIcon"/>
 			<div :class="$style.bannerName">
 				<b>{{ instance.name ?? host }}</b>
 			</div>
@@ -154,6 +154,7 @@ import FormSection from '@/components/form/section.vue';
 import FormSplit from '@/components/form/split.vue';
 import FormSuspense from '@/components/form/suspense.vue';
 import MkFolder from '@/components/MkFolder.vue';
+import MkInstanceIcon from '@/components/MkInstanceIcon.vue';
 import MkKeyValue from '@/components/MkKeyValue.vue';
 import MkLink from '@/components/MkLink.vue';
 import sanitizeHtml from '@/utility/sanitize-html.js';
@@ -176,9 +177,18 @@ await misskeyApi('sponsors', { instance: true }).then((res) => sponsors.value = 
 
 .bannerIcon {
 	display: block;
-	margin: 16px auto 0 auto;
+	margin: 22px auto 0 auto;
+	width: 64px;
+	height: 64px;
+	border-radius: var(--MI-radius-sm);
+}
+
+.wideBannerIcon {
+	display: table;
+	margin: 22px auto 0 auto;
+	max-width: 80%;
 	max-height: 96px;
-	border-radius: var(--MI-radius-sm);;
+	border-radius: var(--MI-radius-sm);
 }
 
 .bannerName {
