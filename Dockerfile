@@ -9,6 +9,8 @@ RUN --mount=type=cache,target=/var/cache/apk \
 	&& ln -sf python3 /usr/bin/python
 
 ENV PYTHONUNBUFFERED=1
+ENV CYPRESS_INSTALL_BINARY=0
+ENV PATH="/usr/local/lib/node_modules/npm/node_modules/.bin:${PATH}"
 
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 	npm install -g corepack@0.36.0 \
@@ -16,7 +18,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 
 WORKDIR /sharkey
 
-COPY --link ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "./"]
+COPY --link [".npmrc", "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "./"]
 COPY --link ["locales/package.json", "./locales/"]
 COPY --link ["packages/backend/package.json", "./packages/backend/"]
 COPY --link ["packages/frontend/package.json", "./packages/frontend/"]
@@ -27,6 +29,7 @@ COPY --link ["packages/icons-subsetter/package.json", "./packages/icons-subsette
 COPY --link ["packages/megalodon/package.json", "./packages/megalodon/"]
 COPY --link ["packages/misskey-bubble-game/package.json", "./packages/misskey-bubble-game/"]
 COPY --link ["packages/misskey-js/package.json", "./packages/misskey-js/"]
+COPY --link ["packages/misskey-js/generator/package.json", "./packages/misskey-js/generator/"]
 COPY --link ["packages/misskey-reversi/package.json", "./packages/misskey-reversi/"]
 COPY --link ["packages/pakki/package.json", "./packages/pakki/"]
 COPY --link ["packages/shared/package.json", "./packages/shared/"]
@@ -109,6 +112,8 @@ RUN --mount=type=cache,target=/var/cache/apk \
 	&& ln -sf python3 /usr/bin/python
 
 ENV PYTHONUNBUFFERED=1
+ENV CYPRESS_INSTALL_BINARY=0
+ENV PATH="/usr/local/lib/node_modules/npm/node_modules/.bin:${PATH}"
 
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 	npm install -g corepack@0.36.0 \
@@ -116,8 +121,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 
 WORKDIR /sharkey
 
-COPY --link ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "./"]
-COPY --link ["scripts/trim-deps.js", "./scripts/"]
+COPY --link [".npmrc", "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "./"]
 COPY --link ["packages/backend/package.json", "./packages/backend/"]
 COPY --link ["packages/megalodon/package.json", "./packages/megalodon/"]
 COPY --link ["packages/misskey-bubble-game/package.json", "./packages/misskey-bubble-game/"]
@@ -125,7 +129,6 @@ COPY --link ["packages/misskey-js/package.json", "./packages/misskey-js/"]
 COPY --link ["packages/misskey-reversi/package.json", "./packages/misskey-reversi/"]
 COPY --link ["packages/stub/package.json", "./packages/stub/"]
 
-RUN node scripts/trim-deps.js
 RUN pnpm config set fetch-retries 5
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 	pnpm ci --prod --frozen-lockfile --aggregate-output

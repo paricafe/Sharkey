@@ -13,6 +13,10 @@ import { Features } from 'lightningcss';
 import { defineConfig, type Alias, type Plugin, type UserConfig } from 'vite';
 
 function resolveBuildVersion(version: string): string {
+	const envRev = process.env.GIT_REV?.trim();
+	if (envRev) {
+		return `${version}-${envRev.slice(0, 10)}`;
+	}
 	try {
 		const commitId = execFileSync('git', ['rev-parse', '--short=10', 'HEAD'], {
 			cwd: import.meta.dirname,
