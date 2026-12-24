@@ -53566,6 +53566,8 @@ export interface operations {
                     origin?: 'local' | 'remote' | 'combined';
                     /** @default true */
                     detail?: boolean;
+                    /** @default false */
+                    cardOnly?: boolean;
                 };
             };
         };

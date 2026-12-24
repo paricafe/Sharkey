@@ -375,6 +375,7 @@ export class SearchService {
 		const ceiling = opts.rangeEndAt ?? now;
 		let span = INITIAL_SEARCH_WINDOW_MS;
 		let batches = 0;
+		let probedRemaining = false;
 
 		try {
 			while (batches < MAX_PGROONGA_SEARCH_BATCHES) {
@@ -405,6 +406,33 @@ export class SearchService {
 					cursor = candidates[candidates.length - 1].id;
 				}
 				if (far == null) return notes;
+				if (!probedRemaining && batches < MAX_PGROONGA_SEARCH_BATCHES) {
+					probedRemaining = true;
+					batches++;
+					const probeLimit = batchSize + 1;
+					const probeMatches = matches.clone()
+						.andWhere(`note.id ${ascending ? '>' : '<'} :searchProbeCursor`, { searchProbeCursor: far })
+						.limit(probeLimit);
+					const probeCandidates = await this.notesRepository.manager.createQueryBuilder()
+						.addCommonTableExpression(probeMatches, 'matched_note', { materialized: true })
+						.select('matched_note.id', 'id')
+						.from('matched_note', 'matched_note')
+						.limit(probeLimit)
+						.getRawMany<{ id: MiNote['id'] }>();
+
+					if (probeCandidates.length <= batchSize) {
+						if (probeCandidates.length > 0) {
+							const sortedIds = probeCandidates
+								.map(n => n.id)
+								.sort((a, b) => (a > b ? 1 : a < b ? -1 : 0) * (ascending ? 1 : -1));
+							notes.push(...await query.clone()
+								.andWhere('note.id IN (:...searchResultIds)', { searchResultIds: sortedIds })
+								.limit(pagination.limit - notes.length)
+								.getMany());
+						}
+						return notes;
+					}
+				}
 				cursor = far;
 				edge = farTime;
 				span *= SEARCH_WINDOW_GROWTH;

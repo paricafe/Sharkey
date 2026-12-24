@@ -300,6 +300,7 @@ export class UserEntityService implements OnModuleInit {
 		options?: {
 			schema?: S,
 			includeSecrets?: boolean,
+			skipCardExtras?: boolean,
 			hint?: {
 				userProfile?: MiUserProfile,
 				userMemos?: Map<MiUser['id'], string | null>,
@@ -317,6 +318,7 @@ export class UserEntityService implements OnModuleInit {
 		const opts = Object.assign({
 			schema: 'UserLite',
 			includeSecrets: false,
+			skipCardExtras: false,
 		}, options);
 
 		const user = typeof src === 'object' ? src : await this.cacheService.findUserById(src);
@@ -371,7 +373,7 @@ export class UserEntityService implements OnModuleInit {
 		}
 
 		let pins: MiUserNotePining[] = [];
-		if (isDetailed) {
+		if (isDetailed && !opts.skipCardExtras) {
 			if (opts.hint?.pinNotes) {
 				pins = opts.hint.pinNotes.get(user.id) ?? [];
 			} else {
@@ -410,8 +412,7 @@ export class UserEntityService implements OnModuleInit {
 		let fetchPoliciesPromise: Promise<RolePolicies> | null = null;
 		const fetchPolicies = () => fetchPoliciesPromise ??= this.roleService.getUserPolicies(user);
 
-		// This has a cache so it's fine to await here
-		const alsoKnownAs = await this.fetchAlsoKnownAs(user);
+		const alsoKnownAs = opts.skipCardExtras ? null : await this.fetchAlsoKnownAs(user);
 		const alsoKnownAsIds = alsoKnownAs?.map(aka => aka.id).filter(id => id != null) ?? null;
 
 		const bypassSilence = isMe || !!relation?.isFollowing;
@@ -485,8 +486,7 @@ export class UserEntityService implements OnModuleInit {
 			...(isDetailed ? {
 				url: profile!.url,
 				uri: user.uri,
-				// TODO hints for all of this
-				movedTo: user.movedToUri ? Promise.resolve(opts.hint?.userIdsByUri?.get(user.movedToUri) ?? this.apPersonService.resolvePerson(user.movedToUri).then(user => user.id).catch(() => null)) : null,
+				movedTo: !opts.skipCardExtras && user.movedToUri ? Promise.resolve(opts.hint?.userIdsByUri?.get(user.movedToUri) ?? this.apPersonService.resolvePerson(user.movedToUri).then(user => user.id).catch(() => null)) : null,
 				movedToUri: user.movedToUri,
 				// alsoKnownAs moved from packedUserDetailedNotMeOnly for privacy
 				bannerUrl: user.bannerId == null ? null : user.bannerUrl,
@@ -501,13 +501,13 @@ export class UserEntityService implements OnModuleInit {
 				lang: profile!.lang,
 				fields: profile!.fields,
 				verifiedLinks: profile!.verifiedLinks,
-				pinnedNoteIds: pins.map(pin => pin.noteId),
-				pinnedNotes: this.noteEntityService.packMany(pins.map(pin => pin.note!), me, {
+				pinnedNoteIds: opts.skipCardExtras ? [] : pins.map(pin => pin.noteId),
+				pinnedNotes: !opts.skipCardExtras && pins.length > 0 ? this.noteEntityService.packMany(pins.map(pin => pin.note!), me, {
 					detail: true,
 					hint: { iAmAdmin, iAmModerator, userRelations: opts.hint?.userRelations },
-				}),
-				pinnedPageId: profile!.pinnedPageId,
-				pinnedPage: profile!.pinnedPageId ? this.pageEntityService.pack(profile!.pinnedPageId, me) : null,
+				}) : [],
+				pinnedPageId: opts.skipCardExtras ? null : profile!.pinnedPageId,
+				pinnedPage: !opts.skipCardExtras && profile!.pinnedPageId ? this.pageEntityService.pack(profile!.pinnedPageId, me) : null,
 				publicReactions: this.isLocalUser(user) ? profile!.publicReactions : false, // https://github.com/misskey-dev/misskey/issues/12964
 				followersVisibility: profile!.followersVisibility,
 				followingVisibility: profile!.followingVisibility,
@@ -635,6 +635,7 @@ export class UserEntityService implements OnModuleInit {
 		options?: {
 			schema?: S,
 			includeSecrets?: boolean,
+			skipCardExtras?: boolean,
 			hint?: {
 				userRelations?: Map<string, UserRelation>,
 				iAmModerator?: boolean,
@@ -675,10 +676,11 @@ export class UserEntityService implements OnModuleInit {
 
 		const meId = me ? me.id : null;
 		const isDetailed = options && options.schema !== 'UserLite';
+		const skipCardExtras = options?.skipCardExtras ?? false;
 		const isDetailedAndMod = isDetailed && iAmModerator;
 
 		const userUris = new Set(users
-			.flatMap(user => [user.uri, user.movedToUri])
+			.flatMap(user => skipCardExtras ? [user.uri] : [user.uri, user.movedToUri])
 			.filter((uri): uri is string => uri != null));
 
 		const userHosts = new Set(users
@@ -717,7 +719,7 @@ export class UserEntityService implements OnModuleInit {
 				: new Map<string, UserRelation>,
 
 			// pinNotes
-			isDetailed ? this.userNotePiningsRepository.createQueryBuilder('pin')
+			isDetailed && !skipCardExtras ? this.userNotePiningsRepository.createQueryBuilder('pin')
 				.where('pin.userId IN (:...userIds)', { userIds: userIds })
 				.innerJoinAndSelect('pin.note', 'note')
 				.getMany()
@@ -736,7 +738,7 @@ export class UserEntityService implements OnModuleInit {
 				}) : new Map(),
 
 			// userIdsByUri
-			isDetailed
+			isDetailed && !skipCardExtras
 				? this.cacheService.uriPersonCache.fetchMany(userUris)
 					.then(users => new Map(users))
 				: new Map(),

@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Column, PrimaryColumn, Index, Entity } from 'typeorm';
+import { Column, PrimaryColumn, Entity } from 'typeorm';
 
 @Entity('client_telemetry_histogram_hourly')
-@Index('IDX_client_telemetry_histogram_hourly_metric_bucketHour', ['metric', 'bucketHour'])
 export class MiClientTelemetryHistogramHourly {
 	@PrimaryColumn('timestamp with time zone', { primaryKeyConstraintName: 'PK_client_telemetry_histogram_hourly' }) public bucketHour: Date;
 	@PrimaryColumn('varchar', { length: 24, primaryKeyConstraintName: 'PK_client_telemetry_histogram_hourly' }) public client: string;
@@ -22,7 +21,6 @@ export class MiClientTelemetryHistogramHourly {
 }
 
 @Entity('client_telemetry_counter_hourly')
-@Index('IDX_client_telemetry_counter_hourly_metric_bucketHour', ['metric', 'bucketHour'])
 export class MiClientTelemetryCounterHourly {
 	@PrimaryColumn('timestamp with time zone', { primaryKeyConstraintName: 'PK_client_telemetry_counter_hourly' }) public bucketHour: Date;
 	@PrimaryColumn('varchar', { length: 24, primaryKeyConstraintName: 'PK_client_telemetry_counter_hourly' }) public client: string;

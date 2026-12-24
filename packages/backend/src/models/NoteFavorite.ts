@@ -10,11 +10,11 @@ import { MiUser } from './User.js';
 
 @Entity('note_favorite')
 @Index(['userId', 'noteId'], { unique: true })
+@Index('IDX_note_favorite_userId_id', ['userId', 'id'])
 export class MiNoteFavorite {
 	@PrimaryColumn(id())
 	public id: string;
 
-	@Index()
 	@Column(id())
 	public userId: MiUser['id'];
 

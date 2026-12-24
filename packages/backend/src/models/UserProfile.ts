@@ -13,6 +13,8 @@ import { MiUserList } from './UserList.js';
 // TODO: このテーブルで管理している情報すべてレジストリで管理するようにしても良いかも
 //       ただ、「emailVerified が true なユーザーを find する」のようなクエリは書けなくなるからウーン
 @Entity('user_profile')
+@Index('IDX_user_profile_email', { synchronize: false })
+@Index('IDX_user_profile_emailVerifyCode', { synchronize: false })
 export class MiUserProfile {
 	@PrimaryColumn(id())
 	public userId: MiUser['id'];
@@ -240,7 +242,6 @@ export class MiUserProfile {
 	@JoinColumn()
 	public pinnedPage: MiPage | null;
 
-	@Index()
 	@Column('boolean', {
 		default: false, select: false,
 	})

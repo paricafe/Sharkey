@@ -11,6 +11,7 @@ import { MiUser } from './User.js';
 @Entity('following')
 @Index(['followerId', 'followeeId'], { unique: true })
 @Index(['followeeId', 'followerHost', 'isFollowerHibernated'])
+@Index('IDX_following_notify_followee', ['followeeId'], { where: '"notify" IS NOT NULL' })
 export class MiFollowing {
 	@PrimaryColumn(id())
 	public id: string;
@@ -52,7 +53,6 @@ export class MiFollowing {
 	})
 	public withReplies: boolean;
 
-	@Index()
 	@Column('varchar', {
 		length: 32,
 		nullable: true,

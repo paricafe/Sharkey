@@ -214,6 +214,8 @@ export default abstract class Chart<T extends Schema> implements IChart {
 		hour: EntitySchema,
 		day: EntitySchema,
 	} {
+		const hasUniqueTemp = Object.values(schema).some(v => v.uniqueIncrement);
+		const uniqueCols = grouped ? ['group', 'date'] : ['date'];
 		const createEntity = (span: 'hour' | 'day'): EntitySchema => new EntitySchema({
 			name:
 				span === 'hour' ? `ChartX${name}` :
@@ -240,12 +242,9 @@ export default abstract class Chart<T extends Schema> implements IChart {
 				} : {}),
 				...Chart.convertSchemaToColumnDefinitions(schema),
 			},
-			indices: [{
-				columns: grouped ? ['date', 'group'] : ['date'],
-				unique: true,
-			}],
+			indices: grouped && hasUniqueTemp ? [{ columns: ['date'] }] : [],
 			uniques: [{
-				columns: grouped ? ['date', 'group'] : ['date'],
+				columns: uniqueCols,
 			}],
 			relations: {
 				/* TODO
@@ -314,7 +313,7 @@ export default abstract class Chart<T extends Schema> implements IChart {
 			new Error('not happen') as never;
 
 		return repository.findOne({
-			where: group ? {
+			where: group != null ? {
 				group: group,
 			} : {},
 			order: {
@@ -343,7 +342,7 @@ export default abstract class Chart<T extends Schema> implements IChart {
 		// 現在(=今のHour or Day)のログ
 		const currentLog = await repository.findOneBy({
 			date: Chart.dateToTimestamp(current),
-			...(group ? { group: group } : {}),
+			...(group != null ? { group: group } : {}),
 		}) as RawRecord<T> | undefined;
 
 		// ログがあればそれを返して終了
@@ -372,18 +371,18 @@ export default abstract class Chart<T extends Schema> implements IChart {
 			// 初期ログデータを作成
 			data = this.getNewLog(null);
 
-			this.logger.debug(`${this.name + (group ? `:${group}` : '')}(${span}): Initial commit created`);
+			this.logger.debug(`${this.name + (group != null ? `:${group}` : '')}(${span}): Initial commit created`);
 		}
 
 		const date = Chart.dateToTimestamp(current);
-		const lockKey = group ? `${this.name}:${date}:${span}:${group}` : `${this.name}:${date}:${span}`;
+		const lockKey = group != null ? `${this.name}:${date}:${span}:${group}` : `${this.name}:${date}:${span}`;
 
 		const unlock = await this.lock(lockKey);
 		try {
 			// ロック内でもう1回チェックする
 			const currentLog = await repository.findOneBy({
 				date: date,
-				...(group ? { group: group } : {}),
+				...(group != null ? { group: group } : {}),
 			}) as RawRecord<T> | undefined;
 
 			// ログがあればそれを返して終了
@@ -398,11 +397,11 @@ export default abstract class Chart<T extends Schema> implements IChart {
 			// 新規ログ挿入
 			log = await repository.insertOne({
 				date: date,
-				...(group ? { group: group } : {}),
+				...(group != null ? { group: group } : {}),
 				...columns,
 			}) as RawRecord<T>;
 
-			this.logger.debug(`${this.name + (group ? `:${group}` : '')}(${span}): New commit created`);
+			this.logger.debug(`${this.name + (group != null ? `:${group}` : '')}(${span}): New commit created`);
 
 			return log;
 		} finally {
@@ -647,7 +646,7 @@ export default abstract class Chart<T extends Schema> implements IChart {
 		let logs = await repository.find({
 			where: {
 				date: Between(Chart.dateToTimestamp(gt), Chart.dateToTimestamp(lt)),
-				...(group ? { group: group } : {}),
+				...(group != null ? { group: group } : {}),
 			},
 			order: {
 				date: -1,
@@ -659,7 +658,7 @@ export default abstract class Chart<T extends Schema> implements IChart {
 			// もっとも新しいログを持ってくる
 			// (すくなくともひとつログが無いと補間できないため)
 			const recentLog = await repository.findOne({
-				where: group ? {
+				where: group != null ? {
 					group: group,
 				} : {},
 				order: {
@@ -678,7 +677,7 @@ export default abstract class Chart<T extends Schema> implements IChart {
 			const outdatedLog = await repository.findOne({
 				where: {
 					date: LessThan(Chart.dateToTimestamp(gt)),
-					...(group ? { group: group } : {}),
+					...(group != null ? { group: group } : {}),
 				},
 				order: {
 					date: -1,

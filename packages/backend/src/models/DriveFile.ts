@@ -148,21 +148,18 @@ export class MiDriveFile {
 	@JoinColumn()
 	public folder: MiDriveFolder | null;
 
-	@Index()
 	@Column('boolean', {
 		default: false,
 		comment: 'Whether the DriveFile is NSFW.',
 	})
 	public isSensitive: boolean;
 
-	@Index()
 	@Column('boolean', {
 		default: false,
 		comment: 'Whether the DriveFile is NSFW. (predict)',
 	})
 	public maybeSensitive: boolean;
 
-	@Index()
 	@Column('boolean', {
 		default: false,
 	})

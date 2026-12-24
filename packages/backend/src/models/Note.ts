@@ -25,6 +25,10 @@ import type { MiDriveFile } from './DriveFile.js';
 @Index('IDX_note_userHost_id', { synchronize: false }) // (userHost, id desc)
 @Index('IDX_note_for_timelines', { synchronize: false }) // (id desc, channelId, visibility, userHost)
 @Index('IDX_note_search_text', { synchronize: false }) // pgroonga (note_search_text(text, replyId))
+@Index('IDX_note_channelId_id', { synchronize: false })
+@Index('IDX_note_replyId_id', { synchronize: false })
+@Index('IDX_note_renoteId_id', { synchronize: false })
+@Index('IDX_note_local_public_id', { synchronize: false })
 @Entity('note')
 export class MiNote {
 	@PrimaryColumn(id())
@@ -36,7 +40,6 @@ export class MiNote {
 	})
 	public updatedAt: Date | null;
 
-	@Index()
 	@Column({
 		...id(),
 		nullable: true,
@@ -50,7 +53,6 @@ export class MiNote {
 	@JoinColumn()
 	public reply: MiNote | null;
 
-	@Index()
 	@Column({
 		...id(),
 		nullable: true,
@@ -64,7 +66,6 @@ export class MiNote {
 	@JoinColumn()
 	public renote: MiNote | null;
 
-	@Index()
 	@Column('varchar', {
 		length: 256, nullable: true,
 	})
@@ -204,7 +205,6 @@ export class MiNote {
 	})
 	public hasPoll: boolean;
 
-	@Index()
 	@Column({
 		...id(),
 		nullable: true,

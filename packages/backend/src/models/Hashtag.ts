@@ -8,6 +8,7 @@ import { id } from './util/id.js';
 import type { MiUser } from './User.js';
 
 @Entity('hashtag')
+@Index('IDX_hashtag_name_pattern', { synchronize: false })
 export class MiHashtag {
 	@PrimaryColumn(id())
 	public id: string;

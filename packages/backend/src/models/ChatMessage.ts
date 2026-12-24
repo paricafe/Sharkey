@@ -10,6 +10,7 @@ import { MiDriveFile } from './DriveFile.js';
 import { MiChatRoom } from './ChatRoom.js';
 
 @Entity('chat_message')
+@Index('IDX_chat_message_fileId_id', ['fileId', 'id'], { where: '"fileId" IS NOT NULL' })
 export class MiChatMessage {
 	@PrimaryColumn(id())
 	public id: string;

@@ -91,7 +91,7 @@ export class ApiSearchMastodon {
 			const tags = !type || type === 'hashtags' ? await client.search(request.query.q, { type: 'hashtags', ...query }) : null;
 			const response = {
 				accounts: acct ? await promiseMap(acct.data.accounts, async (account: Entity.Account) => await this.mastoConverters.convertAccount(account), { limiter: 3 }) : [],
-				statuses: acct ? await promiseMap(acct.data.statuses, async (status: Entity.Status) => this.mastoConverters.convertStatus(status, me), { limiter: 3 }) : [],
+				statuses: stat ? await promiseMap(stat.data.statuses, async (status: Entity.Status) => this.mastoConverters.convertStatus(status, me), { limiter: 3 }) : [],
 				hashtags: tags?.data.hashtags ?? [],
 			};
 

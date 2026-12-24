@@ -123,7 +123,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, shallowRef, toRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRef } from 'vue';
 import type * as Misskey from 'misskey-js';
 import type { Paging } from '@/components/MkPagination.vue';
 import { $i } from '@/i.js';
@@ -170,35 +170,44 @@ const user = shallowRef<Misskey.entities.UserDetailed | null>(null);
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
 const noteSearchableScope = instance.noteSearchableScope ?? 'local';
 
-//#region set user
-let fetchedUser: Misskey.entities.UserDetailed | null = null;
-
-if (props.userId) {
-	fetchedUser = await misskeyApi('users/show', {
-		userId: props.userId,
-	}).catch(() => null);
-}
-
-if (props.username && fetchedUser == null) {
-	fetchedUser = await misskeyApi('users/show', {
-		username: props.username,
-		...(props.host ? { host: props.host } : {}),
-	}).catch(() => null);
-}
-
-if (fetchedUser != null) {
-	if (!(noteSearchableScope === 'local' && fetchedUser.host != null)) {
-		user.value = fetchedUser;
-	}
-}
-//#endregion
+const hasInitialTargetUser = Boolean(props.userId || props.username);
+const resolvingInitialUser = ref(hasInitialTargetUser);
 
 const searchScope = ref<'all' | 'local' | 'server' | 'user'>((() => {
-	if (user.value != null) return 'user';
+	if (hasInitialTargetUser && !(noteSearchableScope === 'local' && props.host)) return 'user';
 	if (noteSearchableScope === 'local') return 'local';
 	if (hostInput.value) return 'server';
 	return 'all';
 })());
+
+let unmounted = false;
+onBeforeUnmount(() => {
+	unmounted = true;
+});
+
+onMounted(async () => {
+	if (!hasInitialTargetUser) return;
+	let fetchedUser: Misskey.entities.UserDetailed | null = null;
+	if (props.userId) {
+		fetchedUser = await misskeyApi('users/show', {
+			userId: props.userId,
+		}).catch(() => null);
+	}
+	if (!unmounted && props.username && fetchedUser == null) {
+		fetchedUser = await misskeyApi('users/show', {
+			username: props.username,
+			...(props.host ? { host: props.host } : {}),
+		}).catch(() => null);
+	}
+	if (unmounted) return;
+	if (fetchedUser != null && !(noteSearchableScope === 'local' && fetchedUser.host != null)) {
+		user.value = fetchedUser;
+		searchScope.value = 'user';
+	} else if (searchScope.value === 'user' && user.value == null) {
+		searchScope.value = noteSearchableScope === 'local' ? 'local' : (hostInput.value ? 'server' : 'all');
+	}
+	resolvingInitialUser.value = false;
+});
 
 type SearchParams = {
 	readonly query: string;
@@ -212,6 +221,7 @@ const fixHostIfLocal = (target: string | null | undefined) => {
 };
 
 const searchParams = computed<SearchParams | null>(() => {
+	if (resolvingInitialUser.value) return null;
 	const trimmedQuery = searchQuery.value.trim();
 	if (!trimmedQuery) return null;
 

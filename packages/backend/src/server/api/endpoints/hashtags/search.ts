@@ -47,15 +47,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private hashtagsRepository: HashtagsRepository,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			const hashtags = await this.hashtagsRepository.createQueryBuilder('tag')
+			const rows = await this.hashtagsRepository.createQueryBuilder('tag')
+				.select('tag.name', 'name')
 				.where('tag.name like :q', { q: sqlLikeEscape(ps.query.toLowerCase()) + '%' })
 				.orderBy('tag.mentionedLocalUsersCount', 'DESC')
-				.groupBy('tag.id')
 				.limit(ps.limit)
 				.offset(ps.offset)
-				.getMany();
+				.getRawMany<{ name: string }>();
 
-			return hashtags.map(tag => tag.name);
+			return rows.map(tag => tag.name);
 		});
 	}
 }

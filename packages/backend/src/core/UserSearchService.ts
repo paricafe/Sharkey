@@ -4,7 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { Brackets, SelectQueryBuilder } from 'typeorm';
+import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { type FollowingsRepository, MiUser, type MutingsRepository, type UserProfilesRepository, type UsersRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
@@ -220,58 +220,79 @@ export class UserSearchService {
 		offset: number;
 		origin: 'local' | 'remote' | 'combined';
 	}> = {}) {
-		const activeThreshold = new Date(this.timeService.now - (1000 * 60 * 60 * 24 * 30)); // 30日
-
+		const limit = options.limit ?? 30;
+		const offset = options.offset ?? 0;
+		const activeThreshold = new Date(this.timeService.now - (1000 * 60 * 60 * 24 * 30));
 		const isUsername = query.startsWith('@') && !query.includes(' ') && query.indexOf('@', 1) === -1;
 
-		let users: MiUser[] = [];
+		const mutingQuery = meId == null
+			? null
+			: this.mutingsRepository.createQueryBuilder('muting')
+				.select('muting.muteeId')
+				.where('muting.muterId = :muterId', { muterId: meId });
 
-		const mutingQuery = meId == null ? null : this.mutingsRepository.createQueryBuilder('muting')
-			.select('muting.muteeId')
-			.where('muting.muterId = :muterId', { muterId: meId });
+		const applyOrigin = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, col: string) => {
+			if (options.origin === 'local') qb.andWhere(`${col} IS NULL`);
+			else if (options.origin === 'remote') qb.andWhere(`${col} IS NOT NULL`);
+		};
+
+		const applyMuting = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, col: string) => {
+			if (mutingQuery) {
+				qb.andWhere(`${col} NOT IN (${mutingQuery.getQuery()})`).setParameters(mutingQuery.getParameters());
+			}
+		};
+
+		const applyOrder = (qb: SelectQueryBuilder<MiUser>) => {
+			qb.orderBy('user.updatedAt', 'DESC', 'NULLS LAST');
+			if (typeof qb.addOrderBy === 'function') qb.addOrderBy('user.id', 'DESC');
+			return qb;
+		};
 
 		const usePgroonga = this.config.fulltextSearch?.provider === 'sqlPgroonga';
 		const likePattern = usePgroonga ? null : '%' + sqlLikeEscape(query) + '%';
+		const matchesLocalUsername = !isUsername && this.userEntityService.validateLocalUsername(query);
+		const usernamePattern = isUsername
+			? `${sqlLikeEscape(query.replace('@', '').toLowerCase())}%`
+			: matchesLocalUsername
+				? `%${sqlLikeEscape(query.toLowerCase())}%`
+				: null;
 
-		const nameQuery = this.usersRepository.createQueryBuilder('user')
-			.where(new Brackets(qb => {
-				if (usePgroonga) {
-					qb.where('user.name &@ :query', { query });
-				} else {
-					qb.where('user.name ILIKE :query', { query: likePattern });
-				}
+		const buildNameBaseQuery = (alias = 'user') => {
+			const qb = this.usersRepository.createQueryBuilder(alias)
+				.where(new Brackets(inner => {
+					if (usePgroonga) {
+						inner.where(`${alias}.name &@ :query`, { query });
+					} else {
+						inner.where(`${alias}.name ILIKE :query`, { query: likePattern });
+					}
+					if (usernamePattern != null) {
+						inner.orWhere(`${alias}.usernameLower LIKE :username`, { username: usernamePattern });
+					}
+				}))
+				.andWhere(new Brackets(inner => {
+					inner
+						.where(`${alias}.updatedAt IS NULL`)
+						.orWhere(`${alias}.updatedAt > :activeThreshold`, { activeThreshold });
+				}))
+				.andWhere(`${alias}.isSuspended = FALSE`);
+			applyMuting(qb, `${alias}.id`);
+			applyOrigin(qb, `${alias}.host`);
+			return qb;
+		};
 
-				if (isUsername) {
-					qb.orWhere('user.usernameLower LIKE :username', { username: sqlLikeEscape(query.replace('@', '').toLowerCase()) + '%' });
-				} else if (this.userEntityService.validateLocalUsername(query)) { // Also search username if it qualifies as username
-					qb.orWhere('user.usernameLower LIKE :username', { username: '%' + sqlLikeEscape(query.toLowerCase()) + '%' });
-				}
-			}))
-			.andWhere(new Brackets(qb => {
-				qb
-					.where('user.updatedAt IS NULL')
-					.orWhere('user.updatedAt > :activeThreshold', { activeThreshold: activeThreshold });
-			}))
-			.andWhere('user.isSuspended = FALSE');
-
-		if (mutingQuery) {
-			nameQuery.andWhere(`user.id NOT IN (${mutingQuery.getQuery()})`);
-			nameQuery.setParameters(mutingQuery.getParameters());
-		}
-
-		if (options.origin === 'local') {
-			nameQuery.andWhere('user.host IS NULL');
-		} else if (options.origin === 'remote') {
-			nameQuery.andWhere('user.host IS NOT NULL');
-		}
-
-		users = await nameQuery
-			.orderBy('user.updatedAt', 'DESC', 'NULLS LAST')
-			.limit(options.limit)
-			.offset(options.offset)
+		let users = await applyOrder(buildNameBaseQuery('user'))
+			.limit(limit)
+			.offset(offset)
 			.getMany();
 
-		if (users.length < (options.limit ?? 30)) {
+		if (users.length < limit) {
+			const remaining = limit - users.length;
+			let descOffset = 0;
+			if (offset > 0 && users.length === 0) {
+				const nameTotal = await buildNameBaseQuery('name_count').getCount();
+				descOffset = Math.max(0, offset - nameTotal);
+			}
+
 			const profQuery = this.userProfilesRepository.createQueryBuilder('prof')
 				.select('prof.userId');
 
@@ -281,31 +302,31 @@ export class UserSearchService {
 				profQuery.where('prof.description ILIKE :query', { query: likePattern });
 			}
 
-			if (mutingQuery) {
-				profQuery.andWhere(`prof.userId NOT IN (${mutingQuery.getQuery()})`);
-				profQuery.setParameters(mutingQuery.getParameters());
-			}
-
-			if (options.origin === 'local') {
-				profQuery.andWhere('prof.userHost IS NULL');
-			} else if (options.origin === 'remote') {
-				profQuery.andWhere('prof.userHost IS NOT NULL');
-			}
+			applyMuting(profQuery, 'prof.userId');
+			applyOrigin(profQuery, 'prof.userHost');
 
 			const userQuery = this.usersRepository.createQueryBuilder('user')
-				.where(`user.id IN (${ profQuery.getQuery() })`)
+				.where(`user.id IN (${profQuery.getQuery()})`)
 				.andWhere(new Brackets(qb => {
 					qb
 						.where('user.updatedAt IS NULL')
-						.orWhere('user.updatedAt > :activeThreshold', { activeThreshold: activeThreshold });
+						.orWhere('user.updatedAt > :activeThreshold', { activeThreshold });
 				}))
 				.andWhere('user.isSuspended = FALSE')
 				.setParameters(profQuery.getParameters());
 
-			users = users.concat(await userQuery
-				.orderBy('user.updatedAt', 'DESC', 'NULLS LAST')
-				.limit(options.limit)
-				.offset(options.offset)
+			if (offset === 0) {
+				if (users.length > 0) {
+					userQuery.andWhere('user.id NOT IN (:...matchedNameUserIds)', { matchedNameUserIds: users.map(u => u.id) });
+				}
+			} else {
+				const nameIdsSubquery = buildNameBaseQuery('name_match').select('name_match.id');
+				userQuery.andWhere(`user.id NOT IN (${nameIdsSubquery.getQuery()})`).setParameters(nameIdsSubquery.getParameters());
+			}
+
+			users = users.concat(await applyOrder(userQuery)
+				.limit(remaining)
+				.offset(descOffset)
 				.getMany(),
 			);
 		}

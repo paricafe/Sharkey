@@ -1284,7 +1284,7 @@ export class ChatService {
 		q.leftJoinAndSelect('message.toRoom', 'toRoom');
 		q.leftJoinAndSelect('toRoom.owner', 'toRoomOwner');
 
-		const messages = await q.orderBy('message.id', 'DESC').take(limit).getMany();
+		const messages = await q.orderBy('message.id', 'DESC').limit(limit).getMany();
 
 		return messages;
 	}

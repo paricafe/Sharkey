@@ -41,6 +41,7 @@ export const paramDef = {
 		limit: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
 		origin: { type: 'string', enum: ['local', 'remote', 'combined'], default: 'combined' },
 		detail: { type: 'boolean', default: true },
+		cardOnly: { type: 'boolean', default: false },
 	},
 	required: ['query'],
 } as const;
@@ -58,7 +59,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				origin: ps.origin,
 			});
 
-			return await this.userEntityService.packMany(users, me, { schema: ps.detail ? 'UserDetailed' : 'UserLite' });
+			return await this.userEntityService.packMany(users, me, {
+				schema: ps.detail ? 'UserDetailed' : 'UserLite',
+				skipCardExtras: ps.cardOnly,
+			});
 		});
 	}
 }
