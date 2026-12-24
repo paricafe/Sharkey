@@ -213,6 +213,8 @@ get_image_tag:
 
 build_image:
   <<: *deploy_common
+  variables:
+    GIT_SUBMODULE_STRATEGY: recursive
   needs:
     - job: get_image_tag
       artifacts: true

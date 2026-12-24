@@ -310,7 +310,10 @@ export class NoteEditService implements OnApplicationShutdown {
 			if (data.poll !== undefined && oldNote.hasPoll !== (data.poll != null)) {
 				throw new IdentifiableError(NOTE_CANNOT_TOGGLE_POLL_ERROR_ID, 'Cannot add or remove a poll when editing a note.');
 			}
-		} else {
+		} else if (
+			data.visibility === undefined
+			|| !canNarrowLocalNoteVisibility(oldNote.visibility, data.visibility as MiNote['visibility'], oldNote.channelId)
+		) {
 			data.visibility = oldNote.visibility;
 		}
 		data.localOnly = oldNote.localOnly;

@@ -498,13 +498,15 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 			},
 		});
 		if (!note) {
+			this.subscribingNotes.remove(payload.id);
 			return;
 		}
 
 		// TODO cache this
 		// Make sure the user can access the note.
-		const { accessible } = await this.noteVisibilityService.checkNoteVisibilityAsync(note, this.user);
-		if (!accessible) {
+		const { accessible, redact } = await this.noteVisibilityService.checkNoteVisibilityAsync(note, this.user);
+		if (!accessible || redact) {
+			this.subscribingNotes.remove(payload.id);
 			return;
 		}
 
@@ -571,24 +573,39 @@ export class Connection extends SkEventSource<ConnectionEvents> {
 				this.disconnectNoteEvents(payload.body.id);
 				return;
 			}
-			if (payload.body.visibility != null) {
-				const canViewNext = await this.canViewNoteStreamVisibility(payload.body.visibility, payload.body);
-				if (!canViewNext) {
+			if (payload.type === 'updated') {
+				const note = await this.notesRepository.findOne({
+					where: { id: payload.body.id },
+					relations: {
+						reply: true,
+						renote: true,
+					},
+				});
+				if (!note) {
+					this.disconnectNoteEvents(payload.body.id);
+					return;
+				}
+				const visibility = await this.noteVisibilityService.checkNoteVisibilityAsync(note, this.user);
+				if (!visibility.accessible || visibility.redact) {
+					this.disconnectNoteEvents(payload.body.id);
 					if (
-						payload.type === 'updated'
+						!visibility.accessible
 						&& payload.body.previousVisibility != null
 						&& payload.body.previousVisibility !== payload.body.visibility
 						&& await this.canViewNoteStreamVisibility(payload.body.previousVisibility, payload.body)
 					) {
-						this.disconnectNoteEvents(payload.body.id);
 						await this.sendMessageToWs('noteUpdated', {
 							type: 'deleted',
 							id: payload.body.id,
 							body: { deletedAt: this.timeService.date.toISOString() },
 						} as NoteUpdatedEvent);
-					} else {
-						this.disconnectNoteEvents(payload.body.id);
 					}
+					return;
+				}
+			} else if (payload.body.visibility != null) {
+				const canViewNext = await this.canViewNoteStreamVisibility(payload.body.visibility, payload.body);
+				if (!canViewNext) {
+					this.disconnectNoteEvents(payload.body.id);
 					return;
 				}
 			}

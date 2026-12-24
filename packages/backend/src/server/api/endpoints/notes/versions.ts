@@ -10,8 +10,9 @@ import type { NotesRepository } from '@/models/_.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { GetterService } from '@/server/api/GetterService.js';
 import { QueryService } from '@/core/QueryService.js';
-import { ApiError } from '../../error.js';
 import { NoteVisibilityService } from '@/core/NoteVisibilityService.js';
+import { canTokenReadDirectMessages, isDirectMessageNote } from '@/misc/is-direct-message-note.js';
+import { ApiError } from '../../error.js';
 
 export const meta = {
 	tags: ['notes'],
@@ -121,7 +122,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Optional()
 		private driveFileEntityService?: DriveFileEntityService,
 	) {
-		super(meta, paramDef, async (ps, me) => {
+		super(meta, paramDef, async (ps, me, token) => {
 			const query = this.notesRepository.createQueryBuilder('note')
 				.where('note.id = :noteId', { noteId: ps.noteId })
 				.innerJoinAndSelect('note.user', 'user');
@@ -134,6 +135,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const note = await query.getOne();
 
 			if (note === null) {
+				throw new ApiError(meta.errors.noSuchNote);
+			}
+
+			if (isDirectMessageNote(note) && !canTokenReadDirectMessages(token)) {
 				throw new ApiError(meta.errors.noSuchNote);
 			}
 

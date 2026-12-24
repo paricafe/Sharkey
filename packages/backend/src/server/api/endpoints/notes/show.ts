@@ -102,7 +102,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				detail: true,
 			});
 
-			if (ps.withHistory && this.noteEditsRepository) {
+			if (ps.withHistory && !packed.isHidden && this.noteEditsRepository) {
 				const edits = await this.noteEditsRepository.find({
 					where: { noteId: note.id },
 					order: { id: 'ASC' },

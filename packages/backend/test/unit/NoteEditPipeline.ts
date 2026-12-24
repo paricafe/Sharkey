@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { EventEmitter } from 'events';
 import { describe, expect, jest, test } from '@jest/globals';
 import {
 	NoteEditService,
@@ -11,8 +12,13 @@ import {
 	NOTE_RESTRICTED_BY_ROLE_ERROR_ID,
 	canNarrowLocalNoteVisibility,
 } from '@/core/NoteEditService.js';
+import { ApQuestionService } from '@/core/activitypub/models/ApQuestionService.js';
 import { SearchService } from '@/core/SearchService.js';
 import { EndedPollNotificationProcessorService } from '@/queue/processors/EndedPollNotificationProcessorService.js';
+import NotesShowEndpoint from '@/server/api/endpoints/notes/show.js';
+import NotesVersionsEndpoint from '@/server/api/endpoints/notes/versions.js';
+import { Connection } from '@/server/api/stream/Connection.js';
+import { CountingSet } from '@/misc/CountingSet.js';
 import { MiNote } from '@/models/Note.js';
 import { MiPoll } from '@/models/Poll.js';
 import { MiPollVote } from '@/models/PollVote.js';
@@ -312,5 +318,175 @@ describe('Phase 2 note editing pipeline', () => {
 		expect(notified).toEqual([]);
 		await proc.process({ data: { noteId: 'n1', expiresAt: 10_000 } } as any);
 		expect(notified.sort()).toEqual(['author1', 'voter1']);
+	});
+
+	test('allows remote author unidirectional visibility narrowing and blocks widening', async () => {
+		const remoteUser = { id: 'r1', host: 'remote.example', username: 'bob', uri: 'https://remote.example/users/bob' } as any;
+		const narrow = createNoteEditHarness({
+			note: { id: 'n1', userId: 'r1', visibility: 'public', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		await narrow.service.edit(remoteUser, 'n1', { text: 'hi2', visibility: 'followers' });
+		expect(narrow.updatedNotes[0]?.visibility).toBe('followers');
+		expect(narrow.unindexedNotes).toHaveLength(1);
+		expect(narrow.streamEvents[0]?.[2]).toMatchObject({ visibility: 'followers', previousVisibility: 'public' });
+
+		const widen = createNoteEditHarness({
+			note: { id: 'n2', userId: 'r1', visibility: 'followers', localOnly: false, channelId: null, replyId: null, renoteId: null, text: 'hi', cw: null, fileIds: [], attachedFileTypes: [], emojis: [], tags: [], reactions: {}, reactionAndUserPairCache: [], visibleUserIds: [], mentions: [], hasPoll: false },
+		});
+		await widen.service.edit(remoteUser, 'n2', { text: 'hi2', visibility: 'public' });
+		expect(widen.updatedNotes[0]?.visibility).toBe('followers');
+		expect(widen.unindexedNotes).toHaveLength(0);
+	});
+
+	test('ApQuestionService clears poll votes in transaction only when choices or multiple change', async () => {
+		const run = async (nextQuestion: any) => {
+			const deleted: any[] = [];
+			const updated: any[] = [];
+			const txManager = {
+				delete: jest.fn(async (entity: any, where: any) => { deleted.push([entity, where]); }),
+				update: jest.fn(async (entity: any, where: any, patch: any) => { updated.push([entity, where, patch]); }),
+			};
+			const service = new ApQuestionService(
+				{} as any,
+				{} as any,
+				{ findOneBy: async () => ({ id: 'n1' }) } as any,
+				{
+					findOneBy: async () => ({
+						noteId: 'n1',
+						userId: 'r1',
+						choices: ['A', 'B', 'C'],
+						votes: [1, 2, 3],
+						multiple: false,
+						expiresAt: new Date('2026-01-03T00:00:00Z'),
+					}),
+					manager: {
+						transaction: jest.fn(async (fn: (em: any) => Promise<void>) => await fn(txManager)),
+					},
+				} as any,
+				{ createResolver: () => ({ resolve: async () => nextQuestion }) } as any,
+				{ logger: {} } as any,
+				{ isUriLocal: () => false } as any,
+				{ findUserById: async () => ({ id: 'r1', uri: 'https://remote.example/users/bob' }) } as any,
+			);
+			const changed = await service.updateQuestion(nextQuestion);
+			return { changed, deleted, updated };
+		};
+
+		const shrunk = await run({
+			id: 'https://remote.example/notes/q1',
+			type: 'Question',
+			attributedTo: 'https://remote.example/users/bob',
+			oneOf: [
+				{ name: 'A', replies: { totalItems: 4 } },
+				{ name: 'B', replies: { totalItems: 1 } },
+			],
+		});
+		expect(shrunk.changed).toBe(true);
+		expect(shrunk.deleted).toEqual([[MiPollVote, { noteId: 'n1' }]]);
+		expect(shrunk.updated[0]?.[0]).toBe(MiPoll);
+		expect(shrunk.updated[0]?.[2]).toMatchObject({ choices: ['A', 'B'], votes: [4, 1] });
+
+		const votesOnly = await run({
+			id: 'https://remote.example/notes/q1',
+			type: 'Question',
+			attributedTo: 'https://remote.example/users/bob',
+			oneOf: [
+				{ name: 'A', replies: { totalItems: 2 } },
+				{ name: 'B', replies: { totalItems: 2 } },
+				{ name: 'C', replies: { totalItems: 3 } },
+			],
+			endTime: '2026-01-03T00:00:00Z',
+		});
+		expect(votesOnly.changed).toBe(true);
+		expect(votesOnly.deleted).toHaveLength(0);
+		expect(votesOnly.updated[0]?.[2]).toMatchObject({ choices: ['A', 'B', 'C'], votes: [2, 2, 3] });
+	});
+
+	test('notes/show skips history query for redacted notes and notes/versions enforces DM token scope', async () => {
+		const findEdits = jest.fn(async () => [{ oldDate: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'), text: 'secret', cw: null, fileIds: [], poll: null }]);
+		const makeShow = (isHidden: boolean) => new NotesShowEndpoint(
+			{
+				createQueryBuilder: () => ({
+					where() { return this; },
+					innerJoinAndSelect() { return this; },
+					getOne: async () => ({ id: 'n1', userId: 'u1', visibility: 'public', visibleUserIds: [], channelId: null, user: { requireSigninToViewContents: false } }),
+				}),
+			} as any,
+			{ pack: async () => ({ id: 'n1', isHidden, history: [] }) } as any,
+			{ generateVisibilityQuery() {}, generateBlockedUserQueryForNotes() {} } as any,
+			{ markUserActive() {} } as any,
+			{ find: findEdits } as any,
+		);
+		const hiddenRes = await makeShow(true).exec({ noteId: 'n1', withHistory: true }, { id: 'u2' } as any, null);
+		expect(hiddenRes.history).toEqual([]);
+		expect(findEdits).not.toHaveBeenCalled();
+
+		const visibleRes = await makeShow(false).exec({ noteId: 'n1', withHistory: true }, { id: 'u2' } as any, null);
+		expect(visibleRes.history).toHaveLength(1);
+		expect(findEdits).toHaveBeenCalledTimes(1);
+
+		const versions = new NotesVersionsEndpoint(
+			{
+				createQueryBuilder: () => ({
+					where() { return this; },
+					innerJoinAndSelect() { return this; },
+					getOne: async () => ({ id: 'dm1', userId: 'u1', visibility: 'specified', visibleUserIds: ['u2'], channelId: null, user: { requireSigninToViewContents: false } }),
+				}),
+			} as any,
+			{ getEdits: jest.fn(async () => []) } as any,
+			{ generateVisibilityQuery() {}, generateBlockedUserQueryForNotes() {} } as any,
+			{ checkNoteVisibilityAsync: async () => ({ accessible: true, redact: false, silence: false }) } as any,
+		);
+		await expect(
+			versions.exec({ noteId: 'dm1' }, { id: 'u2' } as any, { permission: ['read:notes'] } as any),
+		).rejects.toMatchObject({ code: 'NO_SUCH_NOTE' });
+	});
+
+	test('Connection blocks redacted note subscriptions and suppresses rich updated events', async () => {
+		const createConn = (vis: { accessible: boolean, redact: boolean }, noteFound = true) => {
+			const conn = Object.create(Connection.prototype) as any;
+			conn.subscriber = new EventEmitter();
+			conn.subscribingNotes = new CountingSet();
+			conn.client = { user: { user: { id: 'viewer1', host: null } }, token: null };
+			conn.notesRepository = { findOne: jest.fn(async () => (noteFound ? { id: 'n1' } : null)) };
+			conn.noteVisibilityService = { checkNoteVisibilityAsync: jest.fn(async () => ({ ...vis, silence: false })) };
+			conn.cacheService = { getUserRelation: jest.fn(async () => ({ isBlocked: false, isMuting: false, isMutingInstance: false, isFollowing: false })) };
+			conn.timeService = { date: new Date('2026-01-02T00:00:00Z') };
+			Object.defineProperty(conn, 'sendMessageToWs', { value: jest.fn(async () => {}) });
+			Object.defineProperty(conn, 'disconnectNoteEvents', {
+				value: jest.fn((noteId: string) => {
+					conn.subscribingNotes.zero(noteId);
+					conn.subscriber.off(`noteStream:${noteId}`, conn.onNoteStreamMessage);
+				}),
+			});
+			return conn;
+		};
+
+		const redactedSub = createConn({ accessible: true, redact: true });
+		await redactedSub.onSubscribeNote({ id: 'n1' });
+		expect(redactedSub.subscriber.listenerCount('noteStream:n1')).toBe(0);
+		expect(redactedSub.subscribingNotes.size).toBe(0);
+
+		const redactedUpdate = createConn({ accessible: true, redact: true });
+		redactedUpdate.subscribingNotes.add('n1');
+		await redactedUpdate.onNoteStreamMessage({
+			type: 'updated',
+			body: { id: 'n1', userId: 'u1', visibility: 'public', previousVisibility: 'public', body: { text: 'secret' } },
+		});
+		expect(redactedUpdate.disconnectNoteEvents).toHaveBeenCalledWith('n1');
+		expect(redactedUpdate.sendMessageToWs).not.toHaveBeenCalled();
+
+		const narrowedUpdate = createConn({ accessible: false, redact: true });
+		narrowedUpdate.subscribingNotes.add('n1');
+		await narrowedUpdate.onNoteStreamMessage({
+			type: 'updated',
+			body: { id: 'n1', userId: 'u1', visibility: 'followers', previousVisibility: 'public', body: { text: 'secret' } },
+		});
+		expect(narrowedUpdate.disconnectNoteEvents).toHaveBeenCalledWith('n1');
+		expect(narrowedUpdate.sendMessageToWs).toHaveBeenCalledWith('noteUpdated', {
+			type: 'deleted',
+			id: 'n1',
+			body: { deletedAt: '2026-01-02T00:00:00.000Z' },
+		});
 	});
 });

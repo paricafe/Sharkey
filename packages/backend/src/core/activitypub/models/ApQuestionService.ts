@@ -8,7 +8,9 @@ import { UnrecoverableError } from 'bullmq';
 import { DI } from '@/di-symbols.js';
 import type { UsersRepository, NotesRepository, PollsRepository } from '@/models/_.js';
 import type { Config } from '@/config.js';
+import { MiPoll } from '@/models/Poll.js';
 import type { IPoll } from '@/models/Poll.js';
+import { MiPollVote } from '@/models/PollVote.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import type Logger from '@/logger.js';
 import { UtilityService } from '@/core/UtilityService.js';
@@ -135,11 +137,16 @@ export class ApQuestionService {
 		const expiresAtChanged = (poll.expiresAt?.getTime() ?? null) !== (nextExpiresAt?.getTime() ?? null);
 		if (choicesOrMultipleChanged || expiresAtChanged) changed = true;
 
-		await this.pollsRepository.update({ noteId: note.id }, {
-			choices: nextChoices,
-			multiple: nextMultiple,
-			expiresAt: nextExpiresAt,
-			votes: nextVotes,
+		await this.pollsRepository.manager.transaction(async (manager) => {
+			if (choicesOrMultipleChanged) {
+				await manager.delete(MiPollVote, { noteId: note.id });
+			}
+			await manager.update(MiPoll, { noteId: note.id }, {
+				choices: nextChoices,
+				multiple: nextMultiple,
+				expiresAt: nextExpiresAt,
+				votes: nextVotes,
+			});
 		});
 
 		return changed;
