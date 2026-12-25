@@ -105,6 +105,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									v-if="!('char' in entry.emoji)"
 									class="emoji"
 									:name="getKey(entry.emoji)"
+									:url="entry.emoji.url"
 									:normal="true"
 									:eager="true"
 									:fetchPriority="idx >= RANDOM_VISIBLE_PRIORITY_COUNT ? 'low' : undefined"
@@ -199,7 +200,7 @@ import { isTouchUsing } from '@/utility/touch.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { i18n } from '@/i18n.js';
 import { store } from '@/store.js';
-import { customEmojiCategories, customEmojis, customEmojisMap } from '@/custom-emojis.js';
+import { customEmojiCategories, customEmojis, customEmojisMap, ensureCustomEmojisCatalog } from '@/custom-emojis.js';
 import { $i } from '@/i.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 import { prefer } from '@/preferences.js';
@@ -208,6 +209,7 @@ import type { RandomEmojiEntry, RandomPickerEmoji } from '@/utility/random-emoji
 import type { StagingEmojiDeck } from '@@/js/random-emoji-staging.js';
 import {
 	acquireClassicInitialRandomBatch,
+	ensureClassicPickerSessionOpen,
 	getClassicEmojiListVersion,
 	notifyClassicPickerClosed,
 } from '@/utility/emoji-warmup.js';
@@ -629,6 +631,9 @@ watch(customEmojis, (next) => {
 
 watch(() => props.active, (isActive, wasActive) => {
 	if (isActive && !wasActive) {
+		if (localSessionToken == null) {
+			localSessionToken = ensureClassicPickerSessionOpen();
+		}
 		resetRandomEmojis(true);
 	}
 });
@@ -738,8 +743,14 @@ function done(query?: string): boolean | void {
 }
 
 onMounted(() => {
-	resetRandomEmojis();
-	focus();
+	if (customEmojis.value.length === 0) {
+		void ensureCustomEmojisCatalog().catch(() => {});
+	}
+	if (props.active) {
+		localSessionToken = ensureClassicPickerSessionOpen();
+		resetRandomEmojis();
+		focus();
+	}
 });
 
 onUnmounted(() => {
@@ -763,6 +774,10 @@ defineExpose({
 .omfetrab {
 	$pad: 8px;
 
+	--eachSize: 45px;
+	--columns: 6;
+	--rows: 6;
+
 	display: flex;
 	flex-direction: column;
 
@@ -778,45 +793,60 @@ defineExpose({
 		--eachSize: 50px;
 	}
 
+	&.s4 {
+		--eachSize: 55px;
+	}
+
+	&.s5 {
+		--eachSize: 60px;
+	}
+
 	&.w1 {
-		width: calc((var(--eachSize) * 5) + (#{$pad} * 2));
-		--columns: 1fr 1fr 1fr 1fr 1fr;
+		--columns: 5;
 	}
 
 	&.w2 {
-		width: calc((var(--eachSize) * 6) + (#{$pad} * 2));
-		--columns: 1fr 1fr 1fr 1fr 1fr 1fr;
+		--columns: 6;
 	}
 
 	&.w3 {
-		width: calc((var(--eachSize) * 7) + (#{$pad} * 2));
-		--columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+		--columns: 7;
 	}
 
 	&.w4 {
-		width: calc((var(--eachSize) * 8) + (#{$pad} * 2));
-		--columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+		--columns: 8;
 	}
 
 	&.w5 {
-		width: calc((var(--eachSize) * 9) + (#{$pad} * 2));
-		--columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+		--columns: 9;
 	}
 
 	&.h1 {
-		height: calc((var(--eachSize) * 4) + (#{$pad} * 2));
+		--rows: 4;
 	}
 
 	&.h2 {
-		height: calc((var(--eachSize) * 6) + (#{$pad} * 2));
+		--rows: 6;
 	}
 
 	&.h3 {
-		height: calc((var(--eachSize) * 8) + (#{$pad} * 2));
+		--rows: 8;
 	}
 
 	&.h4 {
-		height: calc((var(--eachSize) * 10) + (#{$pad} * 2));
+		--rows: 10;
+	}
+
+	width: calc((var(--eachSize) * var(--columns)) + (#{$pad} * 2));
+	height: calc((var(--eachSize) * var(--rows)) + (#{$pad} * 2));
+
+	&.asDrawer,
+	&.asWindow {
+		> .emojis ::v-deep(section.random-section) > .random-shell > .random-track-wrap > .random-track > .random-item {
+			aspect-ratio: 1 / 1;
+			height: auto;
+			font-size: 30px;
+		}
 	}
 
 	&.asDrawer {
@@ -833,7 +863,7 @@ defineExpose({
 
 				> .body {
 					display: grid;
-					grid-template-columns: var(--columns);
+					grid-template-columns: repeat(var(--columns), 1fr);
 					font-size: 30px;
 
 					> .item {
@@ -867,7 +897,7 @@ defineExpose({
 			::v-deep(section) {
 				> .body {
 					display: grid;
-					grid-template-columns: var(--columns);
+					grid-template-columns: repeat(var(--columns), 1fr);
 					font-size: 30px;
 
 					> .item {
@@ -1093,9 +1123,15 @@ defineExpose({
 								flex: 0 0 calc(100% / (var(--columns) - 1.45));
 								height: var(--eachSize);
 								padding: 0 3px;
+								box-sizing: border-box;
 								contain: layout style;
 								border-radius: 6px;
 								font-size: 24px;
+
+								&:focus-visible {
+									outline: 2px solid var(--MI_THEME-focus);
+									outline-offset: -2px;
+								}
 
 								&:hover {
 									background: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent);
@@ -1136,9 +1172,17 @@ defineExpose({
 							font-size: 13px;
 							opacity: 0;
 							pointer-events: none;
+							touch-action: manipulation;
 							transition: opacity 150ms ease, transform 120ms ease;
 							z-index: 2;
 							box-shadow: 0 2px 6px color-mix(in srgb, black 14%, transparent);
+
+							&:focus-visible {
+								opacity: 0.96;
+								pointer-events: auto;
+								outline: 2px solid var(--MI_THEME-focus);
+								outline-offset: 1px;
+							}
 
 							&.prev {
 								left: 4px;

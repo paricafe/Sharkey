@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { resolveCustomEmojiRenderUrl } from '@@/js/emoji-render-url.js';
 import {
@@ -244,5 +246,15 @@ describe('createRandomEmojiStagingController', () => {
 		expect(more[more.length - 1]!.seq).toBe(160);
 		const seenStagedAgain = more.filter((x) => stagedNames.has(x.emoji.name)).length;
 		expect(seenStagedAgain).toBeGreaterThan(0);
+	});
+
+	test('MkEmojiPicker keeps numeric --columns for random strip overflow and repeat() grids', () => {
+		const source = readFileSync(resolve(import.meta.dirname, '../src/components/MkEmojiPicker.vue'), 'utf8');
+		for (const [idx, cols] of [[1, 5], [2, 6], [3, 7], [4, 8], [5, 9]] as const) {
+			expect(source).toMatch(new RegExp(`&\\.w${idx}\\s*\\{\\s*--columns:\\s*${cols};\\s*\\}`));
+		}
+		expect(source).not.toMatch(/--columns:\s*1fr\b/);
+		expect(source.match(/grid-template-columns:\s*repeat\(var\(--columns\),\s*1fr\);/g)).toHaveLength(2);
+		expect(source).toContain('flex: 0 0 calc(100% / (var(--columns) - 1.45));');
 	});
 });

@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, inject, ref } from 'vue';
+import { computed, defineAsyncComponent, inject, ref, watch } from 'vue';
 import { resolveCustomEmojiRenderUrl } from '@@/js/emoji-render-url.js';
 import type { MenuItem } from '@/types/menu.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
@@ -88,6 +88,10 @@ const url = computed(() => resolveCustomEmojiRenderUrl({
 
 const alt = computed(() => `:${customEmojiName.value}:`);
 const errored = ref(url.value == null);
+
+watch(url, (v) => {
+	errored.value = v == null;
+});
 
 function onClick(ev: MouseEvent) {
 	if (props.menu) {
